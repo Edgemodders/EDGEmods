@@ -242,7 +242,7 @@ It keeps a refresh token in REDnode's secrets, encrypted with your Windows accou
 2. **Name:** `EDGEmods in game`. **Type:** Native. **Create**. Skip the quick start.
 3. **Settings** tab, **Application URIs**: leave every field empty. The device flow has no callback.
 4. Same tab, **Refresh Token Rotation** and **Refresh Token Expiration**: the same as step 9 (rotation on, overlap `60`; idle `2592000`, maximum `31557600`).
-5. Same tab, **Advanced Settings** › **Grant Types**: tick **Device Code** and **Refresh Token**. Untick everything else.
+5. Same tab, **Advanced Settings** › **Grant Types**: tick **Device Code** and **Refresh Token**. Untick everything else. Press that panel's own **Save**: without it Auth0 answers the game with "Grant type ... device_code not allowed for the client". If **Device Code** is greyed out, turn on **Advanced Settings** › **OAuth** › **OIDC Conformant** first.
 6. Nothing to set for the authentication method: a Native application has none (it holds no secret). The dashboard may show no **Credentials** tab for it; if it does, the method is **None**.
 7. **Connections** tab: switch on `Username-Password-Authentication`, `google-oauth2` and `github`.
 8. **Save**. Copy the **Client ID** from the **Settings** tab. It is not secret.

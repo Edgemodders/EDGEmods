@@ -22,7 +22,7 @@ EDGEmods is the EDGE mod registry for Cyberpunk 2077. It is three things: a regi
   - **Built 2026-11-27:**
     - RN1: the `rednode` type.
     - RN2: the merge checks read `rednode-app.json` and record `contents.rednode` per download (`only` = it can install from the game); cards have `inGame` and `GET /api/v1/mods?ingame=1`; the plan has `inGame`.
-    - RN3's server part: `EDGEMODS_AUTH0_REDNODE_CLIENT_ID`, `device.clientId` in `/api/v1/auth`. The owner's Auth0 step 10 is not done.
+    - RN3's server part: `EDGEMODS_AUTH0_REDNODE_CLIENT_ID`, `device.clientId` in `/api/v1/auth`. The owner did Auth0 step 10 on 2026-11-28 (the line is in `.env`); a scripted check that day got a device code from Auth0 for it. Signing in from the game is untested until the RN4 hand test.
     - RN4: the app in `rednode/` (a REDnode pack: `pack.json` `unreleased`, `apps/edgemods`; no dependencies; `rednode/test` against stand-ins). Its in-game hand test is not run.
   - **REDnode facts it rests on:** admin calls are page-only, so the page does `tasks.projectsFolder` and `tasks.setOpen` while the Node mod does the network and files, over `channel`; a development folder wins over the game's apps folder.
   - **Still to do:**

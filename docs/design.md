@@ -478,7 +478,7 @@ In a trial EDGEkit, **Connect an assistant (MCP)** offered its three choices. Th
   - The server's cards have `inGame`, and `GET /api/v1/mods?ingame=1` lists only those mods.
   - Each plan file has `rednode`, each plan mod `inGame`, and the plan itself `inGame`.
   - The mod page lists the packages and says when the mod installs from the game.
-- **RN3, the server's part, 2026-11-27:** `EDGEMODS_AUTH0_REDNODE_CLIENT_ID` is a second Native application. Its tokens are accepted like the extension's, and `GET /api/v1/auth` gives it as `device.clientId`. The owner's part is [Auth0 setup](auth0-setup.html), step 10.
+- **RN3, the server's part, 2026-11-27:** `EDGEMODS_AUTH0_REDNODE_CLIENT_ID` is a second Native application. Its tokens are accepted like the extension's, and `GET /api/v1/auth` gives it as `device.clientId`. The owner's part is [Auth0 setup](auth0-setup.html), step 10, done on 2026-11-28: with the site on this PC, Auth0 then handed the application a device code (a scripted check; the code was not used). The first try was refused ("Grant type ... device_code not allowed for the client") until the Device Code grant was saved.
 - **RN4, 2026-11-27:** the app, in `rednode/apps/edgemods/` (the player's guide is [EDGEmods for REDnode](rednode.html)). It has no dependencies.
   - `mod.mjs`, the Node mod, does everything over the network and on disk:
     - `lib/site.mjs` is the API client. The token goes to the site only.
