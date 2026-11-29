@@ -410,6 +410,20 @@ Learned:
 - `openUri` runs the system's `explorer.exe`, not one in the server's working folder (a stand-in placed there was not used).
 - Not run: the case without EDGEdeck.
 
+**Scripted run, 2026-11-28** (EDGEweb's session, the owner's nightly run, against d7ff00a; not the owner's hand test). Setup:
+- a clean clone, `npm ci`, the extension packaged as `edgemods-0.1.1.vsix`;
+- a site on port 8801 with no sign-in;
+- the trial EDGEkit 1.143.2 in a scratch profile and extensions folder.
+
+The link went straight to the scratch window with `EDGEkit.exe --user-data-dir=<scratch> --extensions-dir=<scratch> --open-url -- "edgekit://edgemodders.edgemods/install/edgemods-test-mod/1.0.0"`. `--open-url` is not in `edgekit --help`, but it works, and no other window opened. The system's link handlers were the same before and after.
+
+| Check | Result |
+|---|---|
+| With EDGEdeck 0.34.4, signed out | "Allow 'EDGEmods' extension to open this URI?", then the mod's tab (toolbar Install, Refresh, Open on the site) and "Installing downloads the files, which needs a free EDGEmods account." with Sign in. The log said "install link: edgemods-test-mod 1.0.0" and "install edgemods-test-mod 1.0.0: asked". Nothing was written |
+| Without EDGEdeck, signed out | The same dialog and tab, without Install on the toolbar. Then "Installing with requirements needs EDGEdeck, the EDGE mod manager. Get it, or save the files and install them yourself." with Get EDGEdeck and Download the files. The log added "EDGEdeck is not installed". Nothing was written; neither button was pressed |
+
+Without EDGEdeck, the EDGEdeck question comes before the sign-in. That is the order in `src/install.ts`, and it is meant: asking a player to sign in first, for an install that cannot happen, wastes a step. Download the files asks for the sign-in itself. Not seen yet: either button pressed, and anything after signing in.
+
 In a trial EDGEkit, **Connect an assistant (MCP)** offered its three choices. The entry in VS Code's MCP servers list was not seen, because that build has no MCP: List Servers command. Wording noted for later:
 - "EDGEmods does not have that." does not name the mod.
 - A malformed id's message starts with the MCP SDK's "MCP error -32602: Input validation error".
