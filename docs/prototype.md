@@ -13,6 +13,30 @@ It is plain HTML, CSS and JavaScript in [`docs/prototype`](https://github.com/Ed
 | [Admin](prototype/admin.html?as=admin) | Overview and spot review, mods, users, reports, the blocklist, the audit log |
 | [Publish](prototype/publish.html) | How publishing from REDcode and VS Code works |
 
+## Mod reviews
+
+Added 2026-11-29 for the owner's review: the design of [mod reviews](design.html#mod-reviews-proposed), a review site inside the website with scores from 1 to 100. The reviews are invented; what you write is kept in this browser only. The prototype's "now" is 17 October 2026, as for the rest of it.
+
+| Page | What it shows |
+|---|---|
+| [Reviews](prototype/reviews.html) | The review site's own header, recently reviewed, the top-rated table, the best mod of each type, how scores work |
+| [A mod's reviews](prototype/reviews-mod.html?id=neon-rain-weather&as=player) | The score with its band and the favourable, mixed and unfavourable bar; Write a Review; the reviews with version, date, "Edited" and the history of each edit; sort and version filter |
+| [Write a review](prototype/reviews-write.html?id=street-cred-overhaul&as=player) | The score's slider and box, coloured as you move it; the version; the text, 50 to 5,000 characters; what becomes public |
+| [Recently reviewed](prototype/reviews-recent.html) | Newest reviews and edits first, with the browse page's filters plus the review's score |
+| [A reviewer](prototype/reviews-by.html?u=vee-morales) | One person's reviews, their count and average |
+| Elsewhere | The score box on every card (it opens the mod's reviews), the score line on [a mod's page](prototype/mod.html?id=neon-rain-weather), **Highest rated** and the **Score** filter on [Browse](prototype/browse.html?sort=score), the **Recently reviewed** rail on [Home](prototype/index.html), and **My reviews** on [the Account page](prototype/me.html?as=player#reviews) |
+
+What **Write a Review** shows depends on who looks. Try each in the "view as" strip:
+
+| As | On | Shows |
+|---|---|---|
+| Visitor | any mod | Sign in to review |
+| Player | Street Cred Overhaul, Loadout Saver | Write a review: downloaded more than 5 hours ago |
+| Player | Kabuki Night Market | The time left: downloaded 2 hours ago. A prototype button pretends the download was 6 hours ago |
+| Player | Neon Rain Weather | Edit your review: it was edited once, so its history opens |
+| Player or admin | a mod they never downloaded | Download it first |
+| Modder | Arasaka Tactical Wear | You made this mod, so you cannot review it |
+
 ## What the website asks of the server
 
 The point of building the prototype first: each item below is something the R3 server has to provide. All are proposals for the owner to confirm or change.

@@ -525,6 +525,60 @@ Steps:
 | RN4 The browser | The package: browse, a mod's page, install, run, remove, update | A REDnode mod from EDGEmods runs in the game seconds after Install, without a restart |
 | RN5 Release | The pack, its zip, the workflow, the Nexus page | The zip from the workflow, installed through EDGEdeck, shows the browser in the game |
 
+## Mod reviews (Proposed)
+
+The owner asked for this on 2026-11-29: a review site for mods inside the website, in the manner of Metacritic and OpenCritic for films and games. A clickable design is in the [prototype](prototype.html#mod-reviews): the review home, a mod's reviews, writing a review, Recently reviewed, a reviewer's page, and the score on cards, mod pages, the browse page and the Account page.
+
+**What the owner asked (Decided, 2026-11-29):**
+- Reviews are a separate site within the site, with pages of their own.
+- A review is a score from 1 to 100 and a description.
+- Only people who downloaded the mod can review it, and only 5 hours after downloading it.
+- A person's profile keeps all their reviews.
+- Reviews can be edited, and the edit history is public: the original post and every edit.
+- Mod cards show the score. Clicking the score opens the mod's review page, which has **Write a Review**.
+- A **Recently reviewed** page, linked from the main page, lists reviews newest first.
+- The filter checkboxes filter reviews too.
+
+**Proposed details:**
+
+| Point | Proposal | Why |
+|---|---|---|
+| Addresses | `/reviews` (the review home), `/reviews/<mod>` (a mod's reviews), `/reviews/<mod>/write`, `/reviews/recent`, `/reviews/by/<username>` (a reviewer's page). A header of its own: the EDGEmods logo with a green **Reviews** mark, and Reviews, Recently reviewed, Top rated, ← All mods | A site within the site that still shares the accounts, the look and the mod data. Pages built on the server, like the rest of the website, so search engines read them |
+| The scale and bands | 1 to 100. Metacritic's three colours: 75 to 100 green (favourable), 50 to 74 yellow (mixed), 1 to 49 red (unfavourable) | People know these colours from film and game sites |
+| A mod's score | The average of its reviews, rounded, shown once it has 3 reviews; before that, "Not rated yet, 1 of 3". Beside it, the newest version's own score once that version has 3 reviews, and a bar of favourable, mixed and unfavourable reviews | One or two reviews are not a score. A mod changes with each release, unlike a film |
+| Who can review | Signed in, with a username, and a counted download of any file of any version of the mod at least 5 hours before. Not the mod's own author (the owner's GitHub id). Not blocked accounts. One review per person per mod | The rule the owner set. The time comes from the earliest row in `site.db`'s `downloads` table, which already records when; installs from VS Code and from the game download through the same address, so they count too |
+| What a review holds | The score; the version it is about (the newest one the person downloaded, which they can change); 50 to 5,000 characters of plain text, in paragraphs. Links show as text, never as links | Plain text needs no markup to sanitize and gives spam no reason to be there |
+| Edits | Any time. Each save adds a revision with its time, score, version and text; revisions are never changed or deleted. The review shows the newest revision with "Edited" and a **History** that opens the original and each edit, with how the score moved | The owner's rule: the original and every edit stay public |
+| Withdrawing | Proposed: a person can withdraw a review. It leaves the score and the lists, and its place says "Withdrawn by its author on <date>", with the history still open | People need a way out without hiding what they said. **The owner's call** |
+| Where reviews show | Every mod card has its score box at the lower right of the picture, linking to `/reviews/<mod>` (a grey "–" when not rated yet). The mod page shows the score and the count under the name. Browse gains a **Highest rated** sort and a **Score** filter (favourable, mixed, unfavourable, not rated yet). The home page gains a **Recently reviewed** rail and **Reviews** in the menu | The owner's rule for cards, and one way to find good mods from every list |
+| Recently reviewed | Newest first by the newest revision, so an edit brings a review back to the top marked "Edited". The browse page's filters, applied to the reviewed mod (type, tags, needs, no game plugins, the adult setting), plus the review's own score band. Search over mod names and review text | The owner's rule; a new edit is news too |
+| The profile | The Account page gets a **My reviews** tab: each review with Edit, the mods ready to review, and the ones still waiting with the time left. Each person has a public reviewer page at `/reviews/by/<username>`: their reviews, how many, the average score they give. Only the username shows, never the name, email or how they sign in | Reviews are public; the person behind them is not |
+| Moderation | **Report** on each review, into Admin › Reports beside mod reports. Admins hide a review: it leaves the score and its place says it was hidden, with the reason's kind. Hiding goes in the audit log. The overview flags a burst of reviews on one mod | Scores invite brigading; the download and 5-hour rules slow it, and admins see the rest |
+| Limits | 10 new reviews per person per day; edits limited to one a minute | Stops scripts, not people |
+| VS Code, the game and assistants | The extension's cards show the score; a mod's tab is the website's page, so it has the reviews link. The in-game app's cards show the score. The MCP tools give the score and count in `mods_search` and `mods_info`, and a read-only `mods_reviews` gives a mod's newest reviews, fenced as the reviewers' text. **No tool writes a review** | Every feature ships in the UI and the MCP server together. Writing stays out of MCP on purpose: a review is a person's own judgement, and reviews written by assistants would make every score meaningless |
+
+**What the server needs:** site.db tables `reviews` (id, mod, user, created, status: shown, withdrawn or hidden, and a hidden reason) and `review_revisions` (review, number, time, score, version, text); a mod's score, count and bands kept up to date on every change, for the cards and the sort. API: `GET /api/v1/mods/<id>/reviews` (sort, version, page), `GET /api/v1/reviews/recent` (the browse filters plus `band`), `GET /api/v1/reviews/<id>` (with the history), `GET /api/v1/users/<username>/reviews`, `POST /api/v1/mods/<id>/review` (write or edit, the cookie or the extension's token), `POST /api/v1/reviews/<id>/withdraw` and `/report`; cards in `/api/v1/mods` gain `score`, `reviews` and `band`.
+
+**In slices:**
+
+| Slice | Builds | The test proves |
+|---|---|---|
+| RV1 Rules and data | site.db migration, who may review (download, 5 hours, not the author), revisions, the score, the API | A review posts only 5 hours after a download; an edit keeps the original; the score appears at the third review |
+| RV2 The review site | Its header, the review home, a mod's reviews, Write a Review and editing, the history, a reviewer's page, the Account page's tab | A player writes a review, edits it, and both versions show on the mod's review page and on their page |
+| RV3 Everywhere a mod shows | The card's score, the mod page's line, Highest rated, the Score filter, Recently reviewed with the filters, the home rail and menu | Clicking a card's score opens the mod's reviews; Recently reviewed filtered by type and score lists the right ones |
+| RV4 Moderation | Report a review, hide and show in Admin, the audit log, the burst flag | A hidden review leaves the score and says why |
+| RV5 VS Code, game, MCP | Scores on the extension's and the in-game app's cards; the score in `mods_search` and `mods_info`; `mods_reviews` | An assistant reads a mod's score and newest reviews; the side panel shows scores |
+
+RV1 to RV3 need no deploy: they can be built and tried on a PC like R3b to R3e.
+
+**Open questions for the owner:**
+1. The name: "EDGEmods Reviews", or a name of its own?
+2. How many reviews before a mod has a score: 3 as proposed, or another number?
+3. Withdrawing a review: allowed as proposed, or never?
+4. Must a review have text, or may a score stand alone? Proposed: at least 50 characters.
+5. Can a mod's author answer a review? Neither Metacritic nor OpenCritic does; proposed for later, if at all.
+6. Should the 5 hours count from the first download of any version, as proposed, or start again for each new version someone reviews?
+
 ## How it fits with the other EDGE tools
 
 | Tool | How |
@@ -555,6 +609,7 @@ To be agreed. The format comes first, because the checks, the website and the ex
 | **R2 Registry and checks** | The registry folder, the merge checks (structure, binary and malware), the GitHub App, auto-merge | A pull request for the example mod merges by itself; a bad one is refused with a clear reason |
 | **R3 Website** | The indexer, the database and Litestream, the Express service, Auth0, browse, search, the mod page, downloads, the admin page | The example mod has a page, found by search, downloadable after sign-in |
 | **R4 Browse and install** | The extension's browse view, Auth0 sign-in, install through EDGEdeck, Install links from the website | A mod found in VS Code is installed through EDGEdeck and runs in the game |
+| **RV Reviews** | Mod reviews, from 1 to 100, by people who downloaded the mod; public edit history; scores on cards ([Mod reviews](#mod-reviews-proposed)) | A player reviews a mod they downloaded 5 hours ago, edits it, and the card's score changes |
 | **R5 Publish** | The publishing form, REDcode's button, the git checkout and repository, the shared build workflow, Release, the registry pull request, My mods, contributing and reviewing pull requests | A non-coder publishes a mod from REDcode and sees its page; a second modder's pull request is merged and released, and the card shows "Updated" |
 | **R6 Ship** | The agent review, docs, the MCP package, Open VSX and Marketplace, the EDGEkit bundle | Someone outside the team publishes a mod from the docs alone |
 

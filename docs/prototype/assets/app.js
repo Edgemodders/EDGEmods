@@ -106,10 +106,13 @@
     return s + '</svg>';
   }
 
+  // ---- hooks for add-on scripts (assets/reviews.js): each fills these in before the first render ----
+  const hooks = { header: null, cardScore: null, modScore: null, homeRails: null, meTabs: null, wires: [], clicks: [] };
+
   // ---- the page frame ----
   function shell(page) {
     const who = me();
-    const nav = [['browse.html', 'Browse', 'browse'], ['browse.html?sort=new', 'New', 'new'], ['browse.html?sort=updated', 'Updated', 'updated'], ['publish.html', 'Publish', 'publish']];
+    const nav = [['browse.html', 'Browse', 'browse'], ['browse.html?sort=new', 'New', 'new'], ['browse.html?sort=updated', 'Updated', 'updated'], ['reviews.html', 'Reviews', 'reviews'], ['publish.html', 'Publish', 'publish']];
     const current = page === 'browse' ? (params.get('sort') === 'new' ? 'new' : params.get('sort') === 'updated' ? 'updated' : 'browse') : page;
     const account = who
       ? `<button class="who" aria-haspopup="true" aria-expanded="false" id="whoBtn"><span class="avatar">${esc(who.name[0])}</span>${esc(who.name.split(' ')[0])}</button>
@@ -124,17 +127,19 @@
            <button data-signout role="menuitem">Sign out</button>
          </div>`
       : '<button class="btn sm go" data-signin>Sign in</button>';
-    $('#shell-top').innerHTML = `
+    const proto = `
       <div class="proto"><div class="wrap"><b>Prototype</b><span>View as</span>
         <span class="roles">${Object.keys(PERSONAS).map((k) => `<button data-role="${k}" aria-pressed="${k === role}">${ROLE_LABELS[k]}</button>`).join('')}</span>
-        <span class="note">Invented data. Nothing here talks to a server.</span></div></div>
+        <span class="note">Invented data. Nothing here talks to a server.</span></div></div>`;
+    const own = hooks.header?.(page, account);
+    $('#shell-top').innerHTML = proto + (own ?? `
       <header class="bar"><div class="wrap">
         <a class="logo" href="index.html"><span class="dot"></span>EDGE<span>mods</span></a>
         <nav aria-label="Main">${nav.map(([href, label, key]) => `<a href="${href}"${key === current ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
         <form action="browse.html" role="search"><label class="sr" for="topq">Search mods</label>
           <input class="search" id="topq" name="q" type="search" placeholder="Search mods" value="${page === 'browse' ? esc(params.get('q') ?? '') : ''}"></form>
         <div class="account">${account}</div>
-      </div></header>`;
+      </div></header>`);
     $('#shell-bottom').innerHTML = `
       <footer class="wrap"><span>EDGEMODS · THE EDGE MOD REGISTRY FOR CYBERPUNK 2077</span>
         <nav><a href="publish.html">Publish</a><a href="https://edgemodders.github.io/EDGEmods/">Docs</a><a href="#" data-toast="The privacy page: no tracking; what is stored for an account.">Privacy</a><a href="#" data-toast="The terms page.">Terms</a></nav>
@@ -176,7 +181,7 @@
     const fresh = daysOld(m.publishedAt) < 7;
     const updated = !fresh && daysOld(m.updatedAt) < 7;
     return `<article class="card">
-      <div class="img">${art(m)}<div class="flags"><span class="tag solid y">${esc(TYPES[m.type][0])}</span>
+      <div class="img">${art(m)}${hooks.cardScore?.(m) ?? ''}<div class="flags"><span class="tag solid y">${esc(TYPES[m.type][0])}</span>
         <span class="right">${fresh ? '<span class="tag solid g">New</span>' : ''}${updated ? '<span class="tag solid c">Updated</span>' : ''}${m.runsCode.length ? '<span class="tag solid r" title="Contains a game plugin that runs code">Runs code</span>' : ''}${m.adult ? '<span class="tag solid r">18+</span>' : ''}</span></div></div>
       <div class="body">
         <a class="name" href="mod.html?id=${esc(m.id)}">${esc(m.name)}</a>
@@ -226,6 +231,7 @@
           ${rail('New mods', '01', 'new')}
           ${rail('Recently updated', '02', 'updated')}
           ${rail('Most liked', '03', 'likes')}
+          ${hooks.homeRails?.() ?? ''}
         </main>`;
     },
 
@@ -268,6 +274,7 @@
           <div>
             <div class="modmeta" style="margin-top:0"><a class="tag y" href="browse.html?type=${m.type}">${esc(TYPES[m.type][0])}</a>${m.runsCode.length ? '<span class="tag r">Runs code</span>' : ''}${m.adult ? '<span class="tag r">18+</span>' : ''}</div>
             <h1>${esc(m.name)}</h1>
+            ${hooks.modScore?.(m) ?? ''}
             <p class="lede">${esc(m.summary)}</p>
             <div class="byline" style="margin-top:12px">by ${esc(m.author.name)}${who ? ` · <a href="${esc(m.repo)}">${ICON.git.replace('<svg', '<svg style="width:12px;height:12px;vertical-align:-1px;fill:none;stroke:currentColor;stroke-width:2"')} ${esc(m.author.github)}/${esc(m.id)}</a>` : ''}</div>
             <div class="modmeta">${m.tags.map((t) => `<a class="tag" href="browse.html?tag=${esc(t)}">${esc(t)}</a>`).join('')}</div>
@@ -329,9 +336,11 @@
       const who = me();
       if (!who) return signInPage('Your account');
       const mine = D.mods.filter((m) => m.author.github === who.github);
+      const extra = hooks.meTabs?.(who) ?? [];
       return `<main class="wrap"><div class="pagehead"><div class="eyebrow">Signed in with ${esc(who.via)}${who.github ? ` · ${esc(who.github)}` : ''}</div><h1>${esc(who.name)}</h1></div>
-        <div class="tabs" role="tablist">${[['profile', 'Profile'], ['likes', 'Liked mods'], ['mods', who.github ? `My mods (${mine.length})` : 'Publishing'], ['subscription', 'Subscription'], ['settings', 'Settings']]
+        <div class="tabs" role="tablist">${[['profile', 'Profile'], ['likes', 'Liked mods'], ...extra.map(([k, l]) => [k, l]), ['mods', who.github ? `My mods (${mine.length})` : 'Publishing'], ['subscription', 'Subscription'], ['settings', 'Settings']]
           .map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="false">${l}</button>`).join('')}</div>
+        ${extra.map(([k, , body]) => `<div class="tabpanel" data-panel="${k}" hidden>${body}</div>`).join('')}
         <div class="tabpanel" data-panel="profile" hidden>${profilePanel(who)}</div>
         <div class="tabpanel" data-panel="subscription" hidden>${subscriptionPanel()}</div>
         <div class="tabpanel" data-panel="likes" hidden>${(() => {
@@ -654,12 +663,12 @@
   function browseState() {
     const p = new URLSearchParams(location.search);
     const list = (k) => (p.get(k) ? p.get(k).split(',').filter(Boolean) : []);
-    return { q: p.get('q') ?? '', type: list('type'), tag: list('tag'), needs: list('needs'), nocode: p.get('nocode') === '1', sort: p.get('sort') in SORTS ? p.get('sort') : 'updated', shown: Number(p.get('shown')) || 12 };
+    return { q: p.get('q') ?? '', ...Object.fromEntries(FACETS.map(([k]) => [k, list(k)])), nocode: p.get('nocode') === '1', sort: p.get('sort') in SORTS ? p.get('sort') : 'updated', shown: Number(p.get('shown')) || 12 };
   }
   function writeState(s) {
     const p = new URLSearchParams();
     if (s.q) p.set('q', s.q);
-    for (const k of ['type', 'tag', 'needs']) if (s[k].length) p.set(k, s[k].join(','));
+    for (const [k] of FACETS) if (s[k].length) p.set(k, s[k].join(','));
     if (s.nocode) p.set('nocode', '1');
     if (s.sort !== 'updated') p.set('sort', s.sort);
     history.replaceState(null, '', `browse.html${p.toString() ? `?${p}` : ''}`);
@@ -742,6 +751,7 @@
     }
     $('#adultToggle')?.addEventListener('change', (e) => { settings.adult = e.target.checked; store.set('settings', settings); toast(settings.adult ? 'Adult mods are shown.' : 'Adult mods are hidden.'); });
     $('[data-block]')?.addEventListener('submit', (e) => { e.preventDefault(); toast('Added to the private blocklist. The registry checks see it at once.'); });
+    for (const w of hooks.wires) w(page);
   }
 
   function setupTabs(page) {
@@ -773,6 +783,7 @@
     if (e.target.matches('[data-close]')) { $('#modal').innerHTML = ''; return; }
     if (!t) return;
     const d = t.dataset;
+    for (const c of hooks.clicks) if (c(e, t, d)) return;
     if (d.role) return setRole(d.role);
     if ('signin' in d) { e.preventDefault(); return signInModal(); }
     if (d.as) { $('#modal').innerHTML = ''; setRole(d.as); return toast(`Signed in as ${PERSONAS[d.as].name} (${PERSONAS[d.as].via}).`); }
@@ -838,7 +849,7 @@
     }
     if (d.toast) { e.preventDefault(); return toast(d.toast); }
     if (d.unchip) return updateBrowse((s) => { if (d.unchip === 'q') s.q = ''; else if (d.unchip === 'nocode') s.nocode = false; else s[d.unchip] = s[d.unchip].filter((v) => v !== d.value); if (d.unchip === 'q') $('#q').value = ''; });
-    if ('clear' in d) { $('#q').value = ''; return updateBrowse((s) => { s.q = ''; s.type = []; s.tag = []; s.needs = []; s.nocode = false; }); }
+    if ('clear' in d) { $('#q').value = ''; return updateBrowse((s) => { s.q = ''; for (const [k] of FACETS) s[k] = []; s.nocode = false; }); }
     if (d.facetMore) { store.set(`facet-open-${d.facetMore}`, true); return renderBrowse(); }
     if ('more' in d) { const s = browseState(); s.shown += 12; const p = new URLSearchParams(location.search); p.set('shown', String(s.shown)); history.replaceState(null, '', `?${p}`); return renderBrowse(); }
     if (t.id === 'filtersToggle') { const f = $('#facets'); f.classList.toggle('open'); t.setAttribute('aria-expanded', f.classList.contains('open')); }
@@ -851,6 +862,14 @@
     $('#main').innerHTML = pages[page]();
     wire(page);
   }
+
+  // Add-ons (assets/reviews.js) load before this file and register themselves in window.EDGEMODS_ADDONS. Each gets
+  // the helpers below and may add pages, sorts and facets, and fill in the hooks.
+  const helpers = {
+    D, $, $$, esc, params, store, PERSONAS, me, role: () => role, num, bytes, ago, date, daysOld, TYPES, ICON, art, card, toast,
+    signInModal, signInPage, visibleMods, byId, likeButton, pages, hooks, SORTS, FACETS, setupTabs, render,
+  };
+  for (const addon of window.EDGEMODS_ADDONS ?? []) addon(helpers);
 
   render();
 })();
