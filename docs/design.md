@@ -506,7 +506,8 @@ In a trial EDGEkit, **Connect an assistant (MCP)** offered its three choices. Th
 **RN4 hand test (the owner's, not run yet).** It needs:
 - REDnode 0.66 or newer;
 - the website on this PC, with step 10 done;
-- a REDnode test mod on the registry. A new public test repository needs the owner's yes first.
+- a REDnode test mod on the registry: [CyberbuildsAI/edgemods-test-rednode](https://github.com/CyberbuildsAI/edgemods-test-rednode), "EDGEmods Test HUD" (the HUD widget package `edgemods-test-hud`, a line with the time at the upper right), merged by pull request #4 on 2026-11-29 with the owner's yes;
+- a passing release check for it in the site's `site.db`. The in-game app lists only mods with `ingame=1` and refuses files with no checked SHA-256, and both come from the release check. The merge checks record it only on a site they can reach, so a PC has none: until `release-check` records one (a launch gap anyway), step 1 lists nothing.
 
 Steps:
 1. Copy `rednode/apps/edgemods` into the game's `red4ext/plugins/REDnode/apps/`. In the Mod Manager, switch on **EDGEmods** and allow **admin**. The window lists the REDnode test mod.
