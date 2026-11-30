@@ -24,6 +24,8 @@
   const ROLE_LABELS = { visitor: 'Visitor', player: 'Player', modder: 'Modder', admin: 'Admin' };
   let role = params.get('as') in PERSONAS ? params.get('as') : store.get('role', 'visitor');
   if (!(role in PERSONAS)) role = 'visitor';
+  // A link's ?as= picks the persona for the next pages too, as the "view as" strip does.
+  if (params.get('as') in PERSONAS) store.set('role', role);
   const me = () => PERSONAS[role];
   const setRole = (r) => { role = r; store.set('role', r); render(); };
 
@@ -45,8 +47,9 @@
     if (d < 1) return `${Math.round(d * 24)} h ago`;
     if (d < 2) return 'yesterday';
     if (d < 30) return `${Math.round(d)} days ago`;
-    if (d < 365) return `${Math.round(d / 30)} months ago`;
-    return `${Math.round(d / 365)} years ago`;
+    const n = d < 365 ? Math.round(d / 30) : Math.round(d / 365);
+    const unit = d < 365 ? 'month' : 'year';
+    return `${n} ${unit}${n === 1 ? '' : 's'} ago`;
   };
   const date = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const daysOld = (iso) => (D.NOW - Date.parse(iso)) / 86400000;

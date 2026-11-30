@@ -435,8 +435,9 @@
       const form = $('#rvForm');
       if (form) {
         const range = $('#rvScore'), numBox = $('#rvNum'), text = $('#rvText');
-        const show = (v) => {
+        const show = (v, typed) => {
           const s = Math.max(1, Math.min(100, Math.round(Number(v) || 1)));
+          if (typed && String(s) !== String(v).trim()) toast(`A score is a whole number from 1 to 100, so ${String(v).trim() || 'an empty box'} became ${s}.`);
           range.value = s; numBox.value = s;
           $('#rvBox').textContent = s; $('#rvBox').className = `ms lg ${band(s)}`;
           $('#rvVerdict').textContent = BANDS[band(s)]; $('#rvVerdict').className = `rv-verdict ${band(s)}`;
@@ -446,7 +447,7 @@
           $('#rvCount').textContent = n < TEXT_MIN ? `${n} characters: at least ${TEXT_MIN}, please.` : `${n} of ${TEXT_MAX} characters.`;
         };
         range.addEventListener('input', () => show(range.value));
-        numBox.addEventListener('change', () => show(numBox.value));
+        numBox.addEventListener('change', () => show(numBox.value, true));
         text.addEventListener('input', count);
         count();
         form.addEventListener('submit', (e) => {

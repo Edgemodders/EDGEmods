@@ -424,6 +424,16 @@ The link went straight to the scratch window with `EDGEkit.exe --user-data-dir=<
 
 Without EDGEdeck, the EDGEdeck question comes before the sign-in. That is the order in `src/install.ts`, and it is meant: asking a player to sign in first, for an install that cannot happen, wastes a step. Download the files asks for the sign-in itself. Not seen yet: either button pressed, and anything after signing in.
 
+**Scripted run, 2026-11-29** (EDGEweb's session, the owner's nightly run, against e537f2a; not the owner's hand test). Same setup as 2026-11-28, without EDGEdeck, signed out. Both buttons were pressed, and both did what was expected:
+
+| Check | Result |
+|---|---|
+| Get EDGEdeck | The Extensions view opened with the search `@id:edgemodders.edgedeck`, showing EDGEdeck's Marketplace row. Nothing was installed by itself |
+| Download the files | "Downloading needs a free EDGEmods account." with Sign in. When dismissed, nothing was written: no file, no change to the site's database, and the page still showed Downloads 0. The site logs no requests, so "no request to /download/" rests on that |
+| The entry in VS Code's MCP servers list | Not seen: this EDGEkit has no MCP: List Servers command |
+
+Seen on the way: after a few seconds the question moves to the notification centre. While it waits there, a second link answers "EDGEmods is installing a mod already. Try again when it has finished."
+
 In a trial EDGEkit, **Connect an assistant (MCP)** offered its three choices. The entry in VS Code's MCP servers list was not seen, because that build has no MCP: List Servers command. Wording noted for later:
 - "EDGEmods does not have that." does not name the mod.
 - A malformed id's message starts with the MCP SDK's "MCP error -32602: Input validation error".

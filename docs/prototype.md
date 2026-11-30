@@ -37,6 +37,25 @@ What **Write a Review** shows depends on who looks. Try each in the "view as" st
 | Player or admin | a mod they never downloaded | Download it first |
 | Modder | Arasaka Tactical Wear | You made this mod, so you cannot review it |
 
+A `?as=` in a link now also picks the persona for the pages after it, as the strip does (since 2026-11-29).
+
+**Scripted click-through, 2026-11-29** (EDGEweb's session, the owner's nightly run, against e537f2a). It used headless Edge with the files opened from disk, at 1400 px and at 500 px with phone emulation.
+
+| Check | Result |
+|---|---|
+| The pages load | All five review pages, plus Home, Browse, a mod and Account, load with no console error, no failed request, and no sideways scroll at either width |
+| Write a Review by persona | Every row of the table above shows what it says |
+| Write, then edit | As player, a review of 82 on Street Cred Overhaul shows on the mod's reviews, Recently reviewed, My reviews and the reviewer page. Saving it unchanged says "Nothing changed." Changed to 70, it reads "Edited just now", and its history shows the original 82 and the edit to 70 |
+| Filters | On Recently reviewed, Gameplay gives 34 reviews, and Gameplay with Favourable gives 8; the chips clear both. On Browse, Highest rated orders by score, and the Score facet filters. At 500 px the filters sit behind Filters and work the same |
+| Refusals | Under 50 characters is refused in words. A score outside 1 to 100 could not be posted, but the box corrected it silently |
+
+Fixed after the run, the same day:
+- The score box now says why it changed a number, for example "0 became 1".
+- `?as=` now carries to the next page. Before, the doc's own links lost the player on the way to Write a review.
+- Ages read "1 year ago" and "1 month ago", not "1 years ago".
+
+The pretend button's toast was not caught on screen, though the box did change.
+
 ## What the website asks of the server
 
 The point of building the prototype first: each item below is something the R3 server has to provide. All are proposals for the owner to confirm or change.
