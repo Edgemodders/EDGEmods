@@ -572,7 +572,7 @@ The owner asked for this on 2026-11-29: a review site for mods inside the websit
 | Who can review | Signed in, with a username, and a counted download of any file of any version of the mod at least 5 hours before. Not the mod's own author (the owner's GitHub id). Not blocked accounts. One review per person per mod | The rule the owner set. The time comes from the earliest row in `site.db`'s `downloads` table, which already records when; installs from VS Code and from the game download through the same address, so they count too |
 | What a review holds | The score; the version it is about (the newest one the person downloaded, which they can change); 50 to 5,000 characters of plain text, in paragraphs. Links show as text, never as links | Plain text needs no markup to sanitize and gives spam no reason to be there |
 | Edits | Any time. Each save adds a revision with its time, score, version and text; revisions are never changed or deleted. The review shows the newest revision with "Edited" and a **History** that opens the original and each edit, with how the score moved | The owner's rule: the original and every edit stay public |
-| Withdrawing | Proposed: a person can withdraw a review. It leaves the score and the lists, and its place says "Withdrawn by its author on <date>", with the history still open | People need a way out without hiding what they said. **The owner's call** |
+| Withdrawing | Decided 2026-12-01: a person can withdraw a review. It leaves the score and the lists, and its place says "Withdrawn by its author on <date>", with the history still open | People need a way out without hiding what they said. **The owner's call** |
 | Where reviews show | Every mod card has its score box at the lower right of the picture, linking to `/reviews/<mod>` (a grey "–" when not rated yet). The mod page shows the score and the count under the name. Browse gains a **Highest rated** sort and a **Score** filter (favourable, mixed, unfavourable, not rated yet). The home page gains a **Recently reviewed** rail and **Reviews** in the menu | The owner's rule for cards, and one way to find good mods from every list |
 | Recently reviewed | Newest first by the newest revision, so an edit brings a review back to the top marked "Edited". The browse page's filters, applied to the reviewed mod (type, tags, needs, no game plugins, the adult setting), plus the review's own score band. Search over mod names and review text | The owner's rule; a new edit is news too |
 | The profile | The Account page gets a **My reviews** tab: each review with Edit, the mods ready to review, and the ones still waiting with the time left. Each person has a public reviewer page at `/reviews/by/<username>`: their reviews, how many, the average score they give. Only the username shows, never the name, email or how they sign in | Reviews are public; the person behind them is not |
@@ -594,13 +594,15 @@ The owner asked for this on 2026-11-29: a review site for mods inside the websit
 
 RV1 to RV3 need no deploy: they can be built and tried on a PC like R3b to R3e.
 
-**Open questions for the owner:**
-1. The name: "EDGEmods Reviews", or a name of its own?
-2. How many reviews before a mod has a score: 3 as proposed, or another number?
-3. Withdrawing a review: allowed as proposed, or never?
-4. Must a review have text, or may a score stand alone? Proposed: at least 50 characters.
-5. Can a mod's author answer a review? Neither Metacritic nor OpenCritic does; proposed for later, if at all.
-6. Should the 5 hours count from the first download of any version, as proposed, or start again for each new version someone reviews?
+**The six open questions, answered by the owner on 2026-12-01 ("1 to 6 yes, as proposed"):**
+1. The name is **EDGEmods Reviews**.
+2. A mod has a score once it has **3 reviews**.
+3. A person **can withdraw** their review. It leaves the score, and its history stays public.
+4. A review **must have text**, at least 50 characters.
+5. **No author replies for now**, and maybe never (later, if at all).
+6. The 5 hours count from the person's **first download of any version** of the mod.
+
+The rest of the table above stays Proposed until the owner agrees the design as a whole and building starts with RV1.
 
 ## How it fits with the other EDGE tools
 
