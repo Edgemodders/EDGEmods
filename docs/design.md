@@ -434,6 +434,19 @@ Without EDGEdeck, the EDGEdeck question comes before the sign-in. That is the or
 
 Seen on the way: after a few seconds the question moves to the notification centre. While it waits there, a second link answers "EDGEmods is installing a mod already. Try again when it has finished."
 
+**Scripted run, 2026-11-30** (EDGEweb's session, the owner's nightly run, against 58c11b6; not the owner's hand test). Setup:
+- stable VS Code 1.148.0 with scratch user-data and extensions folders;
+- the vsix built from 58c11b6;
+- the site on port 8801 with no sign-in, and `edgemods.site` set to it.
+
+| Check | Result |
+|---|---|
+| MCP: List Servers | "EDGEmods, Running", started by itself when the window opened. Stop and Start work, and the log reads "Server 'EDGEmods' is running" |
+| Its tools | Not read from VS Code's own list: that needs a Copilot sign-in. Asking the installed `dist/mcp.js` for `tools/list` gives `mods_search`, `mods_info` and `mods_plan` (read-only) and `mods_install` |
+| Connect an assistant (MCP) | The three choices, with the text as built. None was picked |
+
+Seen on the way: starting a scratch copy of stable VS Code took over the PC's `vscode:` link handler, even with VSCODE_PORTABLE set. It now points at the owner's installed VS Code. That is the value EDGEwave's check EW3 expects, but it is worth knowing for later scripted runs.
+
 In a trial EDGEkit, **Connect an assistant (MCP)** offered its three choices. The entry in VS Code's MCP servers list was not seen, because that build has no MCP: List Servers command. Wording noted for later:
 - "EDGEmods does not have that." does not name the mod.
 - A malformed id's message starts with the MCP SDK's "MCP error -32602: Input validation error".

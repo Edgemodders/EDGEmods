@@ -470,8 +470,8 @@
       if (d.rvPretend) {
         fakeDownloads[role()] = { ...(fakeDownloads[role()] ?? {}), [d.rvPretend]: 6 / 24 };
         store.set('rv-downloads', fakeDownloads);
+        P.render(); // redraws the shell and its #toast, so the toast comes after
         toast('Pretending you downloaded it 6 hours ago. You can review it now.');
-        P.render();
         return true;
       }
       if ('rvReport' in d) {

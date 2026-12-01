@@ -56,6 +56,13 @@ Fixed after the run, the same day:
 
 The pretend button's toast was not caught on screen, though the box did change.
 
+**Retest, 2026-11-30** (EDGEweb's session, against 58c11b6, same setup). All three fixes worked as expected:
+- The score box gave its message for 0, -5, 101, 150, 50.5 and an empty box, and none for 64.
+- `?as=player` carried to the edit form and to Recently reviewed, in a fresh profile.
+- No "1 years ago" or "1 months ago" appeared anywhere.
+
+The pretend button's toast never showed, and EDGEweb found why. The button showed the toast, then redrew the page, which replaced the toast's element. It now redraws first and shows the toast after, a fix that is not retested yet.
+
 ## What the website asks of the server
 
 The point of building the prototype first: each item below is something the R3 server has to provide. All are proposals for the owner to confirm or change.
