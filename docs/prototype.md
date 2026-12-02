@@ -15,7 +15,7 @@ It is plain HTML, CSS and JavaScript in [`docs/prototype`](https://github.com/Ed
 
 ## Mod reviews
 
-Added 2026-11-29 for the owner's review: the design of [mod reviews](design.html#mod-reviews-proposed), a review site inside the website with scores from 1 to 100. The reviews are invented; what you write is kept in this browser only. The prototype's "now" is 17 October 2026, as for the rest of it.
+Added 2026-11-29 for the owner's review: the design of [mod reviews](design.html#mod-reviews-decided), a review site inside the website with scores from 1 to 100. The reviews are invented; what you write is kept in this browser only. The prototype's "now" is 17 October 2026, as for the rest of it.
 
 | Page | What it shows |
 |---|---|

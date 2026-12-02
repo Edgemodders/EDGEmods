@@ -548,7 +548,7 @@ Steps:
 | RN4 The browser | The package: browse, a mod's page, install, run, remove, update | A REDnode mod from EDGEmods runs in the game seconds after Install, without a restart |
 | RN5 Release | The pack, its zip, the workflow, the Nexus page | The zip from the workflow, installed through EDGEdeck, shows the browser in the game |
 
-## Mod reviews (Proposed)
+## Mod reviews (Decided)
 
 The owner asked for this on 2026-11-29: a review site for mods inside the website, in the manner of Metacritic and OpenCritic for films and games. A clickable design is in the [prototype](prototype.html#mod-reviews): the review home, a mod's reviews, writing a review, Recently reviewed, a reviewer's page, and the score on cards, mod pages, the browse page and the Account page.
 
@@ -562,9 +562,9 @@ The owner asked for this on 2026-11-29: a review site for mods inside the websit
 - A **Recently reviewed** page, linked from the main page, lists reviews newest first.
 - The filter checkboxes filter reviews too.
 
-**Proposed details:**
+**The details (agreed by the owner on 2026-12-02, "It looks good. Please start RV1"):**
 
-| Point | Proposal | Why |
+| Point | Decided | Why |
 |---|---|---|
 | Addresses | `/reviews` (the review home), `/reviews/<mod>` (a mod's reviews), `/reviews/<mod>/write`, `/reviews/recent`, `/reviews/by/<username>` (a reviewer's page). A header of its own: the name **EDGEmod Reviews**, the EDGEmod logo with a green **Reviews** mark, and Reviews, Recently reviewed, Top rated, ← All mods | A site within the site that still shares the accounts, the look and the mod data. Pages built on the server, like the rest of the website, so search engines read them |
 | The scale and bands | 1 to 100. Metacritic's three colours: 75 to 100 green (favourable), 50 to 74 yellow (mixed), 1 to 49 red (unfavourable) | People know these colours from film and game sites |
@@ -602,7 +602,37 @@ RV1 to RV3 need no deploy: they can be built and tried on a PC like R3b to R3e.
 5. **No author replies for now**, and maybe never (later, if at all).
 6. The 5 hours count from the person's **first download of any version** of the mod.
 
-The rest of the table above stays Proposed until the owner agrees the design as a whole and building starts with RV1.
+**RV1 built 2026-12-02:**
+- **Where:**
+  - `packages/server/src/reviews.ts` holds the rules, the writes and the reads.
+  - site.db migration 7 adds `reviews`, `review_revisions` and `review_scores`.
+  - The API is in `src/app.ts`. Every address listed under "What the server needs" is built, except `/report`, which comes with RV4.
+  - Added to that list: `GET /api/v1/me/reviews`, which gives My reviews, the mods ready to review and the ones still waiting.
+  - A mod's reviews also say what the person signed in may do (`you`): sign in, pick a username, own mod, download first, wait until a time, write, or edit.
+- **Tested** in `test/reviews.test.mjs`:
+  - a review posts only 5 hours after the first download;
+  - an edit keeps the original, and the minute between edits holds;
+  - the score appears at the third review, and the newest version has its own;
+  - a mod's author cannot review it;
+  - the score, version and text checks;
+  - withdrawing;
+  - Recently reviewed and its bands;
+  - a reviewer's page shows no name or email;
+  - reviews leave with their mod;
+  - cross-site writes are refused;
+  - a deleted account's reviews go;
+  - the limit of 10 a day.
+
+Details the table left open, settled in RV1 (the owner may change them):
+
+| Point | As built |
+|---|---|
+| Withdrawn and hidden reviews | They leave a mod's reviews, Recently reviewed and the reviewer's page. They still show at their own address (`/api/v1/reviews/<id>`) and in their author's My reviews. A hidden one shows no score or text there, only that it was hidden and why |
+| Coming back | Writing again after withdrawing brings the review back as a new revision, with its history kept |
+| Unchanged saves | A save that changes nothing adds no revision and answers "Nothing changed" |
+| The day limit | 10 new reviews in any 24 hours. Edits do not count |
+| A deleted account | Its reviews and their history go with it, and the scores of the mods it reviewed are worked out again, so a review never outlives its author. Its downloads stay counted, as before |
+| Text | Windows line ends become plain ones; control characters go; at most one blank line in a row; spaces at the ends go. Characters are counted as people see them, so an emoji is one |
 
 ## How it fits with the other EDGE tools
 
@@ -634,7 +664,7 @@ To be agreed. The format comes first, because the checks, the website and the ex
 | **R2 Registry and checks** | The registry folder, the merge checks (structure, binary and malware), the GitHub App, auto-merge | A pull request for the example mod merges by itself; a bad one is refused with a clear reason |
 | **R3 Website** | The indexer, the database and Litestream, the Express service, Auth0, browse, search, the mod page, downloads, the admin page | The example mod has a page, found by search, downloadable after sign-in |
 | **R4 Browse and install** | The extension's browse view, Auth0 sign-in, install through EDGEdeck, Install links from the website | A mod found in VS Code is installed through EDGEdeck and runs in the game |
-| **RV Reviews** | Mod reviews, from 1 to 100, by people who downloaded the mod; public edit history; scores on cards ([Mod reviews](#mod-reviews-proposed)) | A player reviews a mod they downloaded 5 hours ago, edits it, and the card's score changes |
+| **RV Reviews** | Mod reviews, from 1 to 100, by people who downloaded the mod; public edit history; scores on cards ([Mod reviews](#mod-reviews-decided)) | A player reviews a mod they downloaded 5 hours ago, edits it, and the card's score changes |
 | **R5 Publish** | The publishing form, REDcode's button, the git checkout and repository, the shared build workflow, Release, the registry pull request, My mods, contributing and reviewing pull requests | A non-coder publishes a mod from REDcode and sees its page; a second modder's pull request is merged and released, and the card shows "Updated" |
 | **R6 Ship** | The agent review, docs, the MCP package, Open VSX and Marketplace, the EDGEkit bundle | Someone outside the team publishes a mod from the docs alone |
 
