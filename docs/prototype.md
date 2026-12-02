@@ -61,7 +61,12 @@ The pretend button's toast was not caught on screen, though the box did change.
 - `?as=player` carried to the edit form and to Recently reviewed, in a fresh profile.
 - No "1 years ago" or "1 months ago" appeared anywhere.
 
-The pretend button's toast never showed, and EDGEweb found why. The button showed the toast, then redrew the page, which replaced the toast's element. It now redraws first and shows the toast after, a fix that is not retested yet.
+The pretend button's toast never showed, and EDGEweb found why. The button showed the toast, then redrew the page, which replaced the toast's element. It now redraws first and shows the toast after.
+
+**Retest, 2026-12-01** (EDGEweb's session, against ba0d685, same setup). The fix worked as expected:
+- The pretend button's toast showed on screen at both widths. It disappeared after about 4 seconds, and the box turned to Write a review at the same moment.
+- Write a review opened the form as the player.
+- Report and "Nothing changed." still show their toasts without a redraw.
 
 ## What the website asks of the server
 
