@@ -291,7 +291,7 @@ footer nav { display: flex; gap: 16px; flex-wrap: wrap; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--yellow); color: var(--fg); padding: 10px 18px; font-size: 16px; z-index: 40; max-width: calc(100vw - 32px); display: none; }
 .toast.show { display: block; }
 
-/* ---- EDGEmods Reviews (assets/reviews.js): score boxes in Metacritic's three colours, the sub-site's header ---- */
+/* ---- EDGEmod Reviews (assets/reviews.js): score boxes in Metacritic's three colours, the sub-site's header ---- */
 .ms { display: inline-grid; place-items: center; flex: none; min-width: 44px; height: 44px; padding: 0 6px; font-family: var(--display); font-weight: 700; font-size: 22px; line-height: 1;
   color: #08090d; text-decoration: none; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px)); }
 .ms.good { background: var(--green); } .ms.mixed { background: var(--yellow); } .ms.bad { background: var(--red); }

@@ -19,7 +19,7 @@ Added 2026-11-29 for the owner's review: the design of [mod reviews](design.html
 
 | Page | What it shows |
 |---|---|
-| [Reviews](prototype/reviews.html) | The review site's own header, recently reviewed, the top-rated table, the best mod of each type, how scores work |
+| [Reviews](prototype/reviews.html) | The review site's own header, named EDGEmod Reviews, recently reviewed, the top-rated table, the best mod of each type, how scores work |
 | [A mod's reviews](prototype/reviews-mod.html?id=neon-rain-weather&as=player) | The score with its band and the favourable, mixed and unfavourable bar; Write a Review; the reviews with version, date, "Edited" and the history of each edit; sort and version filter |
 | [Write a review](prototype/reviews-write.html?id=street-cred-overhaul&as=player) | The score's slider and box, coloured as you move it; the version; the text, 50 to 5,000 characters; what becomes public |
 | [Recently reviewed](prototype/reviews-recent.html) | Newest reviews and edits first, with the browse page's filters plus the review's score |

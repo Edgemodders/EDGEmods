@@ -566,7 +566,7 @@ The owner asked for this on 2026-11-29: a review site for mods inside the websit
 
 | Point | Proposal | Why |
 |---|---|---|
-| Addresses | `/reviews` (the review home), `/reviews/<mod>` (a mod's reviews), `/reviews/<mod>/write`, `/reviews/recent`, `/reviews/by/<username>` (a reviewer's page). A header of its own: the EDGEmods logo with a green **Reviews** mark, and Reviews, Recently reviewed, Top rated, ← All mods | A site within the site that still shares the accounts, the look and the mod data. Pages built on the server, like the rest of the website, so search engines read them |
+| Addresses | `/reviews` (the review home), `/reviews/<mod>` (a mod's reviews), `/reviews/<mod>/write`, `/reviews/recent`, `/reviews/by/<username>` (a reviewer's page). A header of its own: the name **EDGEmod Reviews**, the EDGEmod logo with a green **Reviews** mark, and Reviews, Recently reviewed, Top rated, ← All mods | A site within the site that still shares the accounts, the look and the mod data. Pages built on the server, like the rest of the website, so search engines read them |
 | The scale and bands | 1 to 100. Metacritic's three colours: 75 to 100 green (favourable), 50 to 74 yellow (mixed), 1 to 49 red (unfavourable) | People know these colours from film and game sites |
 | A mod's score | The average of its reviews, rounded, shown once it has 3 reviews; before that, "Not rated yet, 1 of 3". Beside it, the newest version's own score once that version has 3 reviews, and a bar of favourable, mixed and unfavourable reviews | One or two reviews are not a score. A mod changes with each release, unlike a film |
 | Who can review | Signed in, with a username, and a counted download of any file of any version of the mod at least 5 hours before. Not the mod's own author (the owner's GitHub id). Not blocked accounts. One review per person per mod | The rule the owner set. The time comes from the earliest row in `site.db`'s `downloads` table, which already records when; installs from VS Code and from the game download through the same address, so they count too |
@@ -595,7 +595,7 @@ The owner asked for this on 2026-11-29: a review site for mods inside the websit
 RV1 to RV3 need no deploy: they can be built and tried on a PC like R3b to R3e.
 
 **The six open questions, answered by the owner on 2026-12-01 ("1 to 6 yes, as proposed"):**
-1. The name is **EDGEmods Reviews**.
+1. The name is **EDGEmod Reviews** (the owner, 2026-12-02; first agreed as "EDGEmods Reviews" on 2026-12-01).
 2. A mod has a score once it has **3 reviews**.
 3. A person **can withdraw** their review. It leaves the score, and its history stays public.
 4. A review **must have text**, at least 50 characters.

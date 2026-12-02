@@ -1,4 +1,4 @@
-// EDGEmods Reviews, the prototype (docs/design.md, "Mod reviews"): a review site inside the website. Scores from 1 to
+// EDGEmod Reviews, the prototype (docs/design.md, "Mod reviews"): a review site inside the website. Scores from 1 to
 // 100 by people who downloaded the mod at least 5 hours ago, public edit history, a mod's score once it has 3 reviews.
 // Invented reviews; what you write is kept in this browser only. Loads before app.js and registers as an add-on.
 (function () {
@@ -198,7 +198,7 @@
       if (!page.startsWith('reviews')) return null;
       const nav = [['reviews.html', 'Reviews', 'reviews'], ['reviews-recent.html', 'Recently reviewed', 'reviews-recent'], ['reviews.html#top', 'Top rated', 'top'], ['index.html', '← All mods', 'mods']];
       return `<header class="bar rv"><div class="wrap">
-        <a class="logo" href="reviews.html"><span class="dot"></span>EDGE<span>mods</span><b class="rv-sub">Reviews</b></a>
+        <a class="logo" href="reviews.html"><span class="dot"></span>EDGE<span>mod</span><b class="rv-sub">Reviews</b></a>
         <nav aria-label="Reviews">${nav.map(([href, label, key]) => `<a href="${href}"${key === page ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
         <form action="reviews-recent.html" role="search"><label class="sr" for="topq">Search reviews</label>
           <input class="search" id="topq" name="q" type="search" placeholder="Search reviews"></form>
@@ -243,7 +243,7 @@
       const recent = [...all].sort((a, b) => current(b).at - current(a).at).slice(0, 5);
       const byType = Object.keys(TYPES).map((t) => rated.find((x) => x.m.type === t)).filter(Boolean);
       return `<header class="hero wrap rv-hero">
-          <div class="eyebrow">EDGEmods Reviews</div>
+          <div class="eyebrow">EDGEmod Reviews</div>
           <h1>Scored by <span>players</span></h1>
           <p class="lede">Every score comes from someone who downloaded the mod and had ${WAIT_HOURS} hours to play it. Scores run from 1 to 100; every edit stays visible.</p>
           <div class="cta"><a class="btn go" href="reviews-recent.html">Recently reviewed</a><a class="btn" href="#how">How scores work</a></div>
@@ -331,7 +331,7 @@
         </form></main>`;
     };
 
-    pages['reviews-recent'] = () => `<main class="wrap"><div class="pagehead"><div class="eyebrow">EDGEmods Reviews</div><h1>Recently <span>reviewed</span></h1>
+    pages['reviews-recent'] = () => `<main class="wrap"><div class="pagehead"><div class="eyebrow">EDGEmod Reviews</div><h1>Recently <span>reviewed</span></h1>
         <p class="lede">Every new review and every edit, newest first. The filters pick by the reviewed mod and by the review's score.</p></div>
       <div class="browse" style="margin-top:12px">
         <aside class="facets" id="facets" aria-label="Filters"></aside>
