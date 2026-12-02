@@ -6,5 +6,6 @@ export { loadConfig, type AuthConfig, type Config } from './config.js';
 export { ImageCache } from './images.js';
 export { verifyJwt, type Claims, type Jwk } from './jwt.js';
 export { resolvePlan, MAX_DEPTH, type Plan, type PlanRequest, type PlanSource } from './plan.js';
+export { bandOf, cleanText, MIN_REVIEWS, Reviews, TEXT_MAX, TEXT_MIN, WAIT_MS, type Review, type Score, type Standing } from './reviews.js';
 export { SiteStore, type CheckRecord, type SignedIn, type User } from './site-store.js';
 export { startServer } from './start.js';

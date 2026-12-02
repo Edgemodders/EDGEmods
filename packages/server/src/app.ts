@@ -27,6 +27,7 @@ import { MOD_TABS, modPage, type ModTab } from './pages/mod.js';
 import { publishPage } from './pages/publish.js';
 import { privacyPage, termsPage } from './pages/legal.js';
 import { resolvePlan } from './plan.js';
+import { PROBLEMS, Reviews, type ModRef, type Problem } from './reviews.js';
 import type { SiteStore } from './site-store.js';
 
 export interface AppDeps {
@@ -70,6 +71,7 @@ export function createApp(deps: AppDeps): express.Express {
   const viewerOf = deps.viewer ?? ((req: Request) => accounts.viewerOf(req));
   const CSP = csp(auth0?.config.domain);
   const usernames = new Usernames(site, (key) => catalog.modderId(key));
+  const reviews = new Reviews(site.db, catalog);
   const assetVersion = createHash('sha256')
     .update(readFileSync(join(PUBLIC, 'site.css')))
     .update(readFileSync(join(PUBLIC, 'site.js')))
@@ -811,6 +813,113 @@ export function createApp(deps: AppDeps): express.Express {
     }
     const note = (typeof req.body?.note === 'string' ? req.body.note : '').replace(/[^\P{C}\n]/gu, '').trim().slice(0, 1000);
     res.json({ sent: site.report(user.id, m.id, reason as ReportReason, note) });
+  });
+
+  // ---- EDGEmod Reviews, RV1: the API (docs/design.md, "Mod reviews"); the pages come with RV2 ----
+  const modRef = (m: ModView): ModRef => ({ id: m.id, ownerId: catalog.indexed(m.id)?.ownerId, versions: m.releases.map((r) => r.version) });
+  const pageOf = (v: unknown): number => {
+    const n = Number(v);
+    return Number.isInteger(n) && n >= 1 && n <= 1000 ? n : 1;
+  };
+  const problemStatus = (p: Problem | 'not-found'): number =>
+    p === 'not-found' ? 404 : ['score', 'text-short', 'text-long', 'version'].includes(p) ? 400 : p.startsWith('limit-') ? 429 : 403;
+  const problemBody = (p: Problem | 'not-found', readyAt?: string) => ({
+    error: p,
+    message: p === 'not-found' ? 'There is no such review.'
+      : p === 'wait' && readyAt ? `You downloaded it recently. You can review it at ${readyAt.slice(0, 16).replace('T', ' ')} (UTC), 5 hours after your first download.`
+        : PROBLEMS[p],
+    ...(readyAt ? { readyAt } : {}),
+  });
+  /** A mod the person may see, or a 404 sent. */
+  const reviewedMod = (req: Request, res: Response): ModView | undefined => {
+    const m = catalog.mod(String(req.params.id));
+    if (m && (!m.adult || viewerOf(req)?.adult)) return m;
+    res.status(404).json({ error: 'not-found' });
+    return undefined;
+  };
+
+  /** A mod's score, its shown reviews with their history, and what the person signed in may do. */
+  app.get('/api/v1/mods/:id/reviews', (req, res) => {
+    const user = accounts.userOf(req);
+    res.set('Cache-Control', user ? 'no-store' : 'no-cache');
+    const m = reviewedMod(req, res);
+    if (!m) return;
+    const version = typeof req.query.version === 'string' && m.releases.some((r) => r.version === req.query.version) ? req.query.version : undefined;
+    const sort = typeof req.query.sort === 'string' ? req.query.sort : undefined;
+    const listed = reviews.forMod(m.id, { sort, version, page: pageOf(req.query.page) }, Boolean(viewerOf(req)?.adult));
+    res.json({ mod: m.id, name: m.name, score: reviews.score(m.id, m.shown.version), ...listed, you: user ? reviews.standing(user, modRef(m)) : { status: 'sign-in' } });
+  });
+
+  /** Writes a review, or edits the person's own: { score, version, text }. */
+  app.post('/api/v1/mods/:id/review', express.json({ limit: '32kb' }), (req, res) => {
+    if (refuse(req, res)) return;
+    res.set('Cache-Control', 'no-store');
+    const user = accounts.userOf(req);
+    if (!user) {
+      res.status(401).json({ error: 'sign-in' });
+      return;
+    }
+    const m = reviewedMod(req, res);
+    if (!m) return;
+    const done = reviews.write(user, modRef(m), req.body ?? {});
+    if ('problem' in done) {
+      res.status(problemStatus(done.problem)).json(problemBody(done.problem, done.readyAt));
+      return;
+    }
+    res.json({ ...done, score: reviews.score(m.id, m.shown.version) });
+  });
+
+  app.post('/api/v1/reviews/:id/withdraw', express.json({ limit: '1kb' }), (req, res) => {
+    if (refuse(req, res)) return;
+    res.set('Cache-Control', 'no-store');
+    const user = accounts.userOf(req);
+    if (!user) {
+      res.status(401).json({ error: 'sign-in' });
+      return;
+    }
+    const id = Number(req.params.id);
+    const done = Number.isSafeInteger(id) ? reviews.withdraw(user, id) : { problem: 'not-found' as const };
+    if ('problem' in done) res.status(problemStatus(done.problem)).json(problemBody(done.problem));
+    else res.json(done);
+  });
+
+  /** Recently reviewed: newest revision first; `band` is good, mixed or bad. (RV3 adds the browse filters.) */
+  app.get('/api/v1/reviews/recent', (req, res) => {
+    const band = req.query.band === 'good' || req.query.band === 'mixed' || req.query.band === 'bad' ? req.query.band : undefined;
+    res.set('Cache-Control', 'no-cache').json(reviews.recent({ band, page: pageOf(req.query.page) }, Boolean(viewerOf(req)?.adult)));
+  });
+
+  /** One review at its own address, with its history; a withdrawn or hidden one says so. */
+  app.get('/api/v1/reviews/:id', (req, res) => {
+    const id = Number(req.params.id);
+    const review = Number.isSafeInteger(id) ? reviews.one(id, Boolean(viewerOf(req)?.adult)) : undefined;
+    res.set('Cache-Control', 'no-cache');
+    if (review) res.json(review);
+    else res.status(404).json({ error: 'not-found' });
+  });
+
+  /** A reviewer's page: their username, their shown reviews, how many and their average score. */
+  app.get('/api/v1/users/:username/reviews', (req, res) => {
+    const id = site.usernameHolder(String(req.params.username).toLowerCase());
+    const who = id ? site.user(id) : undefined;
+    res.set('Cache-Control', 'no-cache');
+    if (!who?.username || who.status !== 'active') {
+      res.status(404).json({ error: 'not-found' });
+      return;
+    }
+    const listed = reviews.byUser(who.id, { page: pageOf(req.query.page) }, Boolean(viewerOf(req)?.adult));
+    res.json({ username: who.username, ...listed });
+  });
+
+  /** My reviews: every review of mine, the mods I can review now and the ones still waiting. */
+  app.get('/api/v1/me/reviews', (req, res) => {
+    const user = accounts.userOf(req);
+    res.set('Cache-Control', 'no-store');
+    if (!user) {
+      res.status(401).json({ error: 'sign-in' });
+      return;
+    }
+    res.json(reviews.mine(user));
   });
 
   app.get('/api/v1/mods/:id/install-plan', (req, res) => {

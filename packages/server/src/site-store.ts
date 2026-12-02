@@ -5,6 +5,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { recomputeScore, REVIEWS_MIGRATION } from './reviews.js';
 
 /** Each step brings the database from the version before it; PRAGMA user_version records how far it is. */
 const MIGRATIONS = [
@@ -139,6 +140,8 @@ const MIGRATIONS = [
      reviewed_at TEXT NOT NULL,
      PRIMARY KEY (mod_id, version)
    );`,
+  // RV1: EDGEmod Reviews (docs/design.md, "Mod reviews"): reviews, their revisions and each mod's score.
+  REVIEWS_MIGRATION,
 ];
 
 export const REPORT_REASONS = {
@@ -357,11 +360,23 @@ export class SiteStore {
     }
   }
 
-  /** Removes a person and, through the foreign keys, their sessions and likes. Their username is held like any given up. */
+  /**
+   * Removes a person and, through the foreign keys, their sessions, likes and reviews; the scores of the mods they
+   * reviewed are worked out again without them. Their username is held like any given up.
+   */
   deleteUser(id: string, holdMs = 0, now = new Date()): void {
     const old = this.user(id)?.username;
-    if (old && holdMs > 0) this.holdUsername(old.toLowerCase(), id, holdMs, now);
-    this.db.prepare('DELETE FROM users WHERE id = ?').run(id);
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      if (old && holdMs > 0) this.holdUsername(old.toLowerCase(), id, holdMs, now);
+      const reviewed = (this.db.prepare('SELECT DISTINCT mod_id FROM reviews WHERE user_id = ?').all(id) as Row[]).map((r) => r.mod_id as string);
+      this.db.prepare('DELETE FROM users WHERE id = ?').run(id);
+      for (const mod of reviewed) recomputeScore(this.db, mod);
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
   }
 
   createSession(hash: string, userId: string, lifeMs: number, now = new Date()): void {
@@ -529,7 +544,11 @@ export class SiteStore {
     const likes = this.db.prepare('SELECT mod_id AS mod, created_at AS likedAt FROM likes WHERE user_id = ? ORDER BY created_at').all(userId);
     const sessions = this.db.prepare('SELECT created_at AS signedInAt, expires_at AS expiresAt, seen_at AS lastUsedAt FROM sessions WHERE user_id = ? ORDER BY created_at').all(userId);
     const downloads = this.db.prepare('SELECT mod_id AS mod, version, file, at AS downloadedAt FROM downloads WHERE user_id = ? ORDER BY at').all(userId);
-    return { account: user, likes, downloads, sessions };
+    const reviews = (this.db.prepare('SELECT id, mod_id, status, created_at, withdrawn_at FROM reviews WHERE user_id = ? ORDER BY created_at').all(userId) as Row[]).map((r) => ({
+      mod: r.mod_id, status: r.status, createdAt: r.created_at, ...(r.withdrawn_at ? { withdrawnAt: r.withdrawn_at } : {}),
+      history: this.db.prepare('SELECT n, at, score, version, text FROM review_revisions WHERE review_id = ? ORDER BY n').all(r.id),
+    }));
+    return { account: user, likes, downloads, reviews, sessions };
   }
 
   close(): void {

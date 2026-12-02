@@ -472,6 +472,14 @@ export class Catalog {
   }
 
   /** The names of mods by id, for requirements. Only mods that show. */
+  /**
+   * Reads site.db's tables through the release rule: `sql` follows the views `visible` and `shown`, so rows can be
+   * joined to the mods that show. For reviews (src/reviews.ts), which must leave with their mod.
+   */
+  readShown(sql: string, ...params: (string | number | null)[]): Record<string, any>[] {
+    return this.db.prepare(`${this.shownSql()} ${sql}`).all(...params) as Row[];
+  }
+
   names(ids: string[]): Map<string, string> {
     if (!ids.length) return new Map();
     const rows = this.db.prepare(`${this.shownSql()} SELECT id, name FROM shown WHERE id IN (${ids.map(() => '?').join(', ')})`).all(...ids) as Row[];
