@@ -159,9 +159,9 @@ In the EDGEmods repository on GitHub, Settings, Secrets and variables, Actions (
 
 An index can also be put in by hand: copy it to `/var/lib/edgemods/index.db.new`, run `sudo -u edgemods mv /var/lib/edgemods/index.db.new /var/lib/edgemods/index.db`, then `sudo systemctl reload edgemods`. Use `mv`: copying straight over the open file can break it.
 
-## 7. Connect the merge checks
+## 7. Connect the merge checks and the release check
 
-With the site live, the merge checks for each publish ask the site's private blocklist. Before the merge, they record the passing result on the site. A release shows on the website only once a passing result is recorded.
+With the site live, the merge checks for each publish ask the site's private blocklist. Before the merge, they record the passing result on the site. A release shows on the website only once a passing result is recorded. New releases of listed mods get the release check ([the registry](registry.html#the-release-check)): after each index rebuild, the site names the releases it has no result for, and the rebuild starts **Release check** for each.
 
 In the same Actions settings (the owner):
 
@@ -172,9 +172,9 @@ In the same Actions settings (the owner):
 
 From then on, if the site cannot be reached, the checks stop instead of merging without the blocklist.
 
-The test mod, `CyberbuildsAI/edgemods-test-mod`, merged before this existed, so the site has no result for it. To record one: in Actions, open the **Registry checks** run of pull request #1 and choose **Re-run jobs**. The result is sent before the merge step, which then fails because the pull request is already merged. That failure is expected. (Unverified: that a re-run uses today's variables and secrets. If it does not, ask the EDGEmods session for another way.)
+The test mods merged before this existed, so the site has no result for them. Run **Index rebuild** by hand once the secret is set: its last step starts a **Release check** for each of them, and each records its result.
 
-**Check:** `curl -s https://edgemods.ai/healthz` shows `"mods":1`, and the test mod has a page.
+**Check:** the **Release check** runs pass, `curl -s https://edgemods.ai/healthz` shows `"mods":2`, and the test mods have pages.
 
 ## Updating
 
@@ -195,7 +195,7 @@ When `deploy/nginx/edgemods-downloads.conf` changes, the script installs it and 
 | The service does not start | `journalctl -u edgemods -n 50 --no-pager`. "There is no index" means the first index failed to build: run step 3 again and read its index lines |
 | Sign-in is off | The log's lines under `Sign-in:` name each missing setting |
 | 502 from nginx | `systemctl status edgemods`; that it listens on the port in `/etc/edgemods.env` |
-| The site shows no mods | No passing check results yet (step 7), or the index has none (`curl -s 127.0.0.1:8800/healthz`) |
+| The site shows no mods | No passing check results yet (step 7; the **Release check** runs say why), or the index has none (`curl -s 127.0.0.1:8800/healthz`) |
 | A new index was refused | The **Index rebuild** run's last step, and `journalctl -u edgemods | grep Index` |
 | Backups | `journalctl -u litestream-edgemods -n 50`; run `setup-litestream.sh` again, which checks everything again |
 | Memory | The unit caps the service at 768 MB (`MemoryMax`); `systemctl status edgemods` shows what it uses |
@@ -204,7 +204,6 @@ When `deploy/nginx/edgemods-downloads.conf` changes, the script installs it and 
 
 | What | Why it matters |
 |---|---|
-| Release checks for updates (`release-check` in the design) | When a modder makes a new release of a mod that is already listed, nothing checks it yet, so the site keeps showing the release it has. Needed before modders depend on the live site |
 | The GitHub webhook (R3g) | New releases show at the next hourly index instead of at once |
 | Removing a mod through the EDGEmods App | Admins can hide or block a mod; taking its registry file out is a pull request by hand for now |
 | A runner on the server (`deploy/runner/`) | The fallback if updates by the server session do not work out (the owner, 2026-11-22): it would deploy each commit. Not built |

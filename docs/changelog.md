@@ -14,6 +14,7 @@ How to keep it (the convention in every Edgemodders repo, 2026-10-19):
 
 ### New
 
+- New releases of a mod already on EDGEmods get the release check: the same checks as the first publish, malware scan included. The website shows a new release once it passes, and keeps showing the one before if it does not.
 - REDnode is a mod type: in-game windows, HUD widgets and Node mods that run in REDnode. Browse them with the REDnode tile or the Type filter, and pick the type when you publish one.
 - A mod page lists the REDnode packages in its download (a window, a HUD widget, a Node mod or a service, the REDnode version it needs and the permissions it asks for), and says when it can install from the game.
 - The merge checks read each REDnode package's `rednode-app.json`: one that is broken fails the check, as does a mod of type REDnode with no package. A REDnode Node mod counts as code that runs with your permissions, like a game plugin.
