@@ -627,7 +627,7 @@ Details the table left open, settled in RV1 (the owner may change them):
   - `/reviews/<mod>`: the score with its bands, Your review, the reviews with their history, and the sort and version menus.
   - `/reviews/<mod>/write`: write, edit, or withdraw.
   - `/reviews/<mod>/<review id>`: one review at its own address.
-  - `/reviews/recent`: newest first, with the score band.
+  - `/reviews/recent`: newest first, with the score band (RV3 added the browse filters and the search).
   - `/reviews/by/<username>`: a reviewer's page.
   - The Account page's **My reviews** tab, also in the account menu.
 - **How it works:** every form works without JavaScript. A problem comes back to the form with what was typed and why, in plain words.
@@ -643,9 +643,36 @@ Details RV2 settled (the owner may change them):
 | One review's own page | `/reviews/<mod>/<review id>`, linked from each review's time. It is where a withdrawn review's history stays readable, as RV1 decided |
 | Withdrawing | Under the edit form, behind a tick box, so it never happens by one click |
 | Reviews in the main menu | Added now, not in RV3, so the review site can be reached before the cards link to it. The home rail and the cards' scores stay RV3 |
-| Recently reviewed | For now it filters only by score band, with chips. RV3 adds the browse page's filters and the search |
+| Recently reviewed | RV2 filtered only by score band, with chips. RV3 replaced them with the browse page's filters and the search (below) |
 | A mod's own review first | On the first page, the person's own shown review comes first, whatever the sort |
 | Mod ids `recent` and `by` | A mod with either id would have its reviews hidden by the review site's own pages. Reserved in the format (`RESERVED_IDS` in `packages/format/src/limits.ts`; the owner, 2026-12-05). `by` was already too short for an id |
+
+**RV3 built 2026-12-05** (the owner: "Yes, reserve both ids, then please start RV3"):
+- **Where:**
+  - The catalog's view of what shows carries each mod's review count and score (`review_count`, `review_score` in `shownSql()`, from site.db's `review_scores`).
+  - Cards have `score`, `band` and `reviews`, in `/api/v1/mods` too.
+  - The browse filters are SQL in one place, `Catalog.filterClause`, and their counts in `Catalog.facets`. Browse and Recently reviewed both use them.
+  - The pieces are `cardScore` and `modScoreLine` in `src/pages/reviews.ts`, and `recentPage` with its filter form. The home rail is in `src/pages/browse.ts`.
+- **What shows:**
+  - Every card has its score box at the lower right of the picture, opening the mod's reviews: a grey "–" until the third review, with "Not rated yet: 1 of 3 reviews" as its title.
+  - A mod's page has the score, the verdict and the count under its name, with **Reviews →**.
+  - Browse has the **Highest rated** sort and a **Score** filter: Favourable, Mixed, Unfavourable, Not rated yet. `sort=rated` and `score=` work in `/api/v1/mods`.
+  - Recently reviewed has the browse page's filters (type, tags, needs, no game plugins, the adult setting) applied to the reviewed mod, **Review score** for the review's own score, and a search. Its counts are in reviews. `/api/v1/reviews/recent` takes the same choices and gives the counts too (`facets`, `bands`).
+  - The home page has a **Recently reviewed** rail with the newest 3 reviews.
+- **Tested** in `test/review-pages.test.mjs`:
+  - RV3's own test: clicking a card's score opens the mod's reviews, and Recently reviewed filtered by type and score lists the right ones.
+  - Also: the order of Highest rated, the Score filter and its chip, the mod page's line, the API's cards, the search over names and text, and the home rail.
+- **Looked at** in headless Chrome at 1400 and 500 px, on a throwaway test site: no console errors and no sideways scroll.
+
+Details RV3 settled (the owner may change them):
+
+| Point | As built |
+|---|---|
+| Highest rated | Mods with a score first, by their exact average, as on the review home's Top rated; between equal averages, more reviews first. Then the mods without a score, by how many reviews they have, then by the newest release |
+| The Score filter | It is based on the mod's score; Recently reviewed's Review score is based on each review's own score. Ticking several boxes shows mods in any of them, as with Type. A band with no mods is left out unless it is ticked |
+| Recently reviewed's search | Every word must be in the mod's name or the review's text. It matches parts of words. Capitals do not matter for plain Latin letters; for other letters (é, ü) they still do, until there is a need for more (SQLite's LIKE) |
+| Recently reviewed's Review score | Always shows all three bands, with their counts, since there are only three |
+| The home rail | The newest 3 reviews, below Recently updated; left out while there are none |
 
 ## How it fits with the other EDGE tools
 
