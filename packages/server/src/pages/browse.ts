@@ -1,18 +1,23 @@
 // The home page, the browse page and the mod card they share. Browse works without JavaScript: the filters are a
 // form that sends GET /mods, so every search is an address that can be shared; site.js only submits it on change.
 
-import { SORTS, type Card, type Catalog, type Query, type SearchResult, type Sort } from '../catalog.js';
-import { html, pathOf, type Html } from '../html.js';
+import { SORTS, type Card, type Catalog, type Query, type ScoreFilter, type SearchResult, type Sort } from '../catalog.js';
+import { html, type Html } from '../html.js';
+import { BANDS, type Review } from '../reviews.js';
 import { ago, bytes, date, daysSince, plural, typeLabel } from '../words.js';
-import { ICON, likeButton, page, type PageContext } from './layout.js';
+import { adultFacet, facetBox, ICON, imageUrl, likeButton, page, type PageContext } from './layout.js';
+import { cardScore, reviewItem } from './reviews.js';
 
-export const imageUrl = (id: string, path: string): string => `/mods/${encodeURIComponent(id)}/images/${pathOf(path)}`;
+export { imageUrl };
+
+/** The Score filter's words: the three bands, and mods without a score yet. */
+export const SCORE_LABELS: Record<ScoreFilter, string> = { ...BANDS, none: 'Not rated yet' };
 
 export function card(ctx: PageContext, c: Card, now = Date.now()): Html {
   const fresh = daysSince(c.firstPublished, now) < 7;
   const updated = !fresh && daysSince(c.lastUpdated, now) < 7;
   return html`<article class="card">
-    <div class="img"><img src="${imageUrl(c.id, c.card)}" alt="" loading="lazy" width="640" height="320">
+    <div class="img"><img src="${imageUrl(c.id, c.card)}" alt="" loading="lazy" width="640" height="320">${cardScore(c)}
       <div class="flags"><span class="tag solid y">${typeLabel(c.type)}</span>
         <span class="right">${fresh ? html`<span class="tag solid g">New</span>` : ''}${updated ? html`<span class="tag solid c">Updated</span>` : ''}${
           c.runsCode ? html`<span class="tag solid r" title="Contains a game plugin, a program or a REDnode Node mod: code that runs with your permissions">Runs code</span>` : ''}${c.adult ? html`<span class="tag solid r">18+</span>` : ''}</span></div></div>
@@ -31,7 +36,8 @@ export function card(ctx: PageContext, c: Card, now = Date.now()): Html {
     </div></article>`;
 }
 
-export function homePage(ctx: PageContext, catalog: Catalog): Html {
+/** The home page; `reviews` are the newest few, for the Recently reviewed rail. */
+export function homePage(ctx: PageContext, catalog: Catalog, reviews: Review[] = []): Html {
   const adult = Boolean(ctx.viewer?.adult);
   const info = catalog.info(adult);
   const types = catalog.typeCounts(adult);
@@ -56,10 +62,14 @@ export function homePage(ctx: PageContext, catalog: Catalog): Html {
         : html`<p class="empty">No mods yet. Be the first: <a href="/publish">publish a mod</a>.</p>`}
       ${rail('New mods', '01', 'new')}
       ${rail('Recently updated', '02', 'updated')}
+      ${reviews.length
+        ? html`<section><div class="sechead"><h2><span class="id">03</span>Recently reviewed</h2><a href="/reviews/recent">See all →</a></div><div class="rule"></div>
+            <div class="rv-list">${reviews.map((r) => reviewItem(r, { withMod: true }))}</div></section>`
+        : ''}
     </main>`);
 }
 
-const SORT_LABELS: Record<Sort, string> = { relevance: 'Best match', updated: 'Recently updated', new: 'Newest', downloads: 'Most downloaded', likes: 'Most liked', name: 'Name A–Z' };
+const SORT_LABELS: Record<Sort, string> = { relevance: 'Best match', updated: 'Recently updated', new: 'Newest', downloads: 'Most downloaded', likes: 'Most liked', rated: 'Highest rated', name: 'Name A–Z' };
 
 /** The browse page's address for a query, leaving out defaults. */
 export function browseUrl(q: Query, change: Partial<Query> = {}): string {
@@ -69,6 +79,7 @@ export function browseUrl(q: Query, change: Partial<Query> = {}): string {
   for (const t of s.type) p.append('type', t);
   for (const t of s.tag) p.append('tag', t);
   for (const t of s.needs) p.append('needs', t);
+  for (const b of s.score ?? []) p.append('score', b);
   if (s.nocode) p.set('nocode', '1');
   if (s.sort !== defaultSort(s)) p.set('sort', s.sort);
   if (s.page > 1) p.set('page', String(s.page));
@@ -85,14 +96,11 @@ export function browsePage(ctx: PageContext, query: Query, result: SearchResult)
     ...query.type.map((v) => [typeLabel(v), without('type', v)] as [string, string]),
     ...query.tag.map((v) => [v, without('tag', v)] as [string, string]),
     ...query.needs.map((v) => [result.facets.needs.find((f) => f.value === v)?.label ?? v, without('needs', v)] as [string, string]),
+    ...(query.score ?? []).map((v) => [`Score: ${SCORE_LABELS[v]}`, browseUrl(query, { score: (query.score ?? []).filter((x) => x !== v), page: 1 })] as [string, string]),
     ...(query.nocode ? [['No game plugins', browseUrl(query, { nocode: false, page: 1 })] as [string, string]] : []),
   ];
-  const facet = (key: 'type' | 'tag' | 'needs', title: string, label: (v: string, l: string) => string) => {
-    const list = result.facets[key];
-    if (!list.length) return html``;
-    return html`<fieldset class="facet"><legend>${title}</legend>${list.map((f) => html`<label><input type="checkbox" name="${key}" value="${f.value}"${
-      query[key].includes(f.value) ? html` checked` : ''}>${label(f.value, f.label)}<small>${f.count}</small></label>`)}</fieldset>`;
-  };
+  const facet = (key: 'type' | 'tag' | 'needs', title: string, label: (v: string, l: string) => string) =>
+    facetBox(key, title, result.facets[key], query[key], label);
   const sorts = SORTS.filter((s) => s !== 'relevance' || query.q);
   const title = query.q ? `“${query.q}”` : query.type.length === 1 ? `${typeLabel(query.type[0])} mods` : 'Mods';
   return page(ctx, { title, nav: query.sort === 'new' && !query.q ? 'new' : 'browse', noindex: chips.length > 1 }, html`<main class="wrap">
@@ -101,8 +109,9 @@ export function browsePage(ctx: PageContext, query: Query, result: SearchResult)
         ${facet('type', 'Type', (v) => typeLabel(v))}
         ${facet('tag', 'Tags', (v) => v)}
         ${facet('needs', 'Needs', (_, l) => l)}
+        ${facetBox('score', 'Score', result.facets.score, query.score ?? [], (v) => SCORE_LABELS[v as ScoreFilter] ?? v)}
         <fieldset class="facet"><legend>Contents</legend><label><input type="checkbox" name="nocode" value="1"${query.nocode ? html` checked` : ''}>No game plugins<small>${result.facets.nocode}</small></label></fieldset>
-        <fieldset class="facet"><legend>Adult mods</legend><p class="locked">${ctx.viewer ? (ctx.viewer.adult ? 'Shown, as your settings say.' : 'Hidden. Change it in your settings.') : 'Hidden. Sign in to choose.'}</p></fieldset>
+        ${adultFacet(ctx)}
         <button class="btn sm apply" type="submit">Apply filters</button>
       </aside>
       <div>

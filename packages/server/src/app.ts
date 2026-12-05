@@ -16,7 +16,7 @@ import { ADMIN_NOTES, ADMIN_TABS, adminPage, type AdminNote, type AdminTab } fro
 import { githubRepo, githubUser } from './github-lookup.js';
 import { REPORT_REASONS, type ReportReason, type User } from './site-store.js';
 import { HOLD_MS, USERNAME_PROBLEMS, Usernames } from './usernames.js';
-import { SORTS, type Catalog, type ModView, type Query, type Sort } from './catalog.js';
+import { SCORE_FILTERS, SORTS, type Catalog, type ModView, type Query, type ScoreFilter, type Sort } from './catalog.js';
 import type { Config } from './config.js';
 import { html, type Html } from './html.js';
 import type { ImageCache } from './images.js';
@@ -27,7 +27,7 @@ import { MOD_TABS, modPage, type ModTab } from './pages/mod.js';
 import { publishPage } from './pages/publish.js';
 import { privacyPage, termsPage } from './pages/legal.js';
 import { resolvePlan } from './plan.js';
-import { PROBLEMS, Reviews, type Band, type ModRef, type Problem } from './reviews.js';
+import { PROBLEMS, Reviews, type Band, type ModRef, type Problem, type RecentQuery } from './reviews.js';
 import {
   modReviewsPage, recentPage, REVIEW_NOTES, REVIEW_SORTS, reviewerPage, reviewPage, reviewsHome, writePage, type ReviewNote, type ReviewSort,
 } from './pages/reviews.js';
@@ -154,7 +154,7 @@ export function createApp(deps: AppDeps): express.Express {
   });
 
   // ---- pages ----
-  app.get('/', (req, res) => send(res, homePage(ctxOf(req), catalog)));
+  app.get('/', (req, res) => send(res, homePage(ctxOf(req), catalog, reviews.recent({ size: 3 }, Boolean(viewerOf(req)?.adult)).reviews)));
 
   app.get('/mods', (req, res) => {
     const query = parseQuery(req, Boolean(viewerOf(req)?.adult));
@@ -887,10 +887,12 @@ export function createApp(deps: AppDeps): express.Express {
     else res.json(done);
   });
 
-  /** Recently reviewed: newest revision first; `band` is good, mixed or bad. (RV3 adds the browse filters.) */
+  /**
+   * Recently reviewed: newest revision first. `band` (good, mixed, bad; repeat for several) picks by the review's
+   * score; type, tag, needs and nocode=1 by the reviewed mod, as on Browse; q searches mod names and review text.
+   */
   app.get('/api/v1/reviews/recent', (req, res) => {
-    const band = req.query.band === 'good' || req.query.band === 'mixed' || req.query.band === 'bad' ? req.query.band : undefined;
-    res.set('Cache-Control', 'no-cache').json(reviews.recent({ band, page: pageOf(req.query.page) }, Boolean(viewerOf(req)?.adult)));
+    res.set('Cache-Control', 'no-cache').json(reviews.recent(parseRecent(req), Boolean(viewerOf(req)?.adult)));
   });
 
   /** One review at its own address, with its history; a withdrawn or hidden one says so. */
@@ -929,19 +931,19 @@ export function createApp(deps: AppDeps): express.Express {
   // ---- EDGEmod Reviews, RV2: the review site's pages. Forms work without JavaScript and come back with a note. ----
   const reviewForm = express.urlencoded({ extended: false, limit: '64kb', parameterLimit: 10 });
   const adultOf = (req: Request): boolean => Boolean(viewerOf(req)?.adult);
-  const bandOfQuery = (v: unknown): Band | undefined => (v === 'good' || v === 'mixed' || v === 'bad' ? v : undefined);
   const toSignIn = (res: Response, path: string): void => {
     res.redirect(303, `/signin?return=${encodeURIComponent(path)}`);
   };
 
   app.get('/reviews', (req, res) => {
     const adult = adultOf(req);
-    send(res, reviewsHome(ctxOf(req), { stats: reviews.stats(adult), recent: reviews.recent({}, adult).reviews.slice(0, 5), top: reviews.topRated(adult) }));
+    send(res, reviewsHome(ctxOf(req), { stats: reviews.stats(adult), recent: reviews.recent({ size: 5 }, adult).reviews, top: reviews.topRated(adult) }));
   });
 
   app.get('/reviews/recent', (req, res) => {
-    const band = bandOfQuery(req.query.band);
-    send(res, recentPage(ctxOf(req), reviews.recent({ band, page: pageOf(req.query.page) }, adultOf(req)), band));
+    const choices = parseRecent(req);
+    const result = reviews.recent(choices, adultOf(req));
+    send(res, recentPage(ctxOf(req), { ...choices, page: result.page }, result));
   });
 
   app.get('/reviews/by/:username', (req, res) => {
@@ -1224,7 +1226,19 @@ function parseQuery(req: Request, adult: boolean): Query {
   const wanted = String(req.query.sort ?? '');
   const sort = (SORTS as readonly string[]).includes(wanted) && (wanted !== 'relevance' || q.trim()) ? (wanted as Sort) : defaultSort({ q });
   const page = Math.min(1000, Math.max(1, Number.parseInt(String(req.query.page ?? '1'), 10) || 1));
-  return { q, type: list(req.query.type, 13, 40), tag: list(req.query.tag, 10, 40), needs: list(req.query.needs, 10, 100), nocode: req.query.nocode === '1', ingame: req.query.ingame === '1', sort, page, adult };
+  const score = list(req.query.score, 4, 5).filter((s): s is ScoreFilter => (SCORE_FILTERS as readonly string[]).includes(s));
+  return { q, type: list(req.query.type, 13, 40), tag: list(req.query.tag, 10, 40), needs: list(req.query.needs, 10, 100), nocode: req.query.nocode === '1', score, ingame: req.query.ingame === '1', sort, page, adult };
+}
+
+/** Recently reviewed's choices from the address: the browse filters, the review score bands, the search words. */
+function parseRecent(req: Request): Required<Pick<RecentQuery, 'q' | 'band' | 'type' | 'tag' | 'needs' | 'nocode' | 'page'>> {
+  const band = list(req.query.band, 3, 5).filter((b): b is Band => b === 'good' || b === 'mixed' || b === 'bad');
+  return {
+    q: typeof req.query.q === 'string' ? req.query.q.slice(0, 200) : '',
+    band, type: list(req.query.type, 13, 40), tag: list(req.query.tag, 10, 40), needs: list(req.query.needs, 10, 100),
+    nocode: req.query.nocode === '1',
+    page: Math.min(1000, Math.max(1, Number.parseInt(String(req.query.page ?? '1'), 10) || 1)),
+  };
 }
 
 /** A repeated query parameter as a list of distinct strings, bounded in count and length. */

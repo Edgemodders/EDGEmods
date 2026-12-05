@@ -10,6 +10,7 @@ import { resolvePlan } from '../plan.js';
 import { ago, bytes, date, KIND_LABELS, needsWords, plural, typeLabel } from '../words.js';
 import { imageUrl } from './browse.js';
 import { ICON, likeButton, page, signInHref, type PageContext } from './layout.js';
+import { modScoreLine } from './reviews.js';
 
 export const MOD_TABS = ['about', 'files', 'versions', 'needs'] as const;
 export type ModTab = (typeof MOD_TABS)[number];
@@ -32,6 +33,7 @@ export function modPage(ctx: PageContext, catalog: Catalog, m: ModView, tab: Mod
       <div>
         <div class="modmeta first"><a class="tag y" href="/mods?type=${m.type}">${typeLabel(m.type)}</a>${m.runsCode ? html`<span class="tag r">Runs code</span>` : ''}${m.adult ? html`<span class="tag r">18+</span>` : ''}</div>
         <h1>${m.name}</h1>
+        ${modScoreLine(m)}
         <p class="lede">${m.summary}</p>
         <div class="byline">by ${m.author}${who ? html` · <a href="https://github.com/${m.repo}">${m.repo}</a>` : ''}</div>
         <div class="modmeta">${m.tags.map((t) => html`<a class="tag" href="/mods?tag=${t}">${t}</a>`)}</div>

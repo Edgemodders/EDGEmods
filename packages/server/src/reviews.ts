@@ -4,7 +4,7 @@
 // site.db; lists are read through the catalog, so a review shows only while its mod does.
 
 import type { DatabaseSync } from 'node:sqlite';
-import type { Catalog } from './catalog.js';
+import type { Catalog, Clause, Facets, Filters, Params } from './catalog.js';
 import type { User } from './site-store.js';
 
 export const MIN_REVIEWS = 3;
@@ -59,6 +59,24 @@ export type Band = 'good' | 'mixed' | 'bad';
 /** Metacritic's three colours: 75 and up favourable, 50 to 74 mixed, below 50 unfavourable. */
 export const bandOf = (score: number): Band => (score >= 75 ? 'good' : score >= 50 ? 'mixed' : 'bad');
 export const BANDS: Record<Band, string> = { good: 'Favourable', mixed: 'Mixed', bad: 'Unfavourable' };
+const BAND_SQL: Record<Band, string> = { good: 'r.score >= 75', mixed: 'r.score >= 50 AND r.score < 75', bad: 'r.score < 50' };
+
+/** Recently reviewed's choices: the browse filters (on the reviewed mod), the review's score bands, words. */
+export interface RecentQuery {
+  q?: string;
+  band?: Band[];
+  type?: string[];
+  tag?: string[];
+  needs?: string[];
+  nocode?: boolean;
+  page?: number;
+  size?: number;
+}
+
+/** A search box's words, at most 8: letters and digits only, so nothing else reaches LIKE. */
+export function searchWords(q: string): string[] {
+  return (q.normalize('NFKC').match(/[\p{L}\p{N}]+/gu) ?? []).slice(0, 8);
+}
 
 export interface Revision {
   n: number;
@@ -332,10 +350,42 @@ export class Reviews {
       : this.list(`r.mod_id = ? AND r.status = 'shown'`, [mod], adult, { order, page, history: true });
   }
 
-  /** Recently reviewed: every shown review, newest revision first, so an edit comes back to the top. */
-  recent({ band, page = 1 }: { band?: Band; page?: number } = {}, adult = false) {
-    const range = { good: 'r.score >= 75', mixed: 'r.score >= 50 AND r.score < 75', bad: 'r.score < 50' };
-    return this.list(`r.status = 'shown'${band ? ` AND ${range[band]}` : ''}`, [], adult, { page });
+  /**
+   * Recently reviewed: every shown review, newest revision first, so an edit comes back to the top. The browse page's
+   * filters pick by the reviewed mod; `band` by the review's own score (any of them); `q` searches the mod's name and
+   * the review's text, every word needed. With the filters column's counts, in reviews.
+   */
+  recent(query: RecentQuery = {}, adult = false): { total: number; page: number; pages: number; reviews: Review[]; facets: Facets; bands: Record<Band, number> } {
+    const { q = '', band = [], page = 1, size = REVIEWS_PAGE } = query;
+    const filters: Filters = { type: query.type ?? [], tag: query.tag ?? [], needs: query.needs ?? [], nocode: query.nocode ?? false, adult };
+    const own = (withBand: boolean): Clause => {
+      const parts = ["r.status = 'shown'"];
+      const params: Params = {};
+      searchWords(q).forEach((w, i) => {
+        parts.push(`(s.name LIKE :w${i} ESCAPE '\\' OR r.text LIKE :w${i} ESCAPE '\\')`);
+        params[`w${i}`] = `%${w.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+      });
+      if (withBand && band.length) parts.push(`(${band.map((b) => `(${BAND_SQL[b]})`).join(' OR ')})`);
+      return { parts, params };
+    };
+    const from = 'site.reviews r JOIN shown s ON s.id = r.mod_id';
+    const all = this.catalog.filterClause(filters, undefined, own(true));
+    const where = `WHERE ${all.parts.join(' AND ')}`;
+    const total = this.catalog.readNamed(`SELECT count(*) AS n FROM ${from} ${where}`, all.params)[0].n as number;
+    const pages = Math.max(1, Math.ceil(total / size));
+    const at = Math.min(Math.max(1, page), pages);
+    const rows = this.catalog.readNamed(`SELECT r.*, s.name AS mod_name, u.username FROM ${from} JOIN site.users u ON u.id = r.user_id ${where}
+      ORDER BY r.updated_at DESC, r.id DESC LIMIT ${size} OFFSET ${(at - 1) * size}`, all.params);
+    const noBand = this.catalog.filterClause(filters, undefined, own(false));
+    const counted = this.catalog.readNamed(`SELECT CASE WHEN r.score >= 75 THEN 'good' WHEN r.score >= 50 THEN 'mixed' ELSE 'bad' END AS band, count(*) AS n
+      FROM ${from} WHERE ${noBand.parts.join(' AND ')} GROUP BY band`, noBand.params);
+    const bands = { good: 0, mixed: 0, bad: 0 };
+    for (const r of counted) bands[r.band as Band] = r.n;
+    return {
+      total, page: at, pages, reviews: rows.map((r) => this.toReview(r, false)),
+      facets: this.catalog.facets(filters, { from, unit: 'r.id', base: own(true) }, false),
+      bands,
+    };
   }
 
   /** One review with its history, at its own address: shown, withdrawn or hidden. */

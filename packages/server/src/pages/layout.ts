@@ -1,8 +1,11 @@
 // The frame every page shares: head, status bar, footer. No inline scripts or styles: the Content-Security-Policy
 // allows only the site's own files.
 
-import { html, type Html } from '../html.js';
+import { html, pathOf, type Html } from '../html.js';
 import { dateTime } from '../words.js';
+
+/** A mod's picture as this site serves it. */
+export const imageUrl = (id: string, path: string): string => `/mods/${encodeURIComponent(id)}/images/${pathOf(path)}`;
 
 export interface Viewer {
   /** Auth0's user id. */
@@ -73,6 +76,18 @@ export function likeButton(ctx: PageContext, modId: string, count: number, extra
   return html`<form class="likeform${extra}" method="post" action="/mods/${encodeURIComponent(modId)}/like">
     <input type="hidden" name="like" value="${on ? '0' : '1'}"><input type="hidden" name="return" value="${ctx.path}">
     <button class="like" type="submit" aria-pressed="${on ? 'true' : 'false'}" title="${on ? 'Unlike' : 'Like'}">${ICON.heart}${word(on)}${n}</button></form>`;
+}
+
+/** One group of filter boxes with their counts, as Browse and Recently reviewed show them. Empty groups are left out. */
+export function facetBox(name: string, title: string, list: { value: string; label: string; count: number }[], selected: readonly string[], label: (value: string, label: string) => string): Html {
+  if (!list.length) return html``;
+  return html`<fieldset class="facet"><legend>${title}</legend>${list.map((f) => html`<label><input type="checkbox" name="${name}" value="${f.value}"${
+    selected.includes(f.value) ? html` checked` : ''}>${label(f.value, f.label)}<small>${f.count}</small></label>`)}</fieldset>`;
+}
+
+/** The filters column's last group: adult mods follow the person's settings, never a box here. */
+export function adultFacet(ctx: PageContext): Html {
+  return html`<fieldset class="facet"><legend>Adult mods</legend><p class="locked">${ctx.viewer ? (ctx.viewer.adult ? 'Shown, as your settings say.' : 'Hidden. Change it in your settings.') : 'Hidden. Sign in to choose.'}</p></fieldset>`;
 }
 
 function accountMenu(ctx: PageContext): Html {

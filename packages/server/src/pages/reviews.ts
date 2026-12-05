@@ -2,12 +2,11 @@
 // built on the server like the rest of the website; every form works without JavaScript, and site.js adds the score
 // slider and the character count. Review text is plain text, escaped: links show as text, never as links.
 
-import type { ModView } from '../catalog.js';
+import type { Card, Facet, Facets, ModView } from '../catalog.js';
 import { html, type Html } from '../html.js';
-import { BANDS, bandOf, MIN_REVIEWS, TEXT_MAX, TEXT_MIN, type Band, type RatedMod, type Review, type Score, type Standing } from '../reviews.js';
+import { BANDS, bandOf, MIN_REVIEWS, TEXT_MAX, TEXT_MIN, type Band, type RatedMod, type RecentQuery, type Review, type Score, type Standing } from '../reviews.js';
 import { ago, date, dateTime, plural, typeLabel } from '../words.js';
-import { imageUrl } from './browse.js';
-import { page, signInHref, type PageContext } from './layout.js';
+import { adultFacet, facetBox, imageUrl, page, signInHref, type PageContext } from './layout.js';
 
 /** What a page may say after a form came back; fixed sentences, so nothing from the address is shown. */
 export const REVIEW_NOTES = {
@@ -39,6 +38,25 @@ const reviewsMeta = (title: string, nav?: 'reviews' | 'recent', extra: { descrip
 /** A score box in Metacritic's colours; a grey dash when there is no score yet. */
 export function scoreBox(score: number | null | undefined, size = ''): Html {
   return html`<span class="ms ${score == null ? 'none' : bandOf(score)}${size ? ` ${size}` : ''}">${score == null ? '–' : String(score)}</span>`;
+}
+
+/** In words: "82, favourable, from 5 reviews", or "Not rated yet: 1 of 3 reviews". */
+function scoreWords(c: Pick<Card, 'score' | 'band' | 'reviews'>): string {
+  return c.score === null || !c.band
+    ? `Not rated yet: ${c.reviews} of ${MIN_REVIEWS} reviews`
+    : `${c.score}, ${BANDS[c.band].toLowerCase()}, from ${plural(c.reviews, 'review')}`;
+}
+
+/** A card's score box, at the lower right of its picture, opening the mod's reviews (RV3). */
+export function cardScore(c: Card): Html {
+  const words = scoreWords(c);
+  return html`<a class="ms ${c.band ?? 'none'} card-score" href="/reviews/${encodeURIComponent(c.id)}" title="${words}" aria-label="Reviews: ${words}">${c.score === null ? '–' : String(c.score)}</a>`;
+}
+
+/** The mod page's line under the name: the score, its verdict and how many reviews, opening the mod's reviews (RV3). */
+export function modScoreLine(c: Card): Html {
+  const said = c.score === null || !c.band ? `Not rated yet · ${plural(c.reviews, 'review')}` : `${BANDS[c.band]} · ${plural(c.reviews, 'review')}`;
+  return html`<a class="rv-modscore" href="/reviews/${encodeURIComponent(c.id)}" title="${scoreWords(c)}">${scoreBox(c.score, 'sm')}<span>${said}</span><span class="go">Reviews →</span></a>`;
 }
 
 const userLink = (by: string): Html => html`<a class="rv-user" href="/reviews/by/${encodeURIComponent(by)}">${by}</a>`;
@@ -299,21 +317,67 @@ export function writePage(ctx: PageContext, m: ModView, d: WriteData): Html {
   </main>`);
 }
 
-/** Recently reviewed: every shown review, newest revision first, with the review's score band. RV3 adds the browse filters. */
-export function recentPage(ctx: PageContext, listed: Listed, band?: Band): Html {
-  const href = (b: Band | undefined, p = 1): string => {
-    const q = new URLSearchParams();
-    if (b) q.set('band', b);
-    if (p > 1) q.set('page', String(p));
-    return q.size ? `/reviews/recent?${q}` : '/reviews/recent';
-  };
-  const chip = (b: Band | undefined, label: string): Html => html`<a class="chip${b === band ? ' on' : ''}" href="${href(b)}"${b === band ? html` aria-current="true"` : ''}>${label}</a>`;
-  return page(ctx, reviewsMeta('Recently reviewed', 'recent'), html`<main class="wrap">
+/** Recently reviewed's choices, with every list present (as app.ts parses them). */
+export type RecentChoices = Required<Pick<RecentQuery, 'q' | 'band' | 'type' | 'tag' | 'needs' | 'nocode' | 'page'>>;
+
+/** Recently reviewed's address for a set of choices, leaving out what is not set. */
+export function recentUrl(s: RecentChoices, change: Partial<RecentChoices> = {}): string {
+  const c = { ...s, ...change };
+  const p = new URLSearchParams();
+  if (c.q) p.set('q', c.q);
+  for (const t of c.type) p.append('type', t);
+  for (const t of c.tag) p.append('tag', t);
+  for (const t of c.needs) p.append('needs', t);
+  for (const b of c.band) p.append('band', b);
+  if (c.nocode) p.set('nocode', '1');
+  if (c.page > 1) p.set('page', String(c.page));
+  return p.size ? `/reviews/recent?${p}` : '/reviews/recent';
+}
+
+/**
+ * Recently reviewed: every shown review, newest revision first. The browse page's filters pick by the reviewed mod,
+ * Review score by the review's own score, and the search box looks in mod names and review text. A form that sends
+ * GET, like Browse, so site.js submits it as boxes change and every view is an address.
+ */
+export function recentPage(ctx: PageContext, s: RecentChoices, result: Listed & { facets: Facets; bands: Record<Band, number> }): Html {
+  const without = (key: 'type' | 'tag' | 'needs' | 'band', value: string): string =>
+    recentUrl(s, { [key]: (s[key] as string[]).filter((v) => v !== value), page: 1 });
+  const needLabel = (v: string): string => result.facets.needs.find((f) => f.value === v)?.label ?? v;
+  const chips: [string, string][] = [
+    ...(s.q ? [[`“${s.q}”`, recentUrl(s, { q: '', page: 1 })] as [string, string]] : []),
+    ...s.type.map((v) => [typeLabel(v), without('type', v)] as [string, string]),
+    ...s.tag.map((v) => [v, without('tag', v)] as [string, string]),
+    ...s.needs.map((v) => [needLabel(v), without('needs', v)] as [string, string]),
+    ...s.band.map((v) => [`${BANDS[v]} reviews`, without('band', v)] as [string, string]),
+    ...(s.nocode ? [['No game plugins', recentUrl(s, { nocode: false, page: 1 })] as [string, string]] : []),
+  ];
+  const bands: Facet[] = BAND_KEYS.map((b) => ({ value: b, label: BANDS[b], count: result.bands[b] }));
+  return page(ctx, reviewsMeta('Recently reviewed', 'recent', { noindex: chips.length > 1 }), html`<main class="wrap">
     <div class="pagehead"><div class="eyebrow">EDGEmod Reviews</div><h1>Recently <span>reviewed</span></h1>
-      <p class="lede">Every new review and every edit, newest first.</p></div>
-    <div class="chips rv-bands">${chip(undefined, 'All')}${BAND_KEYS.map((b) => chip(b, BANDS[b]))}<span class="count">${plural(listed.total, 'review')}</span></div>
-    <div class="rv-list">${listed.reviews.map((r) => reviewItem(r, { withMod: true }))}${listed.reviews.length ? '' : html`<p class="empty">No reviews here yet.</p>`}</div>
-    ${pager(listed, (p) => href(band, p))}
+      <p class="lede">Every new review and every edit, newest first. The filters pick by the reviewed mod and by the review's score.</p></div>
+    <form class="browse" action="/reviews/recent" method="get" id="browse">
+      <aside class="facets" id="facets" aria-label="Filters">
+        ${facetBox('band', 'Review score', bands, s.band, (_, l) => l)}
+        ${facetBox('type', 'Type', result.facets.type, s.type, (v) => typeLabel(v))}
+        ${facetBox('tag', 'Tags', result.facets.tag, s.tag, (v) => v)}
+        ${facetBox('needs', 'Needs', result.facets.needs, s.needs, (_, l) => l)}
+        <fieldset class="facet"><legend>Contents</legend><label><input type="checkbox" name="nocode" value="1"${s.nocode ? html` checked` : ''}>No game plugins<small>${result.facets.nocode}</small></label></fieldset>
+        ${adultFacet(ctx)}
+        <button class="btn sm apply" type="submit">Apply filters</button>
+      </aside>
+      <div>
+        <div class="toolbar">
+          <label class="sr" for="q">Search reviews</label><input class="search" id="q" name="q" type="search" placeholder="Search reviews and mod names" value="${s.q}">
+          <button class="btn sm filters-toggle" type="button" aria-controls="facets" aria-expanded="false">Filters</button>
+          <span class="count">${plural(result.total, 'review')}</span>
+        </div>
+        ${chips.length ? html`<div class="chips">${chips.map(([label, href]) => html`<a class="chip" href="${href}">${label} <span aria-label="Remove">×</span></a>`)}${
+          chips.length > 1 ? html`<a class="chip clear" href="/reviews/recent">Clear all</a>` : ''}</div>` : ''}
+        <div class="rv-list">${result.reviews.map((r) => reviewItem(r, { withMod: true }))}${result.reviews.length ? ''
+          : html`<p class="empty">${chips.length ? 'No reviews match. Try fewer filters.' : 'No reviews here yet.'}</p>`}</div>
+        ${pager(result, (p) => recentUrl(s, { page: p }))}
+      </div>
+    </form>
   </main>`);
 }
 

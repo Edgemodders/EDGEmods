@@ -7,10 +7,15 @@ import { existsSync, renameSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import type { Requirement } from '@edgemodders/edgemods-format';
 import { INDEX_SCHEMA_VERSION } from '@edgemodders/edgemods-indexer';
+// reviews.ts imports only Catalog's type, so this is no import cycle when the code runs.
+import { bandOf, MIN_REVIEWS, type Band } from './reviews.js';
 
-export const SORTS = ['relevance', 'updated', 'new', 'downloads', 'likes', 'name'] as const;
+export const SORTS = ['relevance', 'updated', 'new', 'downloads', 'likes', 'rated', 'name'] as const;
 export type Sort = (typeof SORTS)[number];
 export const PAGE_SIZE = 24;
+/** The Score filter: a mod's score band, or no score yet (fewer than MIN_REVIEWS reviews). */
+export const SCORE_FILTERS = ['good', 'mixed', 'bad', 'none'] as const;
+export type ScoreFilter = (typeof SCORE_FILTERS)[number];
 
 export interface ReleaseFile {
   name: string;
@@ -81,6 +86,11 @@ export interface Card {
   card: string;
   likes: number;
   downloads: number;
+  /** EDGEmod Reviews: the rounded average once there are MIN_REVIEWS reviews, null before. */
+  score: number | null;
+  band: Band | null;
+  /** How many shown reviews. */
+  reviews: number;
 }
 
 /** A mod in a person's download history: the version they got last, and what shows now. */
@@ -153,18 +163,40 @@ export interface ModView extends Card {
   shown: ReleaseView;
 }
 
-export interface Query {
-  q: string;
+/** The browse page's filters, on the mod. Recently reviewed uses them too, on the reviewed mod. */
+export interface Filters {
   type: string[];
   tag: string[];
   needs: string[];
   nocode: boolean;
+  /** Score bands, any of them (RV3). */
+  score?: ScoreFilter[];
   /** Only mods REDnode's in-game browser can install (Card.inGame). */
   ingame?: boolean;
-  sort: Sort;
-  page: number;
   /** Adult mods are left out unless the person opted in (never for visitors). */
   adult: boolean;
+}
+
+export interface Query extends Filters {
+  q: string;
+  sort: Sort;
+  page: number;
+}
+
+/** Facets the filters column counts; each count leaves out its own filter, so a ticked box keeps its siblings. */
+export type FacetKey = 'type' | 'tag' | 'needs' | 'nocode' | 'score';
+
+/** Conditions on the view `shown s` (and whatever the list joins to it), with named parameters. */
+export interface Clause {
+  parts: string[];
+  params: Params;
+}
+
+/** What a filtered list counts: mods (`shown s`, by s.id) or reviews joined to their mod (by r.id). */
+export interface Scope {
+  from: string;
+  unit: string;
+  base: Clause;
 }
 
 export interface Facet {
@@ -178,11 +210,27 @@ export interface SearchResult {
   page: number;
   pages: number;
   cards: Card[];
-  facets: { type: Facet[]; tag: Facet[]; needs: Facet[]; nocode: number };
+  facets: Facets;
+}
+
+export interface Facets {
+  type: Facet[];
+  tag: Facet[];
+  needs: Facet[];
+  nocode: number;
+  score: Facet[];
 }
 
 type Row = Record<string, any>;
-type Params = Record<string, string | number>;
+export type Params = Record<string, string | number>;
+
+/** The SQL for each Score filter, on the shown view's review_score. */
+const SCORE_SQL: Record<ScoreFilter, string> = {
+  good: 's.review_score >= 75',
+  mixed: 's.review_score >= 50 AND s.review_score < 75',
+  bad: 's.review_score < 50',
+  none: 's.review_score IS NULL',
+};
 
 export class Catalog {
   private db: DatabaseSync;
@@ -290,93 +338,118 @@ export class Catalog {
                   WHERE c.mod_id = m.id AND c.version = v.version AND json_extract(d.value, '$.contents.rednode.only') = 1) AS in_game,
           (SELECT count(*) FROM site.likes l WHERE l.mod_id = m.id) AS likes,
           (SELECT count(*) FROM site.downloads d WHERE d.mod_id = m.id) AS downloads,
-          coalesce((SELECT o.adult FROM site.mod_overrides o WHERE o.mod_id = m.id), m.adult) AS adult_now
+          coalesce((SELECT o.adult FROM site.mod_overrides o WHERE o.mod_id = m.id), m.adult) AS adult_now,
+          coalesce(rs.count, 0) AS review_count, coalesce(rs.total, 0) AS review_total,
+          CASE WHEN rs.count >= ${MIN_REVIEWS} THEN CAST(round(CAST(rs.total AS REAL) / rs.count) AS INTEGER) END AS review_score
         FROM mods m JOIN visible v ON v.mod_id = m.id AND v.pick = 1
+        LEFT JOIN site.review_scores rs ON rs.mod_id = m.id
         WHERE NOT EXISTS (SELECT 1 FROM site.moderation x WHERE x.mod_id = m.id AND x.status <> 'visible')
           AND NOT EXISTS (SELECT 1 FROM site.blocklist b WHERE (b.kind = 'github' AND b.value = CAST(m.owner_id AS TEXT))
                                                          OR (b.kind = 'repo' AND b.value = CAST(m.repo_id AS TEXT)))
       )`;
   }
 
+  /**
+   * The browse filters as SQL on `shown s`, added to `base` (a list's own conditions). `skip` leaves one filter out,
+   * for that facet's counts. Browse lists mods with it; Recently reviewed lists reviews of the mods it lets through.
+   */
+  filterClause(f: Filters, skip?: FacetKey, base: Clause = { parts: [], params: {} }): Clause {
+    const parts = [...base.parts];
+    const params: Params = { ...base.params };
+    if (!f.adult) parts.push('s.adult_now = 0');
+    if (skip !== 'type' && f.type.length) {
+      parts.push(`s.type IN (${f.type.map((_, i) => `:type${i}`).join(', ')})`);
+      f.type.forEach((t, i) => (params[`type${i}`] = t));
+    }
+    if (skip !== 'tag') {
+      f.tag.forEach((t, i) => {
+        parts.push(`EXISTS (SELECT 1 FROM json_each(s.tags) t WHERE t.value = :tag${i})`);
+        params[`tag${i}`] = t;
+      });
+    }
+    if (skip !== 'needs') {
+      f.needs.forEach((n, i) => {
+        parts.push(`EXISTS (SELECT 1 FROM json_each(s.reqs) q WHERE coalesce(q.value ->> 'mod', q.value ->> 'name') = :need${i})`);
+        params[`need${i}`] = n;
+      });
+    }
+    if (skip !== 'nocode' && f.nocode) parts.push('s.runs_code = 0');
+    if (skip !== 'score' && f.score?.length) parts.push(`(${f.score.map((b) => `(${SCORE_SQL[b]})`).join(' OR ')})`);
+    if (f.ingame) parts.push('s.in_game = 1');
+    return { parts, params };
+  }
+
+  /** Runs SQL after the views `visible` and `shown`, with named parameters. */
+  readNamed(sql: string, params: Params): Row[] {
+    return this.db.prepare(`${this.shownSql()} ${sql}`).all(params) as Row[];
+  }
+
+  /**
+   * The filters column's counts for a list: mods on Browse, reviews on Recently reviewed. Each facet's counts leave
+   * out its own filter. Selected values with nothing left still show, with 0, so they can be unticked.
+   */
+  facets(f: Filters, scope: Scope, withScore = true): Facets {
+    const count = (sql: string, skip: FacetKey): Row[] => {
+      const w = this.filterClause(f, skip, scope.base);
+      return this.readNamed(sql.replaceAll('%FROM%', scope.from).replace('%WHERE%', w.parts.length ? `WHERE ${w.parts.join(' AND ')}` : ''), w.params);
+    };
+    const types = count(`SELECT s.type AS value, count(DISTINCT ${scope.unit}) AS n FROM %FROM% %WHERE% GROUP BY s.type ORDER BY n DESC, value`, 'type');
+    const tags = count(`SELECT t.value AS value, count(DISTINCT ${scope.unit}) AS n FROM %FROM%, json_each(s.tags) t %WHERE% GROUP BY t.value ORDER BY n DESC, value LIMIT 60`, 'tag');
+    // "need", not "value": json_each has its own value column, which GROUP BY would pick instead.
+    const needs = count(`SELECT coalesce(q.value ->> 'mod', q.value ->> 'name') AS need, max(q.value ->> 'mod' IS NOT NULL) AS isMod, count(DISTINCT ${scope.unit}) AS n
+      FROM %FROM%, json_each(s.reqs) q %WHERE% GROUP BY need ORDER BY n DESC, need LIMIT 60`, 'needs').map((r): Row => ({ ...r, value: r.need }));
+    const noW = this.filterClause(f, 'nocode', { parts: [...scope.base.parts, 's.runs_code = 0'], params: scope.base.params });
+    const nocode = (this.readNamed(`SELECT count(DISTINCT ${scope.unit}) AS n FROM ${scope.from} WHERE ${noW.parts.join(' AND ')}`, noW.params)[0]).n as number;
+    const scores = withScore
+      ? count(`SELECT CASE WHEN s.review_score IS NULL THEN 'none' WHEN s.review_score >= 75 THEN 'good' WHEN s.review_score >= 50 THEN 'mixed' ELSE 'bad' END AS value,
+          count(DISTINCT ${scope.unit}) AS n FROM %FROM% %WHERE% GROUP BY value`, 'score')
+      : [];
+
+    const names = this.names(needs.filter((n) => n.isMod).map((n) => n.value));
+    const withSelected = (list: Facet[], selected: string[], label: (v: string) => string): Facet[] => [
+      ...list,
+      ...selected.filter((v) => !list.some((x) => x.value === v)).map((v) => ({ value: v, label: label(v), count: 0 })),
+    ];
+    // The score bands keep their own order, best first.
+    const score = withScore
+      ? SCORE_FILTERS.map((b) => ({ value: b, label: b, count: (scores.find((r) => r.value === b)?.n as number | undefined) ?? 0 }))
+        .filter((x) => x.count > 0 || f.score?.includes(x.value))
+      : [];
+    return {
+      type: withSelected(types.map((r) => ({ value: r.value, label: r.value, count: r.n })), f.type, (v) => v),
+      tag: withSelected(tags.map((r) => ({ value: r.value, label: r.value, count: r.n })), f.tag, (v) => v),
+      needs: withSelected(needs.map((r) => ({ value: r.value, label: (r.isMod && names.get(r.value)) || r.value, count: r.n })), f.needs, (v) => names.get(v) ?? v),
+      nocode,
+      score,
+    };
+  }
+
   search(query: Query): SearchResult {
     const match = ftsQuery(query.q);
-    const where = (skip?: 'type' | 'tag' | 'needs' | 'nocode'): { sql: string; params: Params } => {
-      const parts: string[] = [];
-      const params: Params = {};
-      if (!query.adult) parts.push('s.adult_now = 0');
-      if (match) {
-        parts.push('s.id IN (SELECT id FROM mods_search WHERE mods_search MATCH :match)');
-        params.match = match;
-      }
-      if (skip !== 'type' && query.type.length) {
-        parts.push(`s.type IN (${query.type.map((_, i) => `:type${i}`).join(', ')})`);
-        query.type.forEach((t, i) => (params[`type${i}`] = t));
-      }
-      if (skip !== 'tag') {
-        query.tag.forEach((t, i) => {
-          parts.push(`EXISTS (SELECT 1 FROM json_each(s.tags) t WHERE t.value = :tag${i})`);
-          params[`tag${i}`] = t;
-        });
-      }
-      if (skip !== 'needs') {
-        query.needs.forEach((n, i) => {
-          parts.push(`EXISTS (SELECT 1 FROM json_each(s.reqs) q WHERE coalesce(q.value ->> 'mod', q.value ->> 'name') = :need${i})`);
-          params[`need${i}`] = n;
-        });
-      }
-      if (skip !== 'nocode' && query.nocode) parts.push('s.runs_code = 0');
-      if (query.ingame) parts.push('s.in_game = 1');
-      return { sql: parts.length ? `WHERE ${parts.join(' AND ')}` : '', params };
-    };
-
-    const all = where();
+    const base: Clause = match
+      ? { parts: ['s.id IN (SELECT id FROM mods_search WHERE mods_search MATCH :match)'], params: { match } }
+      : { parts: [], params: {} };
+    const all = this.filterClause(query, undefined, base);
+    const where = all.parts.length ? `WHERE ${all.parts.join(' AND ')}` : '';
     const order = {
       relevance: match ? '(SELECT bm25(mods_search) FROM mods_search WHERE mods_search MATCH :match AND mods_search.id = s.id), s.shown_at DESC' : 's.shown_at DESC',
       updated: 's.shown_at DESC',
       new: 's.first_published DESC',
       downloads: 's.downloads DESC, s.shown_at DESC',
       likes: 's.likes DESC, s.shown_at DESC',
+      // Mods with a score first, by their exact average as on the review home's Top rated; then the rest by reviews.
+      rated: `CASE WHEN s.review_score IS NOT NULL THEN CAST(s.review_total AS REAL) / s.review_count END DESC, s.review_count DESC, s.shown_at DESC`,
       name: 's.name COLLATE NOCASE',
     }[query.sort];
-    const total = (this.db.prepare(`${this.shownSql()} SELECT count(*) AS n FROM shown s ${all.sql}`).get(all.params) as Row).n as number;
+    const total = (this.readNamed(`SELECT count(*) AS n FROM shown s ${where}`, all.params)[0]).n as number;
     const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     const page = Math.min(Math.max(1, query.page), pages);
-    const rows = this.db.prepare(`${this.shownSql()} SELECT s.* FROM shown s ${all.sql} ORDER BY ${order}, s.id LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`)
-      .all(all.params) as Row[];
-
-    const facet = (sql: string, skip: 'type' | 'tag' | 'needs'): Row[] => {
-      const w = where(skip);
-      return this.db.prepare(`${this.shownSql()} ${sql.replace('%WHERE%', w.sql)}`).all(w.params) as Row[];
-    };
-    const types = facet('SELECT s.type AS value, count(*) AS n FROM shown s %WHERE% GROUP BY s.type ORDER BY n DESC, value', 'type');
-    const tags = facet('SELECT t.value AS value, count(*) AS n FROM shown s, json_each(s.tags) t %WHERE% GROUP BY t.value ORDER BY n DESC, value LIMIT 60', 'tag');
-    // "need", not "value": json_each has its own value column, which GROUP BY would pick instead.
-    const needs = facet(`SELECT coalesce(q.value ->> 'mod', q.value ->> 'name') AS need, max(q.value ->> 'mod' IS NOT NULL) AS isMod, count(DISTINCT s.id) AS n
-      FROM shown s, json_each(s.reqs) q %WHERE% GROUP BY need ORDER BY n DESC, need LIMIT 60`, 'needs').map((r): Row => ({ ...r, value: r.need }));
-    const noW = where('nocode');
-    const nocode = (this.db.prepare(`${this.shownSql()} SELECT count(*) AS n FROM shown s ${noW.sql ? `${noW.sql} AND` : 'WHERE'} s.runs_code = 0`).get(noW.params) as Row).n as number;
-
-    const names = this.names(needs.filter((n) => n.isMod).map((n) => n.value));
-    const withSelected = (list: Facet[], selected: string[], label: (v: string) => string): Facet[] => [
-      ...list,
-      ...selected.filter((v) => !list.some((f) => f.value === v)).map((v) => ({ value: v, label: label(v), count: 0 })),
-    ];
-    return {
-      total,
-      page,
-      pages,
-      cards: rows.map(toCard),
-      facets: {
-        type: withSelected(types.map((r) => ({ value: r.value, label: r.value, count: r.n })), query.type, (v) => v),
-        tag: withSelected(tags.map((r) => ({ value: r.value, label: r.value, count: r.n })), query.tag, (v) => v),
-        needs: withSelected(needs.map((r) => ({ value: r.value, label: (r.isMod && names.get(r.value)) || r.value, count: r.n })), query.needs, (v) => names.get(v) ?? v),
-        nocode,
-      },
-    };
+    const rows = this.readNamed(`SELECT s.* FROM shown s ${where} ORDER BY ${order}, s.id LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`, all.params);
+    return { total, page, pages, cards: rows.map(toCard), facets: this.facets(query, { from: 'shown s', unit: 's.id', base }) };
   }
 
   /** Cards for the home page's rails. */
-  rail(sort: 'new' | 'updated', limit: number, adult: boolean): Card[] {
+  rail(sort: 'new' | 'updated' | 'rated', limit: number, adult: boolean): Card[] {
     return this.search({ q: '', type: [], tag: [], needs: [], nocode: false, sort, page: 1, adult }).cards.slice(0, limit);
   }
 
@@ -483,7 +556,6 @@ export class Catalog {
     };
   }
 
-  /** The names of mods by id, for requirements. Only mods that show. */
   /**
    * Reads site.db's tables through the release rule: `sql` follows the views `visible` and `shown`, so rows can be
    * joined to the mods that show. For reviews (src/reviews.ts), which must leave with their mod.
@@ -492,6 +564,7 @@ export class Catalog {
     return this.db.prepare(`${this.shownSql()} ${sql}`).all(...params) as Row[];
   }
 
+  /** The names of mods by id, for requirements. Only mods that show. */
   names(ids: string[]): Map<string, string> {
     if (!ids.length) return new Map();
     const rows = this.db.prepare(`${this.shownSql()} SELECT id, name FROM shown WHERE id IN (${ids.map(() => '?').join(', ')})`).all(...ids) as Row[];
@@ -536,6 +609,9 @@ function toCard(r: Row): Card {
     card: r.card,
     likes: r.likes ?? 0,
     downloads: r.downloads ?? 0,
+    score: r.review_score ?? null,
+    band: r.review_score === null || r.review_score === undefined ? null : bandOf(r.review_score),
+    reviews: r.review_count ?? 0,
   };
 }
 
