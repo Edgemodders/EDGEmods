@@ -6,11 +6,11 @@ The automated tests (`npm test` in each package) run against stand-ins for Auth0
 
 | Test | Phase | Status |
 |---|---|---|
-| [1. Downloads on this PC](#1-downloads-on-this-pc) | R3d | Not run |
+| [1. Downloads on this PC](#1-downloads-on-this-pc) | R3d | Partly run: step 1 by script (2026-12-04) |
 | [2. Admin on this PC](#2-admin-on-this-pc) | R3e | Not run |
 | [3. Install through EDGEdeck](#3-install-through-edgedeck) | R4c | Not run |
 | [4. An assistant installs the test mod](#4-an-assistant-installs-the-test-mod) | R4d | Not run (scripted runs in [the design](design.html), after R4d's first part) |
-| [5. REDnode mods on the website](#5-rednode-mods-on-the-website) | RN1, RN2 | Not run |
+| [5. REDnode mods on the website](#5-rednode-mods-on-the-website) | RN1, RN2 | Passed by script (2026-12-04); not run by the owner |
 | [6. In the game: EDGEmods for REDnode](#6-in-the-game-edgemods-for-rednode) | RN3, RN4 | Not run |
 
 Two tests run on the server when it is installed, not on this PC: free-speed downloads through nginx ([deploy](deploy.html), step 4, "Also check") and the merge checks asking the site's blocklist ([deploy](deploy.html), step 7).
@@ -33,6 +33,8 @@ Every test starts here. It takes about 5 minutes the first time and costs nothin
 
 To stop the site, press Ctrl+C in its window.
 
+**Scripted run, 2026-12-04** (EDGEweb's session, the nightly run, at 9a95e33; not the owner's run). A scratch clone, no `.env` (so the site printed `Sign-in: off.`), `EDGEMODS_CHECKS_SECRET` set for the server and the checks, port 8801. The index had 2 mods and 2 releases; both release checks ended "The passing result is recorded on localhost:8801."; the home page read "2 mods 1 modder". Pages were read with headless Edge on a scratch profile. The same run did test 1's step 1 and test 5, and opened the review site's pages signed out: `/reviews`, `/reviews/edgemods-test-mod` ("Not rated yet, 0 of 3 reviews needed for a score", "No reviews yet.") and `/reviews/recent` ("No reviews here yet."), each with status 200 and no console message.
+
 ## 1. Downloads on this PC
 
 **Phase:** R3d. **Shows:** a download needs a sign-in, counts once per person, file and day, and lands in Downloaded mods. **Time:** about 5 minutes.
@@ -48,6 +50,8 @@ On a PC, a download sends the browser straight to the file on GitHub; the speed 
 5. **Browse**, sort menu **Most downloaded**. **Expect:** EDGEmods Test Mod first.
 
 **Report:** the step that went otherwise, and what the page said.
+
+**Result so far:** step 1 as expected by script on 2026-12-04 (above): "Sign in to download", Downloads 0, and on the Files tab "Sign in to download or install" with no Download link. Steps 2 to 5 need a real sign-in.
 
 ## 2. Admin on this PC
 
@@ -113,6 +117,8 @@ Step 2 deploys into the game folder through EDGEdeck; EDGEdeck's undo takes it o
 5. Open EDGEmods Test Mod's page. **Expect:** no REDnode list, and no "Installs from the game" line.
 
 **Report:** the step that went otherwise.
+
+**Result so far:** all five steps as expected by script on 2026-12-04 (above). Step 2 opened `/mods?type=rednode` by its address rather than by pressing the tile; the tile's link is that address.
 
 ## 6. In the game: EDGEmods for REDnode
 
