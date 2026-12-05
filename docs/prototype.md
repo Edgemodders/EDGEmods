@@ -17,6 +17,8 @@ It is plain HTML, CSS and JavaScript in [`docs/prototype`](https://github.com/Ed
 
 Added 2026-11-29 for the owner's review: the design of [mod reviews](design.html#mod-reviews-decided), a review site inside the website with scores from 1 to 100. The reviews are invented; what you write is kept in this browser only. The prototype's "now" is 17 October 2026, as for the rest of it.
 
+The real pages are being built from this design (RV1 to RV5, [the design](design.html#mod-reviews-decided)). As of 2026-12-04, RV2 built the review site's own pages on the website: the review home, a mod's reviews, writing, editing and withdrawing, a reviewer's page and My reviews; Recently reviewed filters by score band only. The rows under "Elsewhere" (scores on cards and mod pages, Highest rated, the Score filter, the home rail) and Recently reviewed's full filters are RV3, not built yet. To see them, run the website on a PC ([dev setup](dev-setup.html#run-the-website-on-this-pc)) and open `/reviews`.
+
 | Page | What it shows |
 |---|---|
 | [Reviews](prototype/reviews.html) | The review site's own header, named EDGEmod Reviews, recently reviewed, the top-rated table, the best mod of each type, how scores work |
