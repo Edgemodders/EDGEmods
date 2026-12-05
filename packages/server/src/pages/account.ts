@@ -10,8 +10,9 @@ import { USERNAME_PROBLEMS, type UsernameProblem } from '../usernames.js';
 import { ago, date } from '../words.js';
 import { card } from './browse.js';
 import { message, page, type PageContext } from './layout.js';
+import { myReviewsPanel, type MyReviews } from './reviews.js';
 
-export const ACCOUNT_TABS = ['profile', 'likes', 'downloads', 'mods', 'settings'] as const;
+export const ACCOUNT_TABS = ['profile', 'likes', 'downloads', 'reviews', 'mods', 'settings'] as const;
 export type AccountTab = (typeof ACCOUNT_TABS)[number];
 
 /** The notes an action leaves; fixed sentences, so nothing from the address is shown. */
@@ -61,6 +62,8 @@ export interface AccountData {
   liked: Card[];
   downloaded: DownloadedMod[];
   mine: OwnedMod[];
+  /** My reviews, the mods ready to review and the ones still waiting. */
+  reviews: MyReviews;
   canDelete: boolean;
   note?: Note;
 }
@@ -71,6 +74,7 @@ export function accountPage(ctx: PageContext, tab: AccountTab, d: AccountData): 
     ['profile', 'Profile'],
     ['likes', `Liked mods (${d.liked.length})`],
     ['downloads', `Downloaded mods (${d.downloaded.length})`],
+    ['reviews', `My reviews (${d.reviews.reviews.length})`],
     ['mods', v.github ? `My mods (${d.mine.length})` : 'Publishing'],
     ['settings', 'Settings'],
   ];
@@ -82,6 +86,7 @@ export function accountPage(ctx: PageContext, tab: AccountTab, d: AccountData): 
     ${panel('profile', profilePanel(d))}
     ${panel('likes', d.liked.length ? html`<div class="cards">${d.liked.map((c) => card(ctx, c))}</div>` : html`<p class="empty">Mods you like show up here. Press the heart on any mod.</p>`)}
     ${panel('downloads', downloadsPanel(d))}
+    ${panel('reviews', myReviewsPanel(d.user.username, d.reviews))}
     ${panel('mods', modsPanel(ctx, d))}
     ${panel('settings', html`<form class="panel" method="post" action="/me/settings">
       <p class="label">Content</p>

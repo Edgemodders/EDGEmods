@@ -78,6 +78,54 @@
         .then(function () { if (button) button.disabled = false; });
     });
 
+    // Small forms whose menus apply as they change (a mod's reviews: version and sort).
+    document.querySelectorAll('form[data-autosubmit]').forEach(function (f) {
+      f.addEventListener('change', function (e) { if (e.target.matches('select')) f.requestSubmit(); });
+    });
+
+    // Write a review: the slider and the number box move together, the score box takes its colour, and the text
+    // says how many characters it has. The server checks everything again.
+    var rvForm = document.getElementById('rvForm');
+    if (rvForm) {
+      var range = document.getElementById('rvScore');
+      var num = document.getElementById('rvNum');
+      var box = document.getElementById('rvBox');
+      var verdict = document.getElementById('rvVerdict');
+      var text = document.getElementById('rvText');
+      var count = document.getElementById('rvCount');
+      var BANDS = { good: 'Favourable', mixed: 'Mixed', bad: 'Unfavourable' };
+      var bandOf = function (s) { return s >= 75 ? 'good' : s >= 50 ? 'mixed' : 'bad'; };
+      var show = function (v) {
+        var s = Math.max(1, Math.min(100, Math.round(Number(v) || 1)));
+        range.value = String(s);
+        box.textContent = String(s);
+        box.className = 'ms lg ' + bandOf(s);
+        verdict.textContent = BANDS[bandOf(s)];
+        verdict.className = 'rv-verdict ' + bandOf(s);
+        return s;
+      };
+      range.hidden = false;
+      range.addEventListener('input', function () { num.value = String(show(range.value)); });
+      num.addEventListener('input', function () { if (num.value !== '') show(num.value); });
+      num.addEventListener('change', function () {
+        var typed = num.value.trim();
+        var s = show(typed);
+        if (String(s) !== typed) {
+          num.value = String(s);
+          count.textContent = 'A score is a whole number from 1 to 100, so ' + (typed || 'an empty box') + ' became ' + s + '.';
+        }
+      });
+      var min = Number(text.getAttribute('data-min'));
+      var max = Number(text.getAttribute('data-max'));
+      var counted = function () {
+        // Characters as people count them, as the server does: an emoji is one.
+        var n = Array.from(text.value.trim()).length;
+        count.textContent = n < min ? n + ' characters: at least ' + min + ', please.' : n > max ? n + ' characters: at most ' + max + ', please.' : n + ' of ' + max + ' characters.';
+      };
+      text.addEventListener('input', counted);
+      counted();
+    }
+
     // Times written in UTC by the server, shown in the reader's own time zone.
     document.querySelectorAll('time[data-local]').forEach(function (t) {
       var d = new Date(t.getAttribute('datetime'));

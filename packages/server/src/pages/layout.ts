@@ -40,7 +40,9 @@ export interface PageMeta {
   /** An image for link previews (Discord, Reddit): a path on this site. */
   image?: string;
   /** Which navigation link is the current page. */
-  nav?: 'browse' | 'new' | 'publish';
+  nav?: 'browse' | 'new' | 'publish' | 'reviews' | 'recent';
+  /** EDGEmod Reviews, the review site within the site: its own header and title. */
+  site?: 'reviews';
   /** Leave out of search engines. */
   noindex?: boolean;
 }
@@ -83,6 +85,7 @@ function accountMenu(ctx: PageContext): Html {
       <a href="/me">Profile</a>
       <a href="/me?tab=likes">Liked mods</a>
       <a href="/me?tab=downloads">Downloaded mods</a>
+      <a href="/me?tab=reviews">My reviews</a>
       <a href="/me?tab=mods">${v.github ? 'My mods' : 'Publishing'}</a>
       <a href="/me?tab=settings">Settings</a>
       ${v.admin ? html`<a href="/admin">Admin</a>` : ''}
@@ -90,16 +93,42 @@ function accountMenu(ctx: PageContext): Html {
     </div></details>`;
 }
 
-export function page(ctx: PageContext, meta: PageMeta, body: Html): Html {
-  if (ctx.embed) return body;
+/** The header: the main site's, or EDGEmod Reviews' with its green Reviews mark and its own links. */
+function header(ctx: PageContext, meta: PageMeta): Html {
+  if (meta.site === 'reviews') {
+    const nav: [string, string, PageMeta['nav'] | 'top' | 'mods'][] = [
+      ['/reviews', 'Reviews', 'reviews'],
+      ['/reviews/recent', 'Recently reviewed', 'recent'],
+      ['/reviews#top', 'Top rated', 'top'],
+      ['/mods', '← All mods', 'mods'],
+    ];
+    return html`<header class="bar rv"><div class="wrap">
+  <a class="logo" href="/reviews"><span class="dot"></span>EDGE<span>mod</span><b class="rv-sub">Reviews</b></a>
+  <nav aria-label="Reviews">${nav.map(([href, label, key]) => html`<a href="${href}"${key === meta.nav ? html` aria-current="page"` : ''}>${label}</a>`)}</nav>
+  <div class="account">${accountMenu(ctx)}</div>
+</div></header>`;
+  }
   const nav: [string, string, PageMeta['nav']][] = [
     // Browse already sorts by recently updated.
     ['/mods', 'Browse', 'browse'],
     ['/mods?sort=new', 'New', 'new'],
+    ['/reviews', 'Reviews', 'reviews'],
     ['/publish', 'Publish', 'publish'],
   ];
+  return html`<header class="bar"><div class="wrap">
+  <a class="logo" href="/"><span class="dot"></span>EDGE<span>mods</span></a>
+  <nav aria-label="Main">${nav.map(([href, label, key]) => html`<a href="${href}"${key === meta.nav ? html` aria-current="page"` : ''}>${label}</a>`)}</nav>
+  <form action="/mods" role="search"><label class="sr" for="topq">Search mods</label>
+    <input class="search" id="topq" name="q" type="search" placeholder="Search mods" value="${ctx.q ?? ''}"></form>
+  <div class="account">${accountMenu(ctx)}</div>
+</div></header>`;
+}
+
+export function page(ctx: PageContext, meta: PageMeta, body: Html): Html {
+  if (ctx.embed) return body;
   const description = meta.description ?? 'Find, install and share Cyberpunk 2077 mods. Every mod lives in its author\'s own repository.';
-  const title = meta.title === 'EDGEmods' ? meta.title : `${meta.title} · EDGEmods`;
+  const siteName = meta.site === 'reviews' ? 'EDGEmod Reviews' : 'EDGEmods';
+  const title = meta.title === siteName ? meta.title : `${meta.title} · ${siteName}`;
   return html`<!doctype html>
 <html lang="en">
 <head>
@@ -118,13 +147,7 @@ ${meta.image ? html`<meta property="og:image" content="${ctx.publicUrl}${meta.im
 <script src="/assets/site.js?v=${ctx.assetVersion}" defer></script>
 </head>
 <body>
-<header class="bar"><div class="wrap">
-  <a class="logo" href="/"><span class="dot"></span>EDGE<span>mods</span></a>
-  <nav aria-label="Main">${nav.map(([href, label, key]) => html`<a href="${href}"${key === meta.nav ? html` aria-current="page"` : ''}>${label}</a>`)}</nav>
-  <form action="/mods" role="search"><label class="sr" for="topq">Search mods</label>
-    <input class="search" id="topq" name="q" type="search" placeholder="Search mods" value="${ctx.q ?? ''}"></form>
-  <div class="account">${accountMenu(ctx)}</div>
-</div></header>
+${header(ctx, meta)}
 ${body}
 <footer class="wrap"><span>EDGEMODS · THE EDGE MOD REGISTRY FOR CYBERPUNK 2077</span>
   <nav><a href="/publish">Publish</a><a href="https://edgemodders.github.io/EDGEmods/">Docs</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>

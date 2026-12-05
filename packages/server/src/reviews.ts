@@ -102,6 +102,16 @@ export interface Score {
   version?: { version: string; score: number | null; count: number };
 }
 
+/** A mod with a score, for the review home's tables. */
+export interface RatedMod {
+  id: string;
+  name: string;
+  type: string;
+  author: string;
+  count: number;
+  score: number;
+}
+
 /** What a mod is to the rules: its id, its author's GitHub id and its versions, newest first. */
 export interface ModRef {
   id: string;
@@ -314,8 +324,9 @@ export class Reviews {
 
   /** A mod's shown reviews. Sorts: newest (by the newest revision), oldest, highest, lowest. */
   forMod(mod: string, { sort = 'newest', version, page = 1 }: { sort?: string; version?: string; page?: number } = {}, adult = false) {
-    const order = { newest: 'r.updated_at DESC, r.id DESC', oldest: 'r.created_at, r.id', highest: 'r.score DESC, r.updated_at DESC', lowest: 'r.score, r.updated_at DESC' }[sort]
-      ?? 'r.updated_at DESC, r.id DESC';
+    const orders: Record<string, string> = { newest: 'r.updated_at DESC, r.id DESC', oldest: 'r.created_at, r.id', highest: 'r.score DESC, r.updated_at DESC', lowest: 'r.score, r.updated_at DESC' };
+    // Own keys only: "constructor" and the like must not reach the SQL.
+    const order = Object.hasOwn(orders, sort) ? orders[sort] : orders.newest;
     return version
       ? this.list(`r.mod_id = ? AND r.status = 'shown' AND r.version = ?`, [mod, version], adult, { order, page, history: true })
       : this.list(`r.mod_id = ? AND r.status = 'shown'`, [mod], adult, { order, page, history: true });
@@ -338,6 +349,29 @@ export class Reviews {
     const all = this.catalog.readShown(`SELECT count(*) AS n, coalesce(sum(r.score), 0) AS total FROM site.reviews r JOIN shown s ON s.id = r.mod_id
       WHERE r.user_id = ? AND r.status = 'shown' AND (? OR s.adult_now = 0)`, userId, adult ? 1 : 0)[0] as Row;
     return { ...listed, average: all.n ? average(all.total, all.n) : null };
+  }
+
+  /** This person's review of a mod, whatever its status, with its history: for their own box on the mod's reviews. */
+  yours(userId: string, mod: string): Review | undefined {
+    const r = this.reviewOf(userId, mod);
+    return r ? this.own(r.id) : undefined;
+  }
+
+  /** The review home's counts: shown reviews, the people who wrote them, and the mods with a score. */
+  stats(adult = false): { reviews: number; reviewers: number; rated: number } {
+    const a = adult ? 1 : 0;
+    const r = this.catalog.readShown(`SELECT count(*) AS reviews, count(DISTINCT r.user_id) AS reviewers FROM site.reviews r JOIN shown s ON s.id = r.mod_id
+      WHERE r.status = 'shown' AND (? OR s.adult_now = 0)`, a)[0] as Row;
+    const rated = (this.catalog.readShown(`SELECT count(*) AS n FROM site.review_scores rs JOIN shown s ON s.id = rs.mod_id
+      WHERE rs.count >= ? AND (? OR s.adult_now = 0)`, MIN_REVIEWS, a)[0] as Row).n as number;
+    return { reviews: r.reviews, reviewers: r.reviewers, rated };
+  }
+
+  /** Mods with a score, highest first; between equal averages, the one with more reviews. */
+  topRated(adult = false, limit = 100): RatedMod[] {
+    return (this.catalog.readShown(`SELECT s.id, s.name, s.type, s.author_name AS author, rs.count, rs.total FROM site.review_scores rs JOIN shown s ON s.id = rs.mod_id
+      WHERE rs.count >= ? AND (? OR s.adult_now = 0) ORDER BY CAST(rs.total AS REAL) / rs.count DESC, rs.count DESC, s.name LIMIT ?`, MIN_REVIEWS, adult ? 1 : 0, limit) as Row[])
+      .map((r) => ({ id: r.id, name: r.name, type: r.type, author: r.author, count: r.count, score: average(r.total, r.count) }));
   }
 
   /**

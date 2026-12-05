@@ -431,3 +431,96 @@ td small { display: block; color: var(--dim); font-size: 13px; }
 .report textarea { width: 100%; resize: vertical; font: inherit; }
 .rowact .sort { max-width: 180px; padding-block: 6px; }
 .rowact .search { max-width: 150px; }
+
+/* ---- EDGEmod Reviews (RV2, from the prototype): score boxes in Metacritic's three colours, the review site's header ---- */
+.ms { display: inline-grid; place-items: center; flex: none; min-width: 44px; height: 44px; padding: 0 6px; font-family: var(--display); font-weight: 700; font-size: 22px; line-height: 1;
+  color: #08090d; text-decoration: none; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px)); }
+.ms.good { background: var(--green); } .ms.mixed { background: var(--yellow); } .ms.bad { background: var(--red); }
+.ms.none { background: var(--panel-2); color: var(--dim); box-shadow: inset 0 0 0 1px var(--line); }
+.ms.sm { min-width: 32px; height: 32px; font-size: 16px; vertical-align: middle; }
+.ms.md { min-width: 48px; height: 48px; font-size: 24px; }
+.ms.lg { min-width: 96px; height: 96px; font-size: 50px; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)); }
+.bar.rv { border-bottom-color: rgba(93,255,161,.4); }
+.logo .rv-sub { margin-left: 10px; padding: 2px 8px; font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: .2em; text-transform: uppercase; color: #08090d; background: var(--green); }
+.rv-hero h1 span { color: var(--green); }
+.rv-hero::before, .rv-hero::after { border-color: var(--green); }
+.rv-verdict { margin: 0; font-family: var(--display); font-weight: 700; font-size: 22px; text-transform: uppercase; letter-spacing: .04em; color: var(--soft); }
+.rv-verdict.good { color: var(--green); } .rv-verdict.mixed { color: var(--yellow); } .rv-verdict.bad { color: var(--red); }
+.rv-line { margin: 0; }
+.rv-modhead { display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; justify-content: space-between; margin: 14px 0 18px; }
+.rv-mini { display: flex; align-items: center; gap: 14px; text-decoration: none; color: var(--fg); min-width: 0; }
+.rv-mini .img { width: 128px; aspect-ratio: 2 / 1; flex: none; overflow: hidden; border: 1px solid var(--line); }
+.rv-mini .img img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.rv-mini b { display: block; font-family: var(--display); font-size: 24px; text-transform: uppercase; letter-spacing: .02em; line-height: 1.1; }
+.rv-mini small { font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--cyan); }
+.rv-top { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; margin-bottom: 22px; }
+.rv-scorehead { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px 20px; align-items: center; }
+.rv-dist { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; }
+.rv-dist-row { display: grid; grid-template-columns: 110px minmax(0, 1fr) 36px; gap: 10px; align-items: center; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.rv-dist-row b { text-align: right; color: var(--soft); font-weight: 500; }
+/* The bands' bars are <progress>, so their widths need no inline style (the CSP allows none). */
+.rv-dist-row progress { -webkit-appearance: none; appearance: none; width: 100%; height: 8px; border: 0; background: var(--panel-2); }
+.rv-dist-row progress::-webkit-progress-bar { background: var(--panel-2); }
+.rv-dist-row progress.good::-webkit-progress-value { background: var(--green); } .rv-dist-row progress.good::-moz-progress-bar { background: var(--green); }
+.rv-dist-row progress.mixed::-webkit-progress-value { background: var(--yellow); } .rv-dist-row progress.mixed::-moz-progress-bar { background: var(--yellow); }
+.rv-dist-row progress.bad::-webkit-progress-value { background: var(--red); } .rv-dist-row progress.bad::-moz-progress-bar { background: var(--red); }
+.rv-write .actions { display: flex; flex-direction: column; gap: 10px; }
+.rv-write .actions .btn { width: 100%; }
+.rv-gate { max-width: 640px; }
+.rv-toolbar select.sort { margin-left: 0; }
+.rv-toolbar .count { margin-right: auto; }
+.js .rv-toolbar .apply { display: none; }
+.rv-list { display: flex; flex-direction: column; gap: 12px; }
+.rv-item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; padding: 16px 18px; background: var(--panel); border: 1px solid var(--line); clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
+.rv-item.mine { border-color: rgba(25,243,255,.5); }
+.rv-item.off { border-style: dashed; }
+.rv-item.off .rv-text p { color: var(--dim); }
+.rv-gone { margin: 0 0 8px; font-family: var(--mono); font-size: 12px; letter-spacing: .06em; color: var(--yellow); }
+.rv-body { min-width: 0; }
+.rv-mod { font-family: var(--display); font-weight: 700; font-size: 20px; text-transform: uppercase; letter-spacing: .02em; color: var(--fg); text-decoration: none; }
+.rv-mod:hover { color: var(--yellow); }
+.rv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 2px 0 6px; font-family: var(--mono); font-size: 11px; letter-spacing: .06em; color: var(--dim); }
+.rv-user { color: var(--cyan); text-transform: none; font-size: 13px; }
+.rv-when { color: var(--dim); text-decoration: none; }
+.rv-when:hover { color: var(--fg); text-decoration: underline; }
+.rv-text p, .rv-hist li p { white-space: pre-line; }
+.rv-text p { margin: 0 0 8px; color: var(--soft); overflow-wrap: anywhere; }
+.rv-acts { display: flex; gap: 8px; margin-top: 6px; }
+.rv-hist { margin-top: 6px; border-left: 2px solid var(--line); padding-left: 12px; }
+.rv-hist summary { cursor: pointer; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--yellow); }
+.rv-hist ol { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.rv-hist li p { margin: 4px 0 0; color: var(--soft); font-size: 16px; overflow-wrap: anywhere; }
+.rv-histhead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-family: var(--mono); font-size: 11px; letter-spacing: .06em; }
+.rv-histhead b { color: var(--fg); font-weight: 500; text-transform: uppercase; }
+.rv-table td small { display: block; font-family: var(--mono); font-size: 11px; color: var(--dim); }
+.rv-typetile { justify-content: flex-start; gap: 12px; }
+.rv-typetile small { display: block; text-transform: none; font-family: var(--body); font-size: 15px; color: var(--soft); }
+.rv-how { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 14px; }
+.rv-how p:last-child { margin: 0; }
+.rv-form { max-width: 760px; display: flex; flex-direction: column; gap: 8px; }
+.rv-form label { font-family: var(--mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); margin-top: 8px; }
+.rv-form textarea { width: 100%; font: inherit; font-size: 17px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); padding: 10px 12px; resize: vertical; }
+.rv-form textarea:focus, .rv-form select:focus { outline: none; border-color: var(--yellow); }
+.rv-form select.sort { margin-left: 0; align-self: flex-start; }
+.rv-scorepick { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: center; }
+.rv-scorepick input[type=range] { width: 100%; accent-color: var(--yellow); margin: 10px 0; }
+.rv-num { width: 90px; flex: none; font-size: 20px; }
+.rv-count { font-family: var(--mono); font-size: 11px; margin: 0; }
+.rv-before { margin: 6px 0 14px; }
+.rv-before p:last-child { margin: 0; }
+.rv-withdraw { max-width: 760px; margin-top: 18px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.rv-withdraw .toggle { font-size: 16px; }
+.rv-ready { margin-bottom: 16px; }
+.rv-ready .row { justify-content: space-between; }
+.rv-mine-head { justify-content: space-between; margin-bottom: 14px; }
+.rv-mine-head p { margin: 0; }
+.chip.on { color: #08090d; background: var(--yellow); }
+.rv-bands { align-items: center; }
+.rv-bands .count { margin-left: auto; }
+@media (max-width: 960px) {
+  .rv-top { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .rv-scorepick { grid-template-columns: minmax(0, 1fr); }
+  .ms.lg { min-width: 72px; height: 72px; font-size: 38px; }
+}

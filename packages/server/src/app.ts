@@ -27,7 +27,10 @@ import { MOD_TABS, modPage, type ModTab } from './pages/mod.js';
 import { publishPage } from './pages/publish.js';
 import { privacyPage, termsPage } from './pages/legal.js';
 import { resolvePlan } from './plan.js';
-import { PROBLEMS, Reviews, type ModRef, type Problem } from './reviews.js';
+import { PROBLEMS, Reviews, type Band, type ModRef, type Problem } from './reviews.js';
+import {
+  modReviewsPage, recentPage, REVIEW_NOTES, REVIEW_SORTS, reviewerPage, reviewPage, reviewsHome, writePage, type ReviewNote, type ReviewSort,
+} from './pages/reviews.js';
 import type { SiteStore } from './site-store.js';
 
 export interface AppDeps {
@@ -281,6 +284,7 @@ export function createApp(deps: AppDeps): express.Express {
       liked: catalog.likedBy(user.id, user.adult),
       downloaded: catalog.downloadedBy(user.id),
       mine: user.githubId ? catalog.ownedBy(user.githubId) : [],
+      reviews: reviews.mine(user),
       canDelete: Boolean(auth0?.canManage),
     }));
   });
@@ -815,7 +819,7 @@ export function createApp(deps: AppDeps): express.Express {
     res.json({ sent: site.report(user.id, m.id, reason as ReportReason, note) });
   });
 
-  // ---- EDGEmod Reviews, RV1: the API (docs/design.md, "Mod reviews"); the pages come with RV2 ----
+  // ---- EDGEmod Reviews, RV1: the API (docs/design.md, "Mod reviews"); RV2's pages follow ----
   const modRef = (m: ModView): ModRef => ({ id: m.id, ownerId: catalog.indexed(m.id)?.ownerId, versions: m.releases.map((r) => r.version) });
   const pageOf = (v: unknown): number => {
     const n = Number(v);
@@ -920,6 +924,123 @@ export function createApp(deps: AppDeps): express.Express {
       return;
     }
     res.json(reviews.mine(user));
+  });
+
+  // ---- EDGEmod Reviews, RV2: the review site's pages. Forms work without JavaScript and come back with a note. ----
+  const reviewForm = express.urlencoded({ extended: false, limit: '64kb', parameterLimit: 10 });
+  const adultOf = (req: Request): boolean => Boolean(viewerOf(req)?.adult);
+  const bandOfQuery = (v: unknown): Band | undefined => (v === 'good' || v === 'mixed' || v === 'bad' ? v : undefined);
+  const toSignIn = (res: Response, path: string): void => {
+    res.redirect(303, `/signin?return=${encodeURIComponent(path)}`);
+  };
+
+  app.get('/reviews', (req, res) => {
+    const adult = adultOf(req);
+    send(res, reviewsHome(ctxOf(req), { stats: reviews.stats(adult), recent: reviews.recent({}, adult).reviews.slice(0, 5), top: reviews.topRated(adult) }));
+  });
+
+  app.get('/reviews/recent', (req, res) => {
+    const band = bandOfQuery(req.query.band);
+    send(res, recentPage(ctxOf(req), reviews.recent({ band, page: pageOf(req.query.page) }, adultOf(req)), band));
+  });
+
+  app.get('/reviews/by/:username', (req, res) => {
+    const asked = String(req.params.username);
+    const id = site.usernameHolder(asked.toLowerCase());
+    const who = id ? site.user(id) : undefined;
+    if (!who?.username || who.status !== 'active') {
+      send(res, notFound(ctxOf(req)), 404);
+      return;
+    }
+    // Other capitals, or a username given up in the last 30 days: the page's one address.
+    if (who.username !== asked) {
+      res.redirect(301, `/reviews/by/${encodeURIComponent(who.username)}`);
+      return;
+    }
+    const me = accounts.userOf(req);
+    send(res, reviewerPage(ctxOf(req), who.username, reviews.byUser(who.id, { page: pageOf(req.query.page) }, adultOf(req)), me?.id === who.id));
+  });
+
+  app.get('/reviews/:id', (req, res) => {
+    const m = findMod(req, res);
+    if (!m) return;
+    const user = accounts.userOf(req);
+    const sort = typeof req.query.sort === 'string' && Object.hasOwn(REVIEW_SORTS, req.query.sort) ? (req.query.sort as ReviewSort) : 'newest';
+    const version = typeof req.query.version === 'string' && m.releases.some((r) => r.version === req.query.version) ? req.query.version : undefined;
+    const note = typeof req.query.note === 'string' && Object.hasOwn(REVIEW_NOTES, req.query.note) ? (req.query.note as ReviewNote) : undefined;
+    send(res, modReviewsPage(ctxOf(req), m, {
+      score: reviews.score(m.id, m.shown.version),
+      listed: reviews.forMod(m.id, { sort, version, page: pageOf(req.query.page) }, adultOf(req)),
+      you: user ? reviews.standing(user, modRef(m)) : { status: 'sign-in' },
+      mine: user ? reviews.yours(user.id, m.id) : undefined,
+      sort, version, note,
+    }));
+  });
+
+  app.get('/reviews/:id/write', (req, res) => {
+    const user = signedIn(req, res);
+    if (!user) return;
+    const m = findMod(req, res);
+    if (!m) return;
+    send(res, writePage(ctxOf(req), m, { you: reviews.standing(user, modRef(m)), mine: reviews.yours(user.id, m.id), username: user.username ?? '' }));
+  });
+
+  app.post('/reviews/:id/write', reviewForm, (req, res) => {
+    if (refuse(req, res)) return;
+    const user = accounts.userOf(req);
+    if (!user) return toSignIn(res, `/reviews/${encodeURIComponent(String(req.params.id))}/write`);
+    const m = findMod(req, res);
+    if (!m) return;
+    const values = { score: field(req, 'score').trim(), version: field(req, 'version'), text: field(req, 'text') };
+    const before = reviews.yours(user.id, m.id);
+    const done = reviews.write(user, modRef(m), values);
+    if ('problem' in done) {
+      send(res, writePage(ctxOf(req), m, {
+        you: reviews.standing(user, modRef(m)), mine: before, values: { ...values, text: values.text.slice(0, 20_000) },
+        problem: problemBody(done.problem, done.readyAt).message, username: user.username ?? '',
+      }), problemStatus(done.problem));
+      return;
+    }
+    const note: ReviewNote = !done.changed ? 'unchanged' : before && before.status === 'shown' ? 'edited' : 'posted';
+    res.redirect(303, `/reviews/${encodeURIComponent(m.id)}?note=${note}#mine`);
+  });
+
+  app.post('/reviews/:id/withdraw', form, (req, res) => {
+    if (refuse(req, res)) return;
+    const user = accounts.userOf(req);
+    if (!user) return toSignIn(res, `/reviews/${encodeURIComponent(String(req.params.id))}`);
+    const m = findMod(req, res);
+    if (!m) return;
+    const base = `/reviews/${encodeURIComponent(m.id)}`;
+    const mine = reviews.yours(user.id, m.id);
+    if (!mine || field(req, 'confirm') !== '1') {
+      res.redirect(303, mine ? `${base}/write` : base);
+      return;
+    }
+    const done = reviews.withdraw(user, mine.id);
+    if ('problem' in done) {
+      send(res, message(ctxOf(req), { title: 'Not withdrawn', eyebrow: 'EDGEmod Reviews', heading: html`Not <span>withdrawn</span>`, lede: problemBody(done.problem).message,
+        actions: html`<a class="btn" href="${base}">Back to the reviews</a>` }), problemStatus(done.problem));
+      return;
+    }
+    res.redirect(303, `${base}?note=withdrawn`);
+  });
+
+  /** One review at its own address: a link to it, and a withdrawn one's history. */
+  app.get('/reviews/:id/:review', (req, res) => {
+    const rid = String(req.params.review);
+    const m = /^\d{1,15}$/.test(rid) ? findMod(req, res) : undefined;
+    if (!m) {
+      if (!res.headersSent) send(res, notFound(ctxOf(req)), 404);
+      return;
+    }
+    const r = reviews.one(Number(rid), adultOf(req));
+    if (!r || r.mod !== m.id) {
+      send(res, notFound(ctxOf(req)), 404);
+      return;
+    }
+    const user = accounts.userOf(req);
+    send(res, reviewPage(ctxOf(req), m, r, Boolean(user && reviews.yours(user.id, m.id)?.id === r.id)));
   });
 
   app.get('/api/v1/mods/:id/install-plan', (req, res) => {
