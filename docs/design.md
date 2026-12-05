@@ -634,6 +634,33 @@ Details the table left open, settled in RV1 (the owner may change them):
 | A deleted account | Its reviews and their history go with it, and the scores of the mods it reviewed are worked out again, so a review never outlives its author. Its downloads stay counted, as before |
 | Text | Windows line ends become plain ones; control characters go; at most one blank line in a row; spaces at the ends go. Characters are counted as people see them, so an emoji is one |
 
+**RV2 built 2026-12-04** (the owner: "Then, please start RV2"):
+- **Where:** `packages/server/src/pages/reviews.ts` holds the pages. The routes are in `src/app.ts`. The review site's header is in `src/pages/layout.ts` (`site: 'reviews'`). The styles are at the end of `public/site.css`, and the score slider and character count are in `public/site.js`.
+- **Pages:**
+  - `/reviews`: the review home, with Recently reviewed, Top rated, the best of each type, and how scores work.
+  - `/reviews/<mod>`: the score with its bands, Your review, the reviews with their history, and the sort and version menus.
+  - `/reviews/<mod>/write`: write, edit, or withdraw.
+  - `/reviews/<mod>/<review id>`: one review at its own address.
+  - `/reviews/recent`: newest first, with the score band.
+  - `/reviews/by/<username>`: a reviewer's page.
+  - The Account page's **My reviews** tab, also in the account menu.
+- **How it works:** every form works without JavaScript. A problem comes back to the form with what was typed and why, in plain words.
+- **Tested** in `test/review-pages.test.mjs`:
+  - RV2's own test: a player writes a review, edits it, and both versions show on the mod's reviews and on their page.
+  - Also: the wait and its time, the problems, plain text only, withdrawing and writing again, My reviews, and the score at the third review.
+- **Looked at** in headless Chrome at 1400 and 500 px, on a throwaway test site: no console errors and no sideways scroll.
+
+Details RV2 settled (the owner may change them):
+
+| Point | As built |
+|---|---|
+| One review's own page | `/reviews/<mod>/<review id>`, linked from each review's time. It is where a withdrawn review's history stays readable, as RV1 decided |
+| Withdrawing | Under the edit form, behind a tick box, so it never happens by one click |
+| Reviews in the main menu | Added now, not in RV3, so the review site can be reached before the cards link to it. The home rail and the cards' scores stay RV3 |
+| Recently reviewed | For now it filters only by score band, with chips. RV3 adds the browse page's filters and the search |
+| A mod's own review first | On the first page, the person's own shown review comes first, whatever the sort |
+| Mod ids `recent` and `by` | A mod with either id would have its reviews hidden by the review site's own pages. None exists. The format could reserve both: a question for the owner |
+
 ## How it fits with the other EDGE tools
 
 | Tool | How |

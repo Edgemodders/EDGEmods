@@ -33,7 +33,8 @@ EDGEmods is the EDGE mod registry for Cyberpunk 2077. It is three things: a regi
   - Code: `packages/server/src/reviews.ts`, plus site.db migration 7 (`reviews`, `review_revisions`, `review_scores`). Catalog reads go through `catalog.readShown`, so reviews leave with their mod.
   - The API is in `app.ts`, as in `docs/design.md` under "RV1 built", with `test/reviews.test.mjs`.
   - The details RV1 settled are in that section's table. A deleted account's reviews go with it.
-  - Next is RV2: the review site's pages.
+  - **RV2 built 2026-12-04** (the owner: "Then, please start RV2"): `src/pages/reviews.ts`, the `/reviews` routes in `app.ts`, the review site's header (`site: 'reviews'` in `layout.ts`), My reviews on the Account page; `test/review-pages.test.mjs`. Settled details in `docs/design.md` under "RV2 built". Reviews is in the main menu already.
+  - Next is RV3: scores on cards, the mod page's line, Highest rated, the Score filter, Recently reviewed with the filters and search, the home rail.
 - **Format rules live in one place:** `packages/format/src/limits.ts` and `validate.ts`. The JSON schema is generated from them (`npm run schema --workspace packages/format`); a test fails if the committed schema is stale.
 - **Auth0 template:** the owner's TheLostRealms app (`E:\Development\TheLostRealms\thelostrealms`). Its `Server/` is Business Source License; the proposal is to base EDGEmods code on its Apache-2.0 `Registry/` sign-in and keep the notice. Do not change that repo.
 - At the start of each session: read this repo's open issues labelled `request` (needs from other EDGE repos), and check whether the requests EDGEmods filed elsewhere have answers.

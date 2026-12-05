@@ -14,6 +14,7 @@ How to keep it (the convention in every Edgemodders repo, 2026-10-19):
 
 ### New
 
+- EDGEmod Reviews, at /reviews: players who downloaded a mod can score it from 1 to 100, from 5 hours after their first download, and say why. A mod gets its score at its third review. Reviews can be edited, and the original and every edit stay public. Each reviewer has a page, and the Account page has My reviews. Reviews is in the main menu.
 - New releases of a mod already on EDGEmods get the release check: the same checks as the first publish, malware scan included. The website shows a new release once it passes, and keeps showing the one before if it does not.
 - REDnode is a mod type: in-game windows, HUD widgets and Node mods that run in REDnode. Browse them with the REDnode tile or the Type filter, and pick the type when you publish one.
 - A mod page lists the REDnode packages in its download (a window, a HUD widget, a Node mod or a service, the REDnode version it needs and the permissions it asks for), and says when it can install from the game.
