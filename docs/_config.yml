@@ -35,6 +35,8 @@ nav:
     url: /research.html
   - title: Dev setup
     url: /dev-setup.html
+  - title: Hand tests
+    url: /testing.html
   - title: Links
     url: /links.html
   - title: In the game

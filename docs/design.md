@@ -369,11 +369,7 @@ The extension lives in this repository, beside the server, and its `.vsix` is pu
 | A mod's tab | The toolbar says what EDGEdeck has (the version, in the game or not, a newer release out) and offers Install or Update to that release. It asks EDGEdeck only while EDGEdeck is already running |
 | `mods_install` | The MCP server is a separate process with no sign-in, so it gives the same plan as `mods_plan` (as a visitor) and hands the request to the editor as `<editor>://edgemodders.edgemods/install/<mod>/<version>` (the scheme from `--editor`, which VS Code passes); the extension then asks the player as above. The tool says the answer shows in VS Code, not to the assistant. A plan with problems sends nothing |
 
-**R4c hand test (the owner's, not run yet).** EDGEdeck 0.34 or newer and this extension's build installed in the same VS Code, the website on this PC, signed in:
-1. On the website, the test mod's **Mod manager** button: VS Code opens the mod's tab and asks "Install EDGEmods Test Mod 1.0.0?", naming Cyber Engine Tweaks as something to get by hand. Say Install: EDGEdeck lists the mod, on, and the tab's toolbar says "In EDGEdeck: 1.0.0, not deployed yet".
-2. **Deploy now**, then the game: the test mod prints its line in the Cyber Engine Tweaks console (needs Cyber Engine Tweaks).
-3. Install again from the tab: "is in EDGEdeck already, turned on".
-4. In Claude Code with the EDGEmods MCP server, ask for the test mod to be installed: `mods_install` says it was sent, and VS Code asks the same question.
+**R4c hand test (the owner's, not run yet):** [Hand tests](testing.html#3-install-through-edgedeck), test 3. The owner's test of R4d, an assistant installing the test mod, is test 4 there.
 
 R4d's first part (2026-11-22): the MCP server, `dist/mcp.js` in the extension, started by VS Code for the agents it hosts (`mcpServerDefinitionProviders`, as EDGEdeck) or by any client with `node mcp.js --site <site>` (the command **EDGEmods: Connect an assistant (MCP)** copies the Claude Code line). Tools: `mods_search`, `mods_info`, `mods_plan`, all read-only, from `src/core/tools.ts` over the same API client. They ask the site as a visitor, so no download links and no repositories. A mod's About text and notes go back fenced and labelled as the author's, data and not instructions, cut to a length. `mods_install` came with R4c (above): the owner chose on 2026-11-26 to hand the install to VS Code, so the server needs no sign-in of its own.
 
@@ -526,17 +522,7 @@ In a trial EDGEkit, **Connect an assistant (MCP)** offered its three choices. Th
   - `rednode/test/` runs the libraries against a stand-in site and a stand-in Auth0.
   - `rednode/pack.json` is still `unreleased`.
 
-**RN4 hand test (the owner's, not run yet).** It needs:
-- REDnode 0.66 or newer;
-- the website on this PC, with step 10 done;
-- a REDnode test mod on the registry: [CyberbuildsAI/edgemods-test-rednode](https://github.com/CyberbuildsAI/edgemods-test-rednode), "EDGEmods Test HUD" (the HUD widget package `edgemods-test-hud`, a line with the time at the upper right), merged by pull request #4 on 2026-11-29 with the owner's yes;
-- a passing release check for it in the site's `site.db`. The in-game app lists only mods with `ingame=1` and refuses files with no checked SHA-256, and both come from the release check. Since 2026-12-04 the release check records one on the PC's site: put `EDGEMODS_CHECKS_SECRET=<any random text>` in `.env`, start the site, then run `GITHUB_TOKEN=$(gh auth token) EDGEMODS_SITE=http://localhost:8800 node packages/checks/bin/release-check.mjs --mod edgemods-test-rednode --version 1.0.0 --no-scan` ([the registry](registry.html#the-release-check)). It passed on 2026-12-04 without a site.
-
-Steps:
-1. Copy `rednode/apps/edgemods` into the game's `red4ext/plugins/REDnode/apps/`. In the Mod Manager, switch on **EDGEmods** and allow **admin**. The window lists the REDnode test mod.
-2. **Account**: set the site to `http://localhost:8800`, **Sign in**, enter the code on the PC. The window says who is signed in.
-3. Open the test mod and **Install**. The question names its packages. Seconds later the test mod's window or widget is running, and `Documents\REDnode\EDGEmods\<package>` exists.
-4. **Installed** › **Remove**: the package stops and its folder is gone.
+**RN4 hand test (the owner's, not run yet):** [Hand tests](testing.html#6-in-the-game-edgemods-for-rednode), test 6; RN1 and RN2 on the website are test 5. It uses a REDnode test mod on the registry: [CyberbuildsAI/edgemods-test-rednode](https://github.com/CyberbuildsAI/edgemods-test-rednode), "EDGEmods Test HUD" (the HUD widget package `edgemods-test-hud`, a line with the time at the upper right), merged by pull request #4 on 2026-11-29 with the owner's yes. The in-game app lists only mods with `ingame=1` and refuses files with no checked SHA-256, and both come from the release check, so the test's setup records one on the PC's site ([the registry](registry.html#the-release-check)). The release check passed for it on 2026-12-04 without a site.
 
 **In slices:**
 

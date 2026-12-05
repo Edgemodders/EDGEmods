@@ -10,6 +10,7 @@ EDGEmods is the EDGE mod registry for Cyberpunk 2077: a website that lists mods 
 | [Registry](registry.html) | The registry files, the merge checks step by step, the workflow's safety rules, the owner's GitHub setup |
 | [R0 research](research.html) | Prior art, GitHub mechanics and limits, legal sources, TheLostRealms' Auth0 sign-in, the house style tokens |
 | [Dev setup](dev-setup.html) | What a PC needs to work on EDGEmods |
+| [Hand tests](testing.html) | The tests a person runs on this PC, in VS Code and in the game, step by step: downloads, admin, install, an assistant, REDnode mods |
 | [Mod manager links](links.html) | The `edgemods:` link a mod page's Mod manager button opens, and what a mod manager does with it |
 | [EDGEmods for REDnode](rednode.html) | The in-game browser: REDnode mods from EDGEmods, installed and running while you play |
 | [Auth0 setup](auth0-setup.html) | The owner's checklist for the Auth0 tenant, the GitHub OAuth App and the settings file |

@@ -1,0 +1,136 @@
+# Hand tests
+
+The tests a person runs by hand, on this PC, in VS Code or in the game: what the automated tests cannot see. Each test is numbered, and so is each step, so a report like "test 2, step 5" points at one place. The dashboard's phase pages (EDGEweb, `docs/assets/dashboard/phases/EDGEmods.js`) show the same tests, step for step.
+
+The automated tests (`npm test` in each package) run against stand-ins for Auth0, GitHub, the site and EDGEdeck. The tests here use the real ones.
+
+| Test | Phase | Status |
+|---|---|---|
+| [1. Downloads on this PC](#1-downloads-on-this-pc) | R3d | Not run |
+| [2. Admin on this PC](#2-admin-on-this-pc) | R3e | Not run |
+| [3. Install through EDGEdeck](#3-install-through-edgedeck) | R4c | Not run |
+| [4. An assistant installs the test mod](#4-an-assistant-installs-the-test-mod) | R4d | Not run (scripted runs in [the design](design.html), after R4d's first part) |
+| [5. REDnode mods on the website](#5-rednode-mods-on-the-website) | RN1, RN2 | Not run |
+| [6. In the game: EDGEmods for REDnode](#6-in-the-game-edgemods-for-rednode) | RN3, RN4 | Not run |
+
+Two tests run on the server when it is installed, not on this PC: free-speed downloads through nginx ([deploy](deploy.html), step 4, "Also check") and the merge checks asking the site's blocklist ([deploy](deploy.html), step 7).
+
+## The website on this PC
+
+Every test starts here. It takes about 5 minutes the first time and costs nothing. Use Git Bash, in `E:\Modding\Cyberpunk 2077\EDGEmods`.
+
+1. Bring the checkout up to date and build it: `git pull`, `npm ci`, `npm run build`.
+2. Once only: add a line `EDGEMODS_CHECKS_SECRET=<any random text>` to `.env` at the checkout's top. Any text works on a PC; it lets the release check record its results on the site.
+3. Build the index from the registry: `mkdir -p data`, then `GITHUB_TOKEN=$(gh auth token) node packages/indexer/bin/edgemods-index.mjs --registry registry --out data/index.db`.
+4. Start the site and leave the terminal open: `EDGEMODS_DATA=data EDGEMODS_SHOW_UNCHECKED=1 node packages/server/bin/edgemods-server.mjs`. It prints `Sign-in: on, with <tenant>`.
+5. In a second Git Bash window, record the release checks of the two test mods:
+   ```bash
+   GITHUB_TOKEN=$(gh auth token) EDGEMODS_SITE=http://localhost:8800 node packages/checks/bin/release-check.mjs --mod edgemods-test-mod --version 1.0.0 --no-scan
+   GITHUB_TOKEN=$(gh auth token) EDGEMODS_SITE=http://localhost:8800 node packages/checks/bin/release-check.mjs --mod edgemods-test-rednode --version 1.0.0 --no-scan
+   ```
+   Each ends with `The passing result is recorded on localhost:8800.` `--no-scan` skips the malware scan, which this PC cannot run; the site takes that only on a PC. The records stay in `data/site.db`, so later sessions skip this step.
+6. Open http://localhost:8800 (`localhost`, not `127.0.0.1`: sign-in comes back to the address Auth0 knows). The home page shows 2 mods.
+
+To stop the site, press Ctrl+C in its window.
+
+## 1. Downloads on this PC
+
+**Phase:** R3d. **Shows:** a download needs a sign-in, counts once per person, file and day, and lands in Downloaded mods. **Time:** about 5 minutes.
+
+**Needs:** the website on this PC, and any account (GitHub, Google or email).
+
+On a PC, a download sends the browser straight to the file on GitHub; the speed limit for free accounts works only through nginx on the server.
+
+1. Signed out, open http://localhost:8800/mods/edgemods-test-mod. **Expect:** the button reads **Sign in to download**, the Files tab has no Download link, and Downloads shows a number (note it).
+2. **Sign in to download**, sign in, then **Manual download** on the same page. **Expect:** the browser saves `edgemods-test-mod-1.0.0.zip`. Reload the page: Downloads is one more than in step 1.
+3. On the **Files** tab, **Download** the same file again. **Expect:** the file again; reload, and Downloads has not changed.
+4. Your name at the top right › **Downloaded mods** (http://localhost:8800/me?tab=downloads); the tab reads **Downloaded mods (1)**. **Expect:** a row for EDGEmods Test Mod: Your version 1.0.0, Status **Up to date**.
+5. **Browse**, sort menu **Most downloaded**. **Expect:** EDGEmods Test Mod first.
+
+**Report:** the step that went otherwise, and what the page said.
+
+## 2. Admin on this PC
+
+**Phase:** R3e. **Shows:** an admin can look over releases, hide and show a mod, close a report, block and unblock a repository, and sees each action in the log. **Time:** about 10 minutes.
+
+**Needs:** the website on this PC; test 1 done (so there is a download); signed in as an admin. An admin is a verified email in `EDGEMODS_ADMINS` in `.env`, which is filled. Sign in with Google or an email account: Auth0 marks a GitHub sign-in's email as not verified, so a GitHub sign-in is not an admin. A private browser window, signed out, shows what visitors see.
+
+Everything this test changes is put back by its own steps. It changes only `data/site.db` on this PC, nothing on GitHub.
+
+1. Your name at the top right › **Admin** (http://localhost:8800/admin). **Expect:** tabs Overview, Mods, Users, Reports (0), Blocklist (0), Log. Overview's tiles: Mods live 2, Downloads at least 1, Free speed "not applied: this server sends downloads to GitHub". Spot review lists the test mods' releases that no admin has marked reviewed yet (on a fresh `data/site.db`, both).
+2. In Spot review, **Reviewed** on EDGEmods Test Mod (skip this step if it is not listed). **Expect:** "Marked as reviewed." and its row leaves the list.
+3. **Mods** tab, EDGEmods Test Mod's row: action **Hide**, reason `hand test`, **Apply**. **Expect:** "The mod is hidden from the site. Its registry file stays." and Status Hidden. In the private window, http://localhost:8800/mods/edgemods-test-mod says "Nothing here", and the home page shows 1 mod.
+4. The same row: **Show again**, **Apply**. **Expect:** "The mod shows again (if nothing else hides it)." and Status Live; in the private window the page is back.
+5. On http://localhost:8800/mods/edgemods-test-mod, open **Report this mod**, pick **Does not work**, write `hand test`, **Send report**. **Expect:** "Thanks: your report went to the EDGEmods admins." On the Admin page the tab reads **Reports (1)**.
+6. **Reports (1)**: write `hand test, nothing wrong` and **Close**. **Expect:** "The report is closed." and the report moves under Closed.
+7. **Blocklist**: pick **Repository**, write the test mod's repository as `owner/name` (the mod page's **GitHub** link shows it), reason `hand test`, **Block**. This asks GitHub for the repository's number, so it needs the internet. **Expect:** "The repository is blocked: its mods are hidden." and **Blocklist (1)**; in the private window the mod page says "Nothing here".
+8. **Unblock** on that row. **Expect:** "Taken off the blocklist." and the mod page is back.
+9. **Users**: find your own row. **Expect:** it says "You", with no Block button.
+10. **Log**. **Expect:** steps 2 to 8 (not the report itself, which a player sends), newest first, each with who did it.
+
+**Report:** the step that went otherwise, and what the page said.
+
+## 3. Install through EDGEdeck
+
+**Phase:** R4c. **Shows:** the website's Mod manager button goes all the way into EDGEdeck, and the mod runs in the game. **Time:** about 15 minutes, with the game.
+
+**Needs:** the website on this PC; EDGEdeck 0.34 or newer and this extension's build installed in the same VS Code ([dev setup](dev-setup.html#try-the-extension-on-this-pc)), with `"edgemods.site": "http://localhost:8800"` in VS Code's user settings; signed in to EDGEmods in VS Code and on the website; Cyber Engine Tweaks in the game, for step 2. Claude Code with the EDGEmods MCP server for step 4 (test 4, step 1, adds it).
+
+Step 2 deploys into the game folder through EDGEdeck; EDGEdeck's undo takes it out again.
+
+1. On the website, the test mod's **Mod manager** button. **Expect:** VS Code opens the mod's tab and asks "Install EDGEmods Test Mod 1.0.0?", naming Cyber Engine Tweaks as something to get by hand. Say **Install**: EDGEdeck lists the mod, on, and the tab's toolbar says "In EDGEdeck: 1.0.0, not deployed yet". Windows may only flash VS Code's taskbar button instead of bringing it forward.
+2. **Deploy now**, then start the game. **Expect:** the line `EDGEmods test mod loaded` in the Cyber Engine Tweaks console.
+3. Install again from the mod's tab. **Expect:** "is in EDGEdeck already, turned on".
+4. In Claude Code with the EDGEmods MCP server, ask for the test mod to be installed. **Expect:** `mods_install` says it was sent, and VS Code asks the same question as in step 1.
+
+**After:** in EDGEdeck, turn the test mod off and deploy, or undo the deploy, if you do not want its console line.
+
+**Report:** the step that went otherwise, the message, and the **EDGEmods** output channel's last lines.
+
+## 4. An assistant installs the test mod
+
+**Phase:** R4d. **Shows:** an assistant finds a mod, explains what it needs and hands the install to VS Code, through the EDGEmods MCP server. **Time:** about 10 minutes. **Cost:** a few Claude Code messages.
+
+**Needs:** as test 3 (VS Code, the extension's build, EDGEdeck 0.34 or newer, the website on this PC), and Claude Code.
+
+1. In VS Code, **EDGEmods: Connect an assistant (MCP)** › **Copy the Claude Code command**. Paste it in a terminal and run it, once. **Expect:** `claude mcp list` lists `edgemods` as connected.
+2. In a new Claude Code session, ask "Find me a test mod on EDGEmods". **Expect:** it uses `mods_search` and names EDGEmods Test Mod and EDGEmods Test HUD. Claude Code asks before each tool's first use; allow it.
+3. Ask "What does EDGEmods Test Mod need, and what will installing it do?". **Expect:** it uses `mods_info` or `mods_plan`: one mod to install, and Cyber Engine Tweaks to get by hand from Nexus. It does not name the mod's repository.
+4. Ask it to install the mod. **Expect:** `mods_install` says the request was sent to VS Code and the answer shows there. VS Code asks "Install EDGEmods Test Mod 1.0.0?", or, after test 3, says it is in EDGEdeck already. Nothing installs before you answer in VS Code.
+
+**Report:** what the assistant said at each step, and whether VS Code asked.
+
+## 5. REDnode mods on the website
+
+**Phases:** RN1 (the type) and RN2 (packages found by the merge checks, mods that install from the game). **Time:** about 5 minutes.
+
+**Needs:** the website on this PC, with step 5's release check records (the package list and `ingame=1` come from them). No sign-in.
+
+1. Open http://localhost:8800. **Expect:** under Types, a **REDnode** tile with 1.
+2. Press the **REDnode** tile. **Expect:** the tab's title "REDnode mods · EDGEmods"; only EDGEmods Test HUD; under Type in the filters, REDnode is ticked.
+3. Open EDGEmods Test HUD. **Expect:** the "What's in the download" panel lists, under REDnode, "EDGEmods Test HUD · a HUD widget", and says "Installs from the game too, with the EDGEmods app in REDnode."
+4. Open http://localhost:8800/api/v1/mods?ingame=1. **Expect:** JSON with `"total":1`, the test HUD, `"inGame":true`.
+5. Open EDGEmods Test Mod's page. **Expect:** no REDnode list, and no "Installs from the game" line.
+
+**Report:** the step that went otherwise.
+
+## 6. In the game: EDGEmods for REDnode
+
+**Phases:** RN3 (signing in from the game, step 2) and RN4 (the in-game browser). **Shows:** a REDnode mod from EDGEmods runs in the game seconds after Install, without a restart. **Time:** about 15 minutes, with the game.
+
+**Needs:**
+- REDnode 0.66 or newer in the game;
+- the website on this PC, with step 5's release check records: the app lists only mods with `ingame=1` and refuses files with no checked SHA-256;
+- Auth0 step 10, done on 2026-11-28 (`EDGEMODS_AUTH0_REDNODE_CLIENT_ID` is in `.env`);
+- a phone or this PC's browser for the sign-in code.
+
+This has never been tried in the game. Step 1 copies a folder into the game's REDnode apps folder by hand, outside EDGEdeck.
+
+1. Copy `rednode/apps/edgemods` into the game's `red4ext/plugins/REDnode/apps/`. In REDnode's Mod Manager, switch on **EDGEmods** and allow **admin**. **Expect:** the window lists the REDnode test mod (EDGEmods Test HUD).
+2. **Account**: set the site to `http://localhost:8800`, **Sign in**, enter the code on the PC. **Expect:** the window says who is signed in.
+3. Open the test mod and **Install**. **Expect:** the question names its packages. Seconds later the HUD line with the time shows at the upper right, and `Documents\REDnode\EDGEmods\edgemods-test-hud` exists.
+4. **Installed** › **Remove**. **Expect:** the HUD line goes and its folder is gone.
+
+**After:** delete `red4ext/plugins/REDnode/apps/edgemods` from the game if you do not want to keep the app.
+
+**Report:** the step that went otherwise, and REDnode's log lines for `edgemods`.

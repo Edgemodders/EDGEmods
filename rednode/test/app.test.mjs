@@ -1,6 +1,6 @@
 // The EDGEmods app for REDnode, outside the game: its zip reader, the site client, the device sign-in and the install
 // steps, against a stand-in site, a stand-in Auth0 and real zip files. mod.mjs and app.js need REDnode and are
-// covered by the hand test (docs/design.md, "RN4 hand test").
+// covered by the hand test (docs/testing.md, test 6).
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
