@@ -1,0 +1,84 @@
+# The release check (docs/registry.md, "The release check"): one release of a mod already on the registry, checked
+# with the merge checks' own steps (downloads and ClamAV included) on GitHub's runner, and the result, passing or
+# failing, recorded on the website. The website shows a release only once it passed.
+#
+# Started by the index rebuild (index.yml) for each release the website has no check for, by hand from the Actions
+# tab, or by a repository_dispatch event "release-check" with { mod, version } (for the website, later). Never by a
+# pull request: like the merge checks, it reads the mod's repository through the API as data and runs nothing from it.
+# The mod and version reach the shell only through environment variables, and the command refuses malformed ones.
+#
+# Needs the same variable and secret as the merge checks: EDGEMODS_SITE and EDGEMODS_CHECKS_SECRET. Without
+# EDGEMODS_SITE it checks and reports, and records nothing.
+
+name: Release check
+
+on:
+  workflow_dispatch:
+    inputs:
+      mod:
+        description: The mod's id, as its registry file is named
+        required: true
+      version:
+        description: The release's version, such as 1.2.0 (its tag is v1.2.0)
+        required: true
+  repository_dispatch:
+    types: [release-check]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-check-${{ github.event.inputs.mod || github.event.client_payload.mod }}-${{ github.event.inputs.version || github.event.client_payload.version }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MOD: ${{ github.event.inputs.mod || github.event.client_payload.mod }}
+      VERSION: ${{ github.event.inputs.version || github.event.client_payload.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install ClamAV and 7-Zip
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q clamav p7zip-full
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam --quiet
+
+      - name: Build the checks
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund -w packages/format -w packages/checks
+          for p in format checks; do npm run build -w packages/$p; done
+
+      - name: Check the release
+        id: check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EDGEMODS_SITE: ${{ vars.EDGEMODS_SITE }}
+          EDGEMODS_CHECKS_SECRET: ${{ secrets.EDGEMODS_CHECKS_SECRET }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          set +e
+          node packages/checks/bin/release-check.mjs --mod "$MOD" --version "$VERSION" --repo "$GITHUB_REPOSITORY" --base "$BASE"
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: The verdict
+        if: always()
+        env:
+          CODE: ${{ steps.check.outputs.code }}
+        run: |
+          case "$CODE" in
+            0) echo "The release passed." ;;
+            1) echo "::warning::The release did not pass; the summary says why. The website keeps showing the release before it." ;;
+            *) echo "::error::The release check could not run or finish. Nothing was recorded; the next index rebuild starts it again."; exit 1 ;;
+          esac

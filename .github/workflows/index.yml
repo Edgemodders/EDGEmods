@@ -23,6 +23,8 @@ on:
 
 permissions:
   contents: read
+  # To start the release check (release-check.yml) for each release the site has no check for.
+  actions: write
 
 concurrency:
   group: index-rebuild
@@ -58,4 +60,17 @@ jobs:
         env:
           EDGEMODS_INDEX_SECRET: ${{ secrets.EDGEMODS_INDEX_SECRET }}
           EDGEMODS_SITE: ${{ vars.EDGEMODS_SITE }}
-        run: node packages/indexer/bin/edgemods-index-send.mjs "$RUNNER_TEMP/index.db" "$EDGEMODS_SITE"
+        run: node packages/indexer/bin/edgemods-index-send.mjs "$RUNNER_TEMP/index.db" "$EDGEMODS_SITE" --unchecked "$RUNNER_TEMP/unchecked.txt"
+
+      # New releases, and any whose check could not finish before: the site shows a release only once it passed.
+      # A dispatch made with the workflow's own token does start the other workflow (GitHub's exception for
+      # workflow_dispatch). The send step wrote only well-formed ids and versions.
+      - name: Start the release checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -s "$RUNNER_TEMP/unchecked.txt" ] || { echo "Every release has a check."; exit 0; }
+          while read -r mod version; do
+            echo "Release check: $mod $version"
+            gh workflow run release-check.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f mod="$mod" -f version="$version"
+          done < "$RUNNER_TEMP/unchecked.txt"

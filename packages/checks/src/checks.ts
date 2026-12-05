@@ -10,7 +10,9 @@ import {
   checkModFiles,
   checkRelease,
   formatBytes,
+  ID_PATTERN,
   isModRequirement,
+  isVersion,
   MANIFEST_FILE,
   parseManifest,
   releaseTag,
@@ -31,19 +33,37 @@ export interface Blocklist {
   check(query: { ownerId: number; login: string; repoId: number }): Promise<{ blocked: boolean }>;
 }
 
-export interface CheckOptions {
+/** What the merge checks and the release check share. */
+export interface CheckContext {
   github: GitHub;
   /** owner/name of the EDGEmods registry repository. */
   registry: string;
   /** The registry's main branch, where existing entries are read. */
   baseRef: string;
-  pullRequest: number;
   scanner?: Scanner;
+  /**
+   * Leave the malware scan out, for a check recorded on a PC's own website only (the release-check command allows it
+   * for a site on this machine). The report says the files were not scanned.
+   */
+  noScan?: boolean;
   blocklist?: Blocklist;
   /** Where downloads are put while they are checked. A fresh temporary folder by default. */
   workDir?: string;
   /** All of a mod's downloads together. 8 GiB by default. */
   maxDownloadBytes?: number;
+}
+
+/** The merge checks: one publish pull request. */
+export interface CheckOptions extends CheckContext {
+  pullRequest: number;
+}
+
+/** The release check: one release of a mod already on the registry. */
+export interface ReleaseCheckOptions extends CheckContext {
+  /** The mod's id, as its registry file is named. */
+  mod: string;
+  /** The release's version; its tag is v<version>. */
+  version: string;
 }
 
 export type StepStatus = 'pass' | 'fail' | 'skip';
@@ -66,8 +86,13 @@ export interface DownloadReport {
 }
 
 export interface CheckResult {
-  /** Every step passed: the pull request may merge. */
+  /** Every step passed: the pull request may merge, or the release may show. */
   ok: boolean;
+  /**
+   * A step could not finish (GitHub or the scanner failed, not the mod), so the result says nothing about the mod. A
+   * release check sends no such result: it runs again later.
+   */
+  incomplete?: true;
   steps: StepResult[];
   mod?: { id: string; name: string; version: string; owner: string; repo: string; repoId: number };
   downloads: DownloadReport[];
@@ -92,9 +117,15 @@ const issueKey = (i: Issue): string => `${i.path}\n${i.message}`;
 class Step {
   readonly issues: Issue[] = [];
   readonly notes: string[] = [];
+  /** Failed for a reason outside the mod: see CheckResult.incomplete. */
+  incomplete = false;
   constructor(readonly id: string, readonly title: string) {}
   fail(message: string, path = ''): void {
     this.issues.push({ level: 'error', path, message });
+  }
+  cannotFinish(message: string): void {
+    this.incomplete = true;
+    this.fail(message);
   }
   warn(message: string, path = ''): void {
     this.issues.push({ level: 'warning', path, message });
@@ -104,23 +135,35 @@ class Step {
   }
 }
 
-type StepFn = (s: Step, state: State, o: CheckOptions) => Promise<void>;
+type StepFn<O extends CheckContext = CheckContext> = (s: Step, state: State, o: O) => Promise<void>;
 
-const STEPS: [string, string, StepFn][] = [
-  ['pull-request', 'The pull request', checkPullRequest],
-  ['repository', "The mod's repository", checkRepository],
-  ['metadata', 'edgemods.json', checkMetadata],
+const SHARED_STEPS: [string, string, StepFn][] = [
   ['requirements', 'Requirements on EDGEmods', checkRequirementsStep],
   ['release', 'The release', checkReleaseStep],
   ['files', 'The mod page and images', checkFiles],
   ['downloads', 'The downloads: contents and malware scan', checkDownloads],
 ];
 
-export async function runChecks(options: CheckOptions): Promise<CheckResult> {
-  const state: State = { downloads: [], reported: new Set() };
+const STEPS: [string, string, StepFn<CheckOptions>][] = [
+  ['pull-request', 'The pull request', checkPullRequest],
+  ['repository', "The mod's repository", checkRepository],
+  ['metadata', 'edgemods.json', checkMetadata],
+  ...SHARED_STEPS,
+];
+
+/** The release check: the same steps after the pull request's, with the mod found through its registry file. */
+const RELEASE_STEPS: [string, string, StepFn<ReleaseCheckOptions>][] = [
+  ['registry', 'The registry file', checkRegistryEntry],
+  ['repository', "The mod's repository", checkRegisteredRepository],
+  ['metadata', 'edgemods.json at the release', checkTaggedMetadata],
+  ...SHARED_STEPS,
+];
+
+async function runSteps<O extends CheckContext>(list: [string, string, StepFn<O>][], state: State, options: O): Promise<{ steps: StepResult[]; incomplete: boolean }> {
   const steps: StepResult[] = [];
   let stopped = false;
-  for (const [id, title, fn] of STEPS) {
+  let incomplete = false;
+  for (const [id, title, fn] of list) {
     if (stopped) {
       steps.push({ id, title, status: 'skip', issues: [], notes: ['Skipped until the problems above are fixed.'] });
       continue;
@@ -129,19 +172,52 @@ export async function runChecks(options: CheckOptions): Promise<CheckResult> {
     try {
       await fn(step, state, options);
     } catch (err) {
-      step.fail(`The check could not finish: ${err instanceof Error ? err.message : String(err)}. Re-run the checks; if it happens again, an EDGEmods admin will look.`);
+      step.cannotFinish(`The check could not finish: ${err instanceof Error ? err.message : String(err)}. Re-run the checks; if it happens again, an EDGEmods admin will look.`);
     }
     steps.push({ id, title, status: step.failed ? 'fail' : 'pass', issues: step.issues, notes: step.notes });
+    if (step.incomplete) incomplete = true;
     if (step.failed) stopped = true;
   }
+  return { steps, incomplete };
+}
+
+export async function runChecks(options: CheckOptions): Promise<CheckResult> {
+  const state: State = { downloads: [], reported: new Set() };
+  const { steps, incomplete } = await runSteps(STEPS, state, options);
   const ok = steps.every((s) => s.status === 'pass');
   const { where, entry, repo, manifest } = state;
   return {
     ok,
+    ...(incomplete ? { incomplete: true as const } : {}),
     steps,
     downloads: state.downloads,
     ...(where && entry && repo && manifest
       ? { mod: { id: where.id, name: manifest.name, version: manifest.version, owner: repo.owner.login, repo: repo.htmlUrl, repoId: repo.id } }
+      : {}),
+  };
+}
+
+/**
+ * Checks one release of a mod already on the registry, as the merge checks checked its first: for each new release,
+ * and for releases from before the website recorded checks. The mod is found through its registry file on the
+ * registry's main branch, never through anything the release says about itself. The result names the mod whenever
+ * its registry file was read, so a failing release can be recorded too: the website then keeps showing the release
+ * before it.
+ */
+export async function runReleaseCheck(options: ReleaseCheckOptions): Promise<CheckResult> {
+  if (!ID_PATTERN.test(options.mod)) throw new Error(`"${options.mod}" is not a mod id.`);
+  if (!isVersion(options.version)) throw new Error(`"${options.version}" is not a version such as 1.2.0.`);
+  const state: State = { downloads: [], reported: new Set() };
+  const { steps, incomplete } = await runSteps(RELEASE_STEPS, state, options);
+  const ok = steps.every((s) => s.status === 'pass');
+  const { where, entry, repo, manifest } = state;
+  return {
+    ok,
+    ...(incomplete ? { incomplete: true as const } : {}),
+    steps,
+    downloads: state.downloads,
+    ...(where && entry
+      ? { mod: { id: where.id, name: manifest?.name ?? where.id, version: options.version, owner: repo?.owner.login ?? where.owner, repo: repo?.htmlUrl ?? entry.repo, repoId: entry.repoId } }
       : {}),
   };
 }
@@ -247,11 +323,72 @@ async function checkMetadata(s: Step, state: State, o: CheckOptions): Promise<vo
   }
 }
 
+// ---- the release check's own first steps ----
+
+async function checkRegistryEntry(s: Step, state: State, o: ReleaseCheckOptions): Promise<void> {
+  const { files } = await o.github.tree(o.registry, o.baseRef);
+  const existing = files.map((f) => parseEntryPath(f.path)).filter((e): e is EntryPath => Boolean(e));
+  state.existing = existing;
+  const where = existing.find((e) => e.id === o.mod);
+  if (!where) return s.fail(`"${o.mod}" is not on the EDGEmods registry.`);
+  state.where = where;
+  const path = entryPath(where.owner, where.id);
+  s.notes.push(`Registry file: ${path}.`);
+  const bytes = await o.github.file(o.registry, o.baseRef, path);
+  if (!bytes) return s.cannotFinish(`${path} could not be read from the registry.`);
+  const { entry, issues } = parseEntry(new TextDecoder().decode(bytes));
+  for (const i of issues) s.fail(i.message, i.path);
+  if (entry) state.entry = entry;
+}
+
+/** The repository must still be the one that was published, and still belong to the modder who published it. */
+async function checkRegisteredRepository(s: Step, state: State, o: ReleaseCheckOptions): Promise<void> {
+  const { entry } = state as Required<Pick<State, 'entry'>>;
+  const repo = await o.github.repo(repoFromUrl(entry.repo)!);
+  if (!repo) return s.fail(`The repository ${entry.repo} was not found. It must exist and be public.`);
+  state.repo = repo;
+  s.notes.push(`Repository: ${repo.htmlUrl} (id ${repo.id}).`);
+  if (repo.id !== entry.repoId) {
+    s.fail(`${repo.fullName} is not the repository that was published (GitHub id ${entry.repoId}). It was deleted and made again, or renamed over.`);
+  }
+  if (repo.owner.id !== entry.ownerId) s.fail(`${repo.fullName} now belongs to ${repo.owner.login}, not to the modder who published it.`);
+  if (repo.private) s.fail(`${repo.fullName} is private. Mods on EDGEmods are public repositories.`);
+  if (repo.disabled) s.fail(`GitHub has disabled ${repo.fullName}.`);
+  if (o.blocklist) {
+    const { blocked } = await o.blocklist.check({ ownerId: repo.owner.id, login: repo.owner.login, repoId: repo.id });
+    if (blocked) s.fail('This account or repository cannot publish on EDGEmods. Contact the EDGEmods admins if you think this is a mistake.');
+  } else {
+    s.notes.push('Blocklist: not connected.');
+  }
+}
+
+/** The release's own edgemods.json, at its tag, is what the release publishes. */
+async function checkTaggedMetadata(s: Step, state: State, o: ReleaseCheckOptions): Promise<void> {
+  const { repo, where } = state as Required<Pick<State, 'repo' | 'where'>>;
+  const tag = releaseTag(o.version);
+  const bytes = await o.github.file(repo.fullName, tag, MANIFEST_FILE);
+  if (!bytes) return s.fail(`${repo.fullName} has no ${MANIFEST_FILE} at the tag ${tag}, or no tag ${tag}.`);
+  const parsed = parseManifest(new TextDecoder().decode(bytes));
+  for (const i of parsed.issues) {
+    (i.level === 'error' ? s.fail : s.warn).call(s, i.message, i.path);
+    state.reported.add(issueKey(i));
+  }
+  const m = parsed.manifest;
+  if (!m) return;
+  state.manifest = m;
+  s.notes.push(`${m.name} ${m.version}, ${m.type}.`);
+  if (m.id !== where.id) s.fail(`At ${tag}, edgemods.json says the mod id is "${m.id}", not "${where.id}".`, 'id');
+  if (m.version !== o.version) s.fail(`At ${tag}, edgemods.json says the version is ${m.version}, not ${o.version}. Tag the commit that has the new version.`, 'version');
+  if (m.author.github.toLowerCase() !== repo.owner.login.toLowerCase()) {
+    s.fail(`At ${tag}, edgemods.json names "${m.author.github}" as the author's GitHub login, but the repository belongs to ${repo.owner.login}.`, 'author.github');
+  }
+}
+
 /**
  * Each EDGEmods mod the release needs, for the whole mod or for one file, must be on EDGEmods and have the release
  * the modder picked, so installing can resolve the chain. Outside links are the modder's to keep right.
  */
-async function checkRequirementsStep(s: Step, state: State, o: CheckOptions): Promise<void> {
+async function checkRequirementsStep(s: Step, state: State, o: CheckContext): Promise<void> {
   const { manifest, existing } = state as Required<Pick<State, 'manifest' | 'existing'>>;
   const placed = allRequirements(manifest);
   const links = placed.filter((p) => !isModRequirement(p.requirement)).length;
@@ -280,7 +417,7 @@ async function checkRequirementsStep(s: Step, state: State, o: CheckOptions): Pr
   if (links) s.notes.push(`${links} link(s) outside EDGEmods, not checked.`);
 }
 
-async function checkReleaseStep(s: Step, state: State, o: CheckOptions): Promise<void> {
+async function checkReleaseStep(s: Step, state: State, o: CheckContext): Promise<void> {
   const { repo, manifest } = state as Required<Pick<State, 'repo' | 'manifest'>>;
   const tag = releaseTag(manifest.version);
   const release = await o.github.releaseByTag(repo.fullName, tag);
@@ -301,7 +438,7 @@ async function checkReleaseStep(s: Step, state: State, o: CheckOptions): Promise
   }
 }
 
-async function checkFiles(s: Step, state: State, o: CheckOptions): Promise<void> {
+async function checkFiles(s: Step, state: State, o: CheckContext): Promise<void> {
   const { repo, release } = state as Required<Pick<State, 'repo' | 'release'>>;
   const result = await checkModFiles(githubFiles(o.github, repo.fullName, release.tag));
   for (const i of result.issues) {
@@ -311,9 +448,10 @@ async function checkFiles(s: Step, state: State, o: CheckOptions): Promise<void>
   }
 }
 
-async function checkDownloads(s: Step, state: State, o: CheckOptions): Promise<void> {
+async function checkDownloads(s: Step, state: State, o: CheckContext): Promise<void> {
   const { repo, release, manifest } = state as Required<Pick<State, 'repo' | 'release' | 'manifest'>>;
-  if (!o.scanner) return s.fail('The malware scanner is not available, so the downloads cannot be checked. An EDGEmods admin will look.');
+  if (!o.scanner && !o.noScan) return s.cannotFinish('The malware scanner is not available, so the downloads cannot be checked. An EDGEmods admin will look.');
+  if (o.noScan) s.notes.push('Not scanned for malware: a check for a PC\'s own website only.');
   const max = o.maxDownloadBytes ?? 8 * 1024 ** 3;
   const assets = manifest.files.map((f) => release.assets.find((a) => a.name === f.name)!);
   const total = assets.reduce((n, a) => n + a.size, 0);
@@ -351,12 +489,14 @@ async function checkDownloads(s: Step, state: State, o: CheckOptions): Promise<v
           s.notes.push(`${asset.name}: REDnode package(s) ${rednode.packages.map((k) => k.id).join(', ')}${rednode.only ? ', REDnode only, so it can install from the game' : ''}.`);
         }
         const report: DownloadReport = { name: asset.name, size: asset.size, sha256: hash, contents };
-        try {
-          const scan = await o.scanner.scan(file);
-          report.scan = { scanner: o.scanner.name, ...scan };
-          if (!scan.clean) s.fail(`${o.scanner.name} found ${scan.findings.join(', ')} in "${asset.name}". The mod cannot be published with it.`);
-        } catch (err) {
-          s.fail(err instanceof ScannerUnavailable ? `${err.message} "${asset.name}" was not scanned.` : `"${asset.name}" could not be scanned.`);
+        if (o.scanner && !o.noScan) {
+          try {
+            const scan = await o.scanner.scan(file);
+            report.scan = { scanner: o.scanner.name, ...scan };
+            if (!scan.clean) s.fail(`${o.scanner.name} found ${scan.findings.join(', ')} in "${asset.name}". The mod cannot be published with it.`);
+          } catch (err) {
+            s.cannotFinish(err instanceof ScannerUnavailable ? `${err.message} "${asset.name}" was not scanned.` : `"${asset.name}" could not be scanned.`);
+          }
         }
         state.downloads.push(report);
         s.notes.push(`${asset.name}: ${contents.files} file(s), ${formatBytes(contents.size)} unpacked, sha256 ${hash.slice(0, 12)}…`);

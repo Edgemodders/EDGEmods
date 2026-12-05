@@ -1034,7 +1034,8 @@ export function createApp(deps: AppDeps): express.Express {
         const done = catalog.replace(file);
         site.log('index rebuild', 'index replaced', `${done.before} mods shown before, ${done.mods} now; built ${done.builtAt}`);
         console.log(`Index replaced: ${done.before} mods shown before, ${done.mods} now (built ${done.builtAt}).`);
-        res.set('Cache-Control', 'no-store').json({ ok: true, mods: done.mods, before: done.before, indexBuiltAt: done.builtAt });
+        // The releases still to check, so the rebuild can start the release check for each.
+        res.set('Cache-Control', 'no-store').json({ ok: true, mods: done.mods, before: done.before, indexBuiltAt: done.builtAt, unchecked: catalog.unchecked() });
       } catch (err) {
         drop();
         const why = err instanceof Error ? err.message : String(err);

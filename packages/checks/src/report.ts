@@ -9,10 +9,15 @@ export const REPORT_MARKER = '<!-- edgemods-registry-check -->';
 
 const ICON: Record<StepResult['status'], string> = { pass: '✅', fail: '❌', skip: '⏸️' };
 
-export function renderReport(result: CheckResult, options: { merging?: boolean } = {}): string {
+export function renderReport(result: CheckResult, options: { merging?: boolean; release?: boolean } = {}): string {
   const lines: string[] = [REPORT_MARKER];
   const name = result.mod ? escape(`${result.mod.name} ${result.mod.version}`) : 'this mod';
-  if (result.ok) {
+  if (options.release) {
+    // The release check: a new release of a mod already on EDGEmods. It is read in the workflow's summary.
+    if (result.ok) lines.push(`## ✅ ${name} passed the EDGEmods release check`, '', 'The release shows on the website once this result is recorded there.');
+    else if (result.incomplete) lines.push(`## ⏸️ The release check for ${name} could not finish`, '', 'Nothing was recorded; it runs again with the next index rebuild.');
+    else lines.push(`## ❌ ${name} did not pass the EDGEmods release check`, '', 'The website keeps showing the release before it. Fix the problems below and make a new release.');
+  } else if (result.ok) {
     lines.push(`## ✅ ${name} passed the EDGEmods checks`, '');
     lines.push(options.merging === false
       ? 'Every check passed. The pull request will be merged once the EDGEmods app is set up.'

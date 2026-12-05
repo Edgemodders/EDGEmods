@@ -36,3 +36,15 @@ export async function sendCheckResult(baseUrl: string, secret: string, result: C
   const res = await fetchFn(new URL('/api/v1/checks', baseUrl), { method: 'POST', body, headers: signed(secret, body), redirect: 'error' });
   if (res.status !== 204 && !res.ok) throw new Error(`the EDGEmods website answered ${res.status} when given the check result`);
 }
+
+/**
+ * Records a release check on the website, passing or failing. Unlike a pull request, a release check finds the mod
+ * through its registry file, so a failing result is about that mod's own release: the website keeps showing the
+ * release before it. A result that could not finish is never sent.
+ */
+export async function sendReleaseCheck(baseUrl: string, secret: string, result: CheckResult, fetchFn: typeof fetch = fetch, now = new Date()): Promise<void> {
+  if (!result.mod || result.incomplete) throw new Error('only a finished result with its mod is sent');
+  const body = JSON.stringify({ mod: result.mod.id, version: result.mod.version, ok: result.ok, checkedAt: now.toISOString(), downloads: result.downloads, steps: result.steps });
+  const res = await fetchFn(new URL('/api/v1/checks', baseUrl), { method: 'POST', body, headers: signed(secret, body), redirect: 'error' });
+  if (res.status !== 204 && !res.ok) throw new Error(`the EDGEmods website answered ${res.status} when given the release check`);
+}

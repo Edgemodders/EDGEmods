@@ -252,6 +252,18 @@ export class Catalog {
     this.db.close();
   }
 
+  /**
+   * Releases in the index with no release check recorded, newest first: the index rebuild starts the release check
+   * for each (docs/registry.md, "The release check"). Mods the admins blocked are left out.
+   */
+  unchecked(limit = 20): { mod: string; version: string }[] {
+    return this.db.prepare(`SELECT r.mod_id AS mod, r.version FROM releases r
+      LEFT JOIN site.release_checks c ON c.mod_id = r.mod_id AND c.version = r.version
+      LEFT JOIN site.moderation m ON m.mod_id = r.mod_id
+      WHERE c.mod_id IS NULL AND coalesce(m.status, 'visible') <> 'blocked'
+      ORDER BY r.rank, r.published_at DESC, r.mod_id, r.version LIMIT ?`).all(limit) as { mod: string; version: string }[];
+  }
+
   /** Counts of what shows; adult mods only when the viewer opted in (health checks count everything). */
   info(adult = true): { builtAt: string; mods: number; modders: number } {
     const row = this.db.prepare(`${this.shownSql()} SELECT count(*) AS mods, count(DISTINCT owner_id) AS modders FROM shown ${adult ? '' : 'WHERE adult_now = 0'}`).get() as Row;

@@ -2,12 +2,12 @@
 // works against a real service.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { after, before, describe, test } from 'node:test';
-import { blocklistApi, sendCheckResult } from '@edgemodders/edgemods-checks';
+import { blocklistApi, sendCheckResult, sendReleaseCheck } from '@edgemodders/edgemods-checks';
 import { MODS, start, testIndex } from './helpers.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -78,6 +78,15 @@ describe('the index rebuild sends its index', () => {
     await testIndex(out, MODS.map((m) => m.id));
     const { stdout } = await send(out, { EDGEMODS_INDEX_SECRET: SECRET });
     assert.match(stdout, /took the index: \d+ mod\(s\) shown/);
+    // With --unchecked, the releases to start release checks for, as index.yml reads them.
+    const list = join(t.dir, 'unchecked.txt');
+    await promisify(execFile)(process.execPath, [join(ROOT, 'packages/indexer/bin/edgemods-index-send.mjs'), out, t.base, '--unchecked', list], {
+      env: { ...process.env, EDGEMODS_INDEX_SECRET: SECRET },
+    });
+    assert.equal(readFileSync(list, 'utf8'), 'unchecked 1.0.0\n');
+    assert.match(read('.github/workflows/index.yml'), /--unchecked "\$RUNNER_TEMP\/unchecked\.txt"/);
+    assert.match(read('.github/workflows/index.yml'), /gh workflow run release-check\.yml/);
+    assert.ok(existsSync(join(ROOT, '.github/workflows/release-check.yml')));
     await assert.rejects(send(out, { EDGEMODS_INDEX_SECRET: 'wrong' }), (err) => /refused the index \(401\)/.test(err.stderr));
   });
 });
@@ -100,6 +109,12 @@ describe('the merge checks and the website agree', () => {
     const result = { ok: true, steps: [], downloads: [{ name: 'unchecked-1.0.0.zip', size: 1000, sha256: 'cd'.repeat(32), contents: { files: 1, size: 10, kinds: {}, runsCode: [] } }],
       mod: { id: 'unchecked', name: 'Unchecked', version: '1.0.0', owner: 'x', repo: 'x/unchecked', repoId: 9 } };
     await sendCheckResult(t.base, SECRET, result);
+    assert.equal((await t.get('/mods/unchecked')).status, 200);
+
+    // A release check may record a failure (a merge check never does); a newer result replaces the older.
+    await sendReleaseCheck(t.base, SECRET, { ...result, ok: false }, fetch, new Date(Date.now() + 1000));
+    assert.equal((await t.get('/mods/unchecked')).status, 404);
+    await sendReleaseCheck(t.base, SECRET, result, fetch, new Date(Date.now() + 2000));
     assert.equal((await t.get('/mods/unchecked')).status, 200);
   });
 });

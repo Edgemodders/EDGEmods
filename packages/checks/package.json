@@ -8,7 +8,8 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
-    "edgemods-registry-check": "bin/registry-check.mjs"
+    "edgemods-registry-check": "bin/registry-check.mjs",
+    "edgemods-release-check": "bin/release-check.mjs"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

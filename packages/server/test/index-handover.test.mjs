@@ -35,6 +35,8 @@ describe('the index handover', () => {
     const body = await res.json();
     assert.equal(body.before, all);
     assert.equal(body.mods, all - 1);
+    // The releases with no check recorded, for the rebuild to start their release checks; a failed one is recorded.
+    assert.deepEqual(body.unchecked, [{ mod: 'unchecked', version: '1.0.0' }]);
     assert.equal(await shown(), all - 1);
     assert.equal((await t.get('/mods/street-cred')).status, 404);
     assert.deepEqual(uploads(), []);
