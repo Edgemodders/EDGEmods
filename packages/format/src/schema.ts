@@ -12,6 +12,7 @@ import {
   IMAGE_PATH_PATTERN,
   LIMITS,
   MARKDOWN_PATH_PATTERN,
+  RESERVED_IDS,
   TAG_PATTERN,
   VERSION_PATTERN,
 } from './limits.js';
@@ -63,7 +64,10 @@ export function buildSchema(): Json {
       {
         $schema: { type: 'string', description: 'This schema, for editors.' },
         schemaVersion: { const: SCHEMA_VERSION, description: 'The format version.' },
-        id: pattern(ID_PATTERN, LIMITS.id.max, 'Lowercase words joined by dashes. Unique on EDGEmods; never changed after publishing.', LIMITS.id.min),
+        id: {
+          ...pattern(ID_PATTERN, LIMITS.id.max, 'Lowercase words joined by dashes. Unique on EDGEmods; never changed after publishing.', LIMITS.id.min),
+          not: { enum: [...RESERVED_IDS] },
+        },
         name: text(LIMITS.name.max, LIMITS.name.min, "The mod's name."),
         summary: text(LIMITS.summary.max, LIMITS.summary.min, "The card's short description."),
         version: pattern(VERSION_PATTERN, 64, "This release's version, MAJOR.MINOR.PATCH. The release is tagged v<version>."),

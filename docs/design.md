@@ -645,7 +645,7 @@ Details RV2 settled (the owner may change them):
 | Reviews in the main menu | Added now, not in RV3, so the review site can be reached before the cards link to it. The home rail and the cards' scores stay RV3 |
 | Recently reviewed | For now it filters only by score band, with chips. RV3 adds the browse page's filters and the search |
 | A mod's own review first | On the first page, the person's own shown review comes first, whatever the sort |
-| Mod ids `recent` and `by` | A mod with either id would have its reviews hidden by the review site's own pages. None exists. The format could reserve both: a question for the owner |
+| Mod ids `recent` and `by` | A mod with either id would have its reviews hidden by the review site's own pages. Reserved in the format (`RESERVED_IDS` in `packages/format/src/limits.ts`; the owner, 2026-12-05). `by` was already too short for an id |
 
 ## How it fits with the other EDGE tools
 

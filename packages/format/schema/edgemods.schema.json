@@ -18,7 +18,13 @@
       "minLength": 3,
       "maxLength": 64,
       "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-      "description": "Lowercase words joined by dashes. Unique on EDGEmods; never changed after publishing."
+      "description": "Lowercase words joined by dashes. Unique on EDGEmods; never changed after publishing.",
+      "not": {
+        "enum": [
+          "by",
+          "recent"
+        ]
+      }
     },
     "name": {
       "type": "string",

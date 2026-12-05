@@ -10,6 +10,7 @@ import {
   IMAGE_PATH_PATTERN,
   LIMITS,
   MARKDOWN_PATH_PATTERN,
+  RESERVED_IDS,
   TAG_PATTERN,
   VERSION_PATTERN,
 } from './limits.js';
@@ -133,6 +134,8 @@ export function validateManifest(value: unknown): ValidationResult {
     const id = c.text(m.id, 'id', 'The mod id', LIMITS.id.max, LIMITS.id.min);
     if (id !== undefined && !ID_PATTERN.test(id)) {
       c.error('id', `The mod id "${id}" may only use lowercase letters, digits and single dashes between words, like "better-car-radio".`);
+    } else if (id !== undefined && (RESERVED_IDS as readonly string[]).includes(id)) {
+      c.error('id', `The mod id "${id}" is kept for the EDGEmods website's own pages. Pick another, like "${id}-mod".`);
     }
   }
 

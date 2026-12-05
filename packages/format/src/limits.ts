@@ -2,6 +2,8 @@
 // carry no flags: JSON Schema has none. Case-insensitive extensions are spelled out instead.
 
 export const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** Mod ids the website's own addresses use: /reviews/recent and /reviews/by/<username>. */
+export const RESERVED_IDS = ['by', 'recent'] as const;
 /** MAJOR.MINOR.PATCH with an optional pre-release, no build metadata (it would end up in the git tag). */
 export const VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 export const GITHUB_LOGIN_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;

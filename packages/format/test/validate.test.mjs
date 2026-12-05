@@ -56,6 +56,7 @@ test('ids', () => {
   expectError((m) => { m.id = 'My Mod'; }, 'id', 'lowercase letters');
   expectError((m) => { m.id = 'my--mod'; }, 'id', 'single dashes');
   expectError((m) => { m.id = 'ab'; }, 'id', 'too short');
+  expectError((m) => { m.id = 'recent'; }, 'id', "website's own pages");
 });
 
 test('text lengths and spaces', () => {

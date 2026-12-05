@@ -25,7 +25,7 @@ Each release's tag points at a commit whose `edgemods.json` describes that relea
 |---|---|---|---|
 | `$schema` | no | The schema link, for editors | `https://edgemods.ai/schema/edgemods-1.json` |
 | `schemaVersion` | yes | The format version | `1` |
-| `id` | yes | The mod's id on EDGEmods; never changed after publishing | 3 to 64 lowercase letters, digits and single dashes: `better-car-radio`. Unique on EDGEmods (checked by the merge checks) |
+| `id` | yes | The mod's id on EDGEmods; never changed after publishing | 3 to 64 lowercase letters, digits and single dashes: `better-car-radio`. Unique on EDGEmods (checked by the merge checks). `recent` and `by` are kept for the website's own addresses |
 | `name` | yes | The name on the card and the page | Up to 80 characters |
 | `summary` | yes | The card's short description | 10 to 200 characters |
 | `version` | yes | This release's version | `MAJOR.MINOR.PATCH`, with an optional pre-release (`2.0.0-beta.1`). No `v` |
