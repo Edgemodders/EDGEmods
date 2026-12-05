@@ -76,7 +76,7 @@ GITHUB_TOKEN=$(gh auth token) EDGEMODS_SITE=http://localhost:8800 node packages/
 - `--no-scan` leaves out the malware scan, because this PC has no ClamAV. It is allowed only for a website on this machine. The report and the mod page then say the files were checked but not scanned. With ClamAV installed, leave it out, or name the program with `--scanner <path to clamscan>`.
 - Exit code: 0 passed, 1 did not pass (both recorded when a site is set), 2 could not run or finish (nothing recorded).
 
-Both test mods passed it on 2026-12-04, reporting only, without a scan.
+Both test mods passed it on this PC on 2026-12-04, reporting only, without a scan. The same day, **Release check** started by hand on GitHub (run 47454131134) passed the REDnode test mod, ClamAV clean, reporting only, as the site is not live yet.
 
 ## Setup (the owner, on GitHub)
 
