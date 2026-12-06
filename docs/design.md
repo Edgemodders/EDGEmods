@@ -663,6 +663,7 @@ Details RV2 settled (the owner may change them):
   - RV3's own test: clicking a card's score opens the mod's reviews, and Recently reviewed filtered by type and score lists the right ones.
   - Also: the order of Highest rated, the Score filter and its chip, the mod page's line, the API's cards, the search over names and text, and the home rail.
 - **Looked at** in headless Chrome at 1400 and 500 px, on a throwaway test site: no console errors and no sideways scroll.
+- **Scripted run, signed out, 2026-12-05** (EDGEweb's session, the nightly run, at 7c99f5f; scratch site, no reviews; not the owner's run). Everything was as expected: the "–" box on every card and its title, the box and the mod page's line opening the mod's reviews, Highest rated and the Score filter on `/mods`, Recently reviewed's empty texts, chips, search and the form sending itself, and ten pages at 1400 and 500 px with no console message and no sideways scroll. Two points it asked about are as designed, as in the prototype and on Browse: a filter group with no values is left out (on a site with no reviews, Recently reviewed shows no Type, Tags or Needs), and **Clear all** shows from two chips up.
 
 Details RV3 settled (the owner may change them):
 
