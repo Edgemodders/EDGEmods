@@ -5,7 +5,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { recomputeScore, REVIEWS_MIGRATION } from './reviews.js';
+import { recomputeScore, REVIEW_REPORTS_MIGRATION, REVIEWS_MIGRATION } from './reviews.js';
 
 /** Each step brings the database from the version before it; PRAGMA user_version records how far it is. */
 const MIGRATIONS = [
@@ -142,6 +142,8 @@ const MIGRATIONS = [
    );`,
   // RV1: EDGEmod Reviews (docs/design.md, "Mod reviews"): reviews, their revisions and each mod's score.
   REVIEWS_MIGRATION,
+  // RV4: players' reports of reviews.
+  REVIEW_REPORTS_MIGRATION,
 ];
 
 export const REPORT_REASONS = {

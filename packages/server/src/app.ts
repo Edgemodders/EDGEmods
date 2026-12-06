@@ -27,7 +27,7 @@ import { MOD_TABS, modPage, type ModTab } from './pages/mod.js';
 import { publishPage } from './pages/publish.js';
 import { privacyPage, termsPage } from './pages/legal.js';
 import { resolvePlan } from './plan.js';
-import { PROBLEMS, Reviews, type Band, type ModRef, type Problem, type RecentQuery } from './reviews.js';
+import { HIDDEN_WORDS, isReviewReportReason, PROBLEMS, Reviews, type Band, type ModRef, type Problem, type RecentQuery } from './reviews.js';
 import {
   modReviewsPage, recentPage, REVIEW_NOTES, REVIEW_SORTS, reviewerPage, reviewPage, reviewsHome, writePage, type ReviewNote, type ReviewSort,
 } from './pages/reviews.js';
@@ -496,14 +496,18 @@ export function createApp(deps: AppDeps): express.Express {
     const note = Object.keys(ADMIN_NOTES).includes(String(req.query.note)) ? (req.query.note as AdminNote) : undefined;
     const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
     const reports = site.reports('all');
+    const reviewReports = reviews.reports();
+    const reviewList = reviews.adminList(tab === 'reviews' ? q : '');
+    const bursts = reviews.bursts();
+    const modIds = new Set([...reports.map((r) => r.modId), ...reviewReports.map((r) => r.mod), ...reviewList.map((r) => r.mod), ...bursts.map((b) => b.mod)]);
     send(res, adminPage(ctxOf(req), {
       tab, q, note, me: user.id,
       totals: site.totals(), mods: catalog.info().mods, downloads: config.downloads,
       spot: catalog.spotReviews(),
       modList: catalog.adminMods(tab === 'mods' ? q : ''),
       users: site.adminUsers(tab === 'users' ? q : ''),
-      reports,
-      names: new Map(reports.map((r) => [r.modId, catalog.indexed(r.modId)?.name ?? r.modId])),
+      reports, reviewReports, reviews: reviewList, bursts,
+      names: new Map([...modIds].map((id) => [id, catalog.indexed(id)?.name ?? id])),
       blocklist: site.blocklist(),
       audit: site.auditLog(),
     }));
@@ -636,6 +640,46 @@ export function createApp(deps: AppDeps): express.Express {
     if (!closed) return backToAdmin(res, 'reports', 'unknown');
     site.log(who(user), 'Closed a report', `#${id} on ${closed.modId}${note ? `: ${note}` : ''}`);
     backToAdmin(res, 'reports', 'closed');
+  });
+
+  // RV4: a review: hide it (it leaves the score; its place says why) or show it again. Back to the tab it came from.
+  app.post('/admin/reviews/:id', form, (req, res) => {
+    if (refuse(req, res)) return;
+    const user = adminOf(req, res);
+    if (!user) return;
+    const from: AdminTab = field(req, 'from') === 'reports' ? 'reports' : 'reviews';
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id)) return backToAdmin(res, from, 'unknown');
+    const by = who(user);
+    const note = field(req, 'note').replace(/\p{C}/gu, '').trim().slice(0, 300);
+    const action = field(req, 'action');
+    if (action === 'hide') {
+      const reason = field(req, 'reason');
+      if (!isReviewReportReason(reason)) return backToAdmin(res, from, 'unknown');
+      const done = reviews.hide(id, reason, by, note);
+      if (!done) return backToAdmin(res, from, 'unknown');
+      site.log(by, 'Hid a review', `#${id} by ${done.author} on ${done.mod}: ${HIDDEN_WORDS[reason]}${note ? ` (${note})` : ''}`);
+      return backToAdmin(res, from, 'review-hidden');
+    }
+    if (action === 'show') {
+      const done = reviews.show(id);
+      if (!done) return backToAdmin(res, from, 'unknown');
+      site.log(by, 'Showed a review again', `#${id} by ${done.author} on ${done.mod}`);
+      return backToAdmin(res, from, 'review-shown');
+    }
+    backToAdmin(res, from, 'unknown');
+  });
+
+  app.post('/admin/review-reports/:id', form, (req, res) => {
+    if (refuse(req, res)) return;
+    const user = adminOf(req, res);
+    if (!user) return;
+    const id = Number(req.params.id);
+    const note = field(req, 'note').replace(/\p{C}/gu, '').trim().slice(0, 500);
+    const closed = field(req, 'action') === 'close' && Number.isSafeInteger(id) ? reviews.closeReport(id, who(user), note) : undefined;
+    if (!closed) return backToAdmin(res, 'reports', 'unknown');
+    site.log(who(user), 'Closed a review report', `#${id} on review #${closed.reviewId} (${closed.mod})${note ? `: ${note}` : ''}`);
+    backToAdmin(res, 'reports', 'review-closed');
   });
 
   // Every download, from the website or (R4) the extension, comes through here: it needs a sign-in, counts the download
@@ -842,6 +886,19 @@ export function createApp(deps: AppDeps): express.Express {
     return undefined;
   };
 
+  const REPORT_PROBLEMS = {
+    'not-found': { status: 404, message: 'There is no such review, or it is not shown.' },
+    own: { status: 403, message: 'That is your own review. Edit or withdraw it instead.' },
+    reason: { status: 400, message: 'Choose why you are reporting this review.' },
+  } as const;
+  /** A report of a review the person can see (and, from a page, of the mod in the address); the note is plain text. */
+  const reportReview = (user: User, id: number, reason: unknown, note: unknown, mod?: string) => {
+    const r = Number.isSafeInteger(id) ? reviews.one(id, user.adult) : undefined;
+    if (!r || r.status === 'hidden' || (mod !== undefined && r.mod !== mod)) return { problem: 'not-found' as const };
+    const text = typeof note === 'string' ? note.replace(/[^\P{C}\n]/gu, '').trim().slice(0, 1000) : '';
+    return reviews.report(user, id, reason, text);
+  };
+
   /** A mod's score, its shown reviews with their history, and what the person signed in may do. */
   app.get('/api/v1/mods/:id/reviews', (req, res) => {
     const user = accounts.userOf(req);
@@ -884,6 +941,20 @@ export function createApp(deps: AppDeps): express.Express {
     const id = Number(req.params.id);
     const done = Number.isSafeInteger(id) ? reviews.withdraw(user, id) : { problem: 'not-found' as const };
     if ('problem' in done) res.status(problemStatus(done.problem)).json(problemBody(done.problem));
+    else res.json(done);
+  });
+
+  /** RV4: reports a review to the admins: { reason, note }. `sent` is false when this person's report is still open. */
+  app.post('/api/v1/reviews/:id/report', express.json({ limit: '4kb' }), (req, res) => {
+    if (refuse(req, res)) return;
+    res.set('Cache-Control', 'no-store');
+    const user = accounts.userOf(req);
+    if (!user) {
+      res.status(401).json({ error: 'sign-in' });
+      return;
+    }
+    const done = reportReview(user, Number(req.params.id), req.body?.reason, req.body?.note);
+    if ('problem' in done) res.status(REPORT_PROBLEMS[done.problem].status).json({ error: done.problem, message: REPORT_PROBLEMS[done.problem].message });
     else res.json(done);
   });
 
@@ -1028,6 +1099,23 @@ export function createApp(deps: AppDeps): express.Express {
     res.redirect(303, `${base}?note=withdrawn`);
   });
 
+  // RV4: Report on a review, from any page that lists it; back to the review's own page with a note.
+  app.post('/reviews/:id/:review/report', form, (req, res) => {
+    if (refuse(req, res)) return;
+    const rid = String(req.params.review);
+    const back = `/reviews/${encodeURIComponent(String(req.params.id))}/${encodeURIComponent(rid)}`;
+    const user = accounts.userOf(req);
+    if (!user) return toSignIn(res, back);
+    const done = /^\d{1,15}$/.test(rid) ? reportReview(user, Number(rid), field(req, 'reason'), field(req, 'note'), String(req.params.id)) : { problem: 'not-found' as const };
+    if ('problem' in done) {
+      if (done.problem === 'not-found') send(res, notFound(ctxOf(req)), 404);
+      else send(res, message(ctxOf(req), { title: 'Not reported', eyebrow: 'EDGEmod Reviews', heading: html`Not <span>reported</span>`, lede: REPORT_PROBLEMS[done.problem].message,
+        actions: html`<a class="btn" href="${back}">Back to the review</a>` }), REPORT_PROBLEMS[done.problem].status);
+      return;
+    }
+    res.redirect(303, `${back}?note=${done.sent ? 'reported' : 'report-already'}`);
+  });
+
   /** One review at its own address: a link to it, and a withdrawn one's history. */
   app.get('/reviews/:id/:review', (req, res) => {
     const rid = String(req.params.review);
@@ -1042,7 +1130,8 @@ export function createApp(deps: AppDeps): express.Express {
       return;
     }
     const user = accounts.userOf(req);
-    send(res, reviewPage(ctxOf(req), m, r, Boolean(user && reviews.yours(user.id, m.id)?.id === r.id)));
+    const note = req.query.note === 'reported' || req.query.note === 'report-already' ? req.query.note : undefined;
+    send(res, reviewPage(ctxOf(req), m, r, Boolean(user && reviews.yours(user.id, m.id)?.id === r.id), note));
   });
 
   app.get('/api/v1/mods/:id/install-plan', (req, res) => {

@@ -492,6 +492,10 @@ td small { display: block; color: var(--dim); font-size: 13px; }
 .rv-text p, .rv-hist li p { white-space: pre-line; }
 .rv-text p { margin: 0 0 8px; color: var(--soft); overflow-wrap: anywhere; }
 .rv-acts { display: flex; gap: 8px; margin-top: 6px; }
+.rv-report { flex: 1; }
+.rv-report summary { font-size: 11px; }
+.rv-report[open] { padding: 10px 12px; border: 1px dashed var(--line); }
+.adm-text { max-width: 420px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .rv-hist { margin-top: 6px; border-left: 2px solid var(--line); padding-left: 12px; }
 .rv-hist summary { cursor: pointer; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--yellow); }
 .rv-hist ol { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }

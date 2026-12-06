@@ -4,7 +4,10 @@
 
 import type { Card, Facet, Facets, ModView } from '../catalog.js';
 import { html, type Html } from '../html.js';
-import { BANDS, bandOf, MIN_REVIEWS, TEXT_MAX, TEXT_MIN, type Band, type RatedMod, type RecentQuery, type Review, type Score, type Standing } from '../reviews.js';
+import {
+  BANDS, bandOf, HIDDEN_WORDS, isReviewReportReason, MIN_REVIEWS, REVIEW_REPORT_REASONS, TEXT_MAX, TEXT_MIN,
+  type Band, type RatedMod, type RecentQuery, type Review, type Score, type Standing,
+} from '../reviews.js';
 import { ago, date, dateTime, plural, typeLabel } from '../words.js';
 import { adultFacet, facetBox, imageUrl, page, signInHref, type PageContext } from './layout.js';
 
@@ -14,6 +17,8 @@ export const REVIEW_NOTES = {
   edited: 'Your edit is saved. Your original review and every earlier edit stay public.',
   unchanged: 'Nothing changed, so no edit was added.',
   withdrawn: 'Your review is withdrawn. It left the score and the lists; you can write it again any time.',
+  reported: 'Thanks: your report went to the EDGEmod Reviews admins.',
+  'report-already': 'You reported this review already, and an admin has not closed it yet.',
 } as const;
 export type ReviewNote = keyof typeof REVIEW_NOTES;
 
@@ -79,11 +84,33 @@ function history(r: Review): Html {
   return html`<details class="rv-hist"><summary>Edited ${plural(h.length - 1, 'time')} · see the original and every edit</summary><ol>${items}</ol></details>`;
 }
 
+/** Whether the person looking may report this review: signed in, not their own, and it shows. */
+export function canReport(ctx: PageContext, r: Review): boolean {
+  return Boolean(ctx.viewer && !ctx.embed && r.status === 'shown' && ctx.viewer.username !== r.by);
+}
+
+/** Why it was hidden, in the words its place shows. */
+export const hiddenWords = (reason?: string): string => (reason && isReviewReportReason(reason) ? HIDDEN_WORDS[reason] : '');
+
+/** Report a review to the admins: a form inside a <details>, so it works without JavaScript. */
+function reportForm(r: Review): Html {
+  const id = `rr${r.id}`;
+  return html`<details class="report rv-report"><summary>Report</summary>
+    <form method="post" action="${modLink(r)}/${r.id}/report">
+      <fieldset><legend class="sr">Why</legend>
+        ${Object.entries(REVIEW_REPORT_REASONS).map(([key, label], i) => html`<label class="toggle"><input type="radio" name="reason" value="${key}"${i === 0 ? html` required` : ''}> ${label}</label>`)}
+      </fieldset>
+      <label class="sr" for="${id}-note">What is wrong</label>
+      <textarea class="search" id="${id}-note" name="note" maxlength="1000" rows="3" placeholder="What is wrong? (optional; only admins see it)"></textarea>
+      <button class="btn sm danger" type="submit">Send report</button>
+    </form></details>`;
+}
+
 /**
- * One review. `withMod` names the mod (lists across mods); `mine` marks the person's own, with Edit. Withdrawn and
- * hidden reviews say so in place of the score and text.
+ * One review. `withMod` names the mod (lists across mods); `mine` marks the person's own, with Edit; `report` adds
+ * Report (canReport). Withdrawn and hidden reviews say so in place of the score and text.
  */
-export function reviewItem(r: Review, { withMod = false, mine = false } = {}): Html {
+export function reviewItem(r: Review, { withMod = false, mine = false, report = false } = {}): Html {
   // On a mod's page the person's own review is #mine (where a save comes back to); in lists, each is #r<id>.
   const anchor = mine && !withMod ? 'mine' : `r${r.id}`;
   const head = html`${withMod ? html`<a class="rv-mod" href="${modLink(r)}">${r.modName ?? r.mod}</a>` : ''}
@@ -91,7 +118,7 @@ export function reviewItem(r: Review, { withMod = false, mine = false } = {}): H
       r.version ? html`<span>·</span><span class="tag">version ${r.version}</span>` : ''}${r.edits ? html`<span class="tag y">Edited ${ago(r.updatedAt)}</span>` : ''}</div>`;
   if (r.status === 'hidden') {
     return html`<article class="rv-item off" id="${anchor}">${scoreBox(null, 'md')}<div class="rv-body">${head}
-      <p class="dim">Hidden by the EDGEmod Reviews admins${r.hiddenAt ? html` on ${date(r.hiddenAt)}` : ''}${r.hiddenReason ? html`: ${r.hiddenReason}` : ''}. It does not count in the score.</p></div></article>`;
+      <p class="rv-gone">Hidden by the EDGEmod Reviews admins${r.hiddenAt ? html` on ${date(r.hiddenAt)}` : ''}${hiddenWords(r.hiddenReason) ? html`: ${hiddenWords(r.hiddenReason)}` : ''}. It does not count in the score.</p></div></article>`;
   }
   const withdrawn = r.status === 'withdrawn';
   return html`<article class="rv-item${mine ? ' mine' : ''}${withdrawn ? ' off' : ''}" id="${anchor}">
@@ -100,7 +127,7 @@ export function reviewItem(r: Review, { withMod = false, mine = false } = {}): H
       ${withdrawn ? html`<p class="rv-gone">Withdrawn by its author${r.withdrawnAt ? html` on ${date(r.withdrawnAt)}` : ''}. It does not count in the score.</p>` : ''}
       <div class="rv-text">${paragraphs(r.text ?? '')}</div>
       ${history(r)}
-      ${mine ? html`<div class="rv-acts"><a class="btn sm" href="${modLink(r)}/write">${withdrawn ? 'Write it again' : 'Edit'}</a></div>` : ''}
+      ${mine ? html`<div class="rv-acts"><a class="btn sm" href="${modLink(r)}/write">${withdrawn ? 'Write it again' : 'Edit'}</a></div>` : report && !mine ? html`<div class="rv-acts">${reportForm(r)}</div>` : ''}
     </div></article>`;
 }
 
@@ -250,18 +277,19 @@ export function modReviewsPage(ctx: PageContext, m: ModView, d: ModReviewsData):
       <select class="sort" id="rvSort" name="sort">${(Object.keys(REVIEW_SORTS) as ReviewSort[]).map((k) => html`<option value="${k}"${k === d.sort ? html` selected` : ''}>${REVIEW_SORTS[k]}</option>`)}</select>
       <button class="btn sm apply" type="submit">Show</button>
     </form>
-    <div class="rv-list">${ownFirst ? reviewItem(d.mine!, { mine: true }) : ''}${others.map((r) => reviewItem(r))}${
+    <div class="rv-list">${ownFirst ? reviewItem(d.mine!, { mine: true }) : ''}${others.map((r) => reviewItem(r, { report: canReport(ctx, r) }))}${
       !ownFirst && !others.length ? html`<p class="empty">${d.version ? 'No reviews of this version yet.' : 'No reviews yet.'}</p>` : ''}</div>
     ${pager(d.listed, href)}
   </main>`);
 }
 
 /** One review at its own address: shown, withdrawn (with its history) or hidden. */
-export function reviewPage(ctx: PageContext, m: ModView, r: Review, mine: boolean): Html {
+export function reviewPage(ctx: PageContext, m: ModView, r: Review, mine: boolean, note?: ReviewNote): Html {
   return page(ctx, reviewsMeta(`${r.by} on ${m.name}`, undefined, { noindex: r.status !== 'shown' || m.adult }), html`<main class="wrap">
     <div class="crumbs"><a href="/reviews">Reviews</a> / <a href="/reviews/${encodeURIComponent(m.id)}">${m.name}</a> / ${r.by}</div>
     <div class="rv-modhead">${modMini(m)}<a class="btn sm" href="/reviews/${encodeURIComponent(m.id)}">All reviews of this mod</a></div>
-    <div class="rv-list">${reviewItem(r, { mine })}</div>
+    ${noteBox(note)}
+    <div class="rv-list">${reviewItem(r, { mine, report: !mine && !note && canReport(ctx, r) })}</div>
   </main>`);
 }
 
@@ -373,7 +401,7 @@ export function recentPage(ctx: PageContext, s: RecentChoices, result: Listed & 
         </div>
         ${chips.length ? html`<div class="chips">${chips.map(([label, href]) => html`<a class="chip" href="${href}">${label} <span aria-label="Remove">×</span></a>`)}${
           chips.length > 1 ? html`<a class="chip clear" href="/reviews/recent">Clear all</a>` : ''}</div>` : ''}
-        <div class="rv-list">${result.reviews.map((r) => reviewItem(r, { withMod: true }))}${result.reviews.length ? ''
+        <div class="rv-list">${result.reviews.map((r) => reviewItem(r, { withMod: true, report: canReport(ctx, r) }))}${result.reviews.length ? ''
           : html`<p class="empty">${chips.length ? 'No reviews match. Try fewer filters.' : 'No reviews here yet.'}</p>`}</div>
         ${pager(result, (p) => recentUrl(s, { page: p }))}
       </div>
@@ -388,7 +416,7 @@ export function reviewerPage(ctx: PageContext, username: string, listed: Listed 
     <div class="pagehead"><div class="eyebrow">Reviewer</div><h1>${username}</h1>
       <div class="stats"><span><b>${String(listed.total)}</b>${listed.total === 1 ? 'review' : 'reviews'}</span><span><b>${listed.average === null ? '–' : String(listed.average)}</b>average score given</span></div>
       ${isMe ? html`<p class="dim">This is your public page. Only your username shows: never your name, email or how you sign in. <a href="/me?tab=reviews">My reviews</a> also lists withdrawn ones.</p>` : ''}</div>
-    <div class="rv-list">${listed.reviews.map((r) => reviewItem(r, { withMod: true, mine: isMe }))}${listed.reviews.length ? '' : html`<p class="empty">No reviews yet.</p>`}</div>
+    <div class="rv-list">${listed.reviews.map((r) => reviewItem(r, { withMod: true, mine: isMe, report: !isMe && canReport(ctx, r) }))}${listed.reviews.length ? '' : html`<p class="empty">No reviews yet.</p>`}</div>
     ${pager(listed, (p) => (p > 1 ? `${base}?page=${p}` : base))}
   </main>`);
 }

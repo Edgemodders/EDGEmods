@@ -11,6 +11,8 @@ export interface Viewer {
   /** Auth0's user id. */
   id?: string;
   name: string;
+  /** Their EDGEmods username, once chosen: what reviews show as the author. */
+  username?: string;
   /** The GitHub login, for a GitHub sign-in. */
   github?: string;
   githubId?: number;

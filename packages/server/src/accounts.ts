@@ -172,6 +172,7 @@ export class Accounts {
     return {
       id: user.id,
       name: user.username ?? user.name,
+      username: user.username,
       github: user.githubLogin,
       githubId: user.githubId,
       via: method ? METHOD_LABELS[method] : 'Auth0',

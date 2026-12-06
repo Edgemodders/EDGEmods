@@ -55,6 +55,96 @@ export const REVIEWS_MIGRATION = `
     bad INTEGER NOT NULL
   );`;
 
+/** RV4: players' reports of reviews (site.db migration 8), beside the mod reports in Admin › Reports. */
+export const REVIEW_REPORTS_MIGRATION = `
+  CREATE TABLE review_reports (
+    id INTEGER PRIMARY KEY,
+    review_id INTEGER NOT NULL REFERENCES reviews (id) ON DELETE CASCADE,
+    user_id TEXT REFERENCES users (id) ON DELETE SET NULL,
+    reason TEXT NOT NULL CHECK (reason IN ('spam', 'abuse', 'offtopic', 'personal', 'fake', 'other')),
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
+    closed_by TEXT,
+    closed_at TEXT,
+    close_note TEXT
+  );
+  CREATE UNIQUE INDEX review_reports_one_open ON review_reports (user_id, review_id) WHERE status = 'open';
+  CREATE INDEX review_reports_status ON review_reports (status, created_at);
+  CREATE INDEX reviews_created ON reviews (created_at);`;
+
+/** Why a player reports a review. Admins hide a review for one of the same kinds, and its place says which. */
+export const REVIEW_REPORT_REASONS = {
+  spam: 'Spam or advertising',
+  abuse: 'Abusive, hateful or harassing',
+  offtopic: 'Not about this mod',
+  personal: 'Shares someone\'s personal information',
+  fake: 'Not a real opinion of the mod',
+  other: 'Something else',
+} as const;
+export type ReviewReportReason = keyof typeof REVIEW_REPORT_REASONS;
+export const isReviewReportReason = (v: unknown): v is ReviewReportReason => typeof v === 'string' && Object.hasOwn(REVIEW_REPORT_REASONS, v);
+
+/** What a hidden review's place says after "Hidden by the EDGEmod Reviews admins on <date>: ". Public. */
+export const HIDDEN_WORDS: Record<ReviewReportReason, string> = {
+  spam: 'spam or advertising',
+  abuse: 'abusive or hateful',
+  offtopic: 'not about this mod',
+  personal: 'it shared personal information',
+  fake: 'not a real opinion of the mod',
+  other: 'against the review rules',
+};
+
+/** The overview flags a mod with this many new reviews within these hours: a pile-on, or a mod suddenly popular. */
+export const BURST = { count: 5, hours: 24 } as const;
+
+/** A report of a review, for Admin › Reports. */
+export interface ReviewReport {
+  id: number;
+  reviewId: number;
+  mod: string;
+  /** The reporter's username (or user id), or undefined if their account is gone. */
+  by?: string;
+  /** The review's author. */
+  author: string;
+  reason: ReviewReportReason;
+  note: string;
+  createdAt: string;
+  status: 'open' | 'closed';
+  closedBy?: string;
+  closedAt?: string;
+  closeNote?: string;
+  review: { status: 'shown' | 'withdrawn' | 'hidden'; score: number; text: string };
+}
+
+/** A review as admins see it, whatever its status and whether its mod shows. */
+export interface AdminReview {
+  id: number;
+  mod: string;
+  by: string;
+  status: 'shown' | 'withdrawn' | 'hidden';
+  score: number;
+  version: string;
+  text: string;
+  createdAt: string;
+  updatedAt: string;
+  edits: number;
+  hiddenReason?: string;
+  hiddenBy?: string;
+  hiddenAt?: string;
+  openReports: number;
+}
+
+export interface Burst {
+  mod: string;
+  /** New reviews within BURST.hours. */
+  count: number;
+  /** Their average score. */
+  average: number;
+  /** The first of them. */
+  since: string;
+}
+
 export type Band = 'good' | 'mixed' | 'bad';
 /** Metacritic's three colours: 75 and up favourable, 50 to 74 mixed, below 50 unfavourable. */
 export const bandOf = (score: number): Band => (score >= 75 ? 'good' : score >= 50 ? 'mixed' : 'bad');
@@ -422,6 +512,110 @@ export class Reviews {
     return (this.catalog.readShown(`SELECT s.id, s.name, s.type, s.author_name AS author, rs.count, rs.total FROM site.review_scores rs JOIN shown s ON s.id = rs.mod_id
       WHERE rs.count >= ? AND (? OR s.adult_now = 0) ORDER BY CAST(rs.total AS REAL) / rs.count DESC, rs.count DESC, s.name LIMIT ?`, MIN_REVIEWS, adult ? 1 : 0, limit) as Row[])
       .map((r) => ({ id: r.id, name: r.name, type: r.type, author: r.author, count: r.count, score: average(r.total, r.count) }));
+  }
+
+  // ---- moderation (RV4) ----
+
+  /**
+   * A signed-in person reports someone else's review to the admins; one open report per person and review. `sent` is
+   * false when theirs is still open. Whether the person may see the review at all is the caller's check.
+   */
+  report(user: User, id: number, reason: unknown, note: string, now = new Date()): { sent: boolean } | { problem: 'not-found' | 'own' | 'reason' } {
+    const r = this.db.prepare('SELECT user_id, status FROM reviews WHERE id = ?').get(id) as Row | undefined;
+    if (!r || r.status === 'hidden') return { problem: 'not-found' };
+    if (r.user_id === user.id) return { problem: 'own' };
+    if (!isReviewReportReason(reason)) return { problem: 'reason' };
+    const done = this.db.prepare('INSERT INTO review_reports (review_id, user_id, reason, note, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING')
+      .run(id, user.id, reason, note, now.toISOString());
+    return { sent: Number(done.changes) > 0 };
+  }
+
+  /**
+   * Hides a review: it leaves the score and every list, and its place says it was hidden and for what kind of reason.
+   * Its open reports close with it. A withdrawn review can be hidden too, as its history stays public. Returns the
+   * review's mod and author, or undefined if there is no such review.
+   */
+  hide(id: number, reason: ReviewReportReason, by: string, note = '', now = new Date()): { mod: string; author: string } | undefined {
+    return this.change(id, () => {
+      const at = now.toISOString();
+      this.db.prepare(`UPDATE reviews SET status = 'hidden', hidden_reason = ?, hidden_by = ?, hidden_at = ? WHERE id = ?`).run(reason, by, at, id);
+      this.db.prepare(`UPDATE review_reports SET status = 'closed', closed_by = ?, closed_at = ?, close_note = ? WHERE review_id = ? AND status = 'open'`)
+        .run(by, at, `Hid the review${note ? `: ${note}` : ''}`, id);
+    });
+  }
+
+  /** Shows a hidden review again, as it was before: shown, or withdrawn if its author had withdrawn it. */
+  show(id: number): { mod: string; author: string } | undefined {
+    return this.change(id, () => Number(this.db.prepare(`UPDATE reviews SET status = CASE WHEN withdrawn_at IS NULL THEN 'shown' ELSE 'withdrawn' END,
+        hidden_reason = NULL, hidden_by = NULL, hidden_at = NULL WHERE id = ? AND status = 'hidden'`).run(id).changes) > 0);
+  }
+
+  /** One moderation change in a transaction, with the mod's score worked out again; undefined if nothing changed. */
+  private change(id: number, apply: () => boolean | void): { mod: string; author: string } | undefined {
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const r = this.db.prepare('SELECT r.mod_id, coalesce(u.username, u.id) AS author FROM reviews r JOIN users u ON u.id = r.user_id WHERE r.id = ?').get(id) as Row | undefined;
+      if (!r || apply() === false) {
+        this.db.exec('ROLLBACK');
+        return undefined;
+      }
+      recomputeScore(this.db, r.mod_id);
+      this.db.exec('COMMIT');
+      return { mod: r.mod_id, author: r.author };
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+
+  /** Closes a report of a review without changing the review. */
+  closeReport(id: number, by: string, note: string, now = new Date()): ReviewReport | undefined {
+    this.db.prepare(`UPDATE review_reports SET status = 'closed', closed_by = ?, closed_at = ?, close_note = ? WHERE id = ? AND status = 'open'`)
+      .run(by, now.toISOString(), note, id);
+    return this.reportRows('WHERE rr.id = ?', [id], 1)[0];
+  }
+
+  /** Reports of reviews for Admin › Reports: open ones first, newest first. */
+  reports(limit = 200): ReviewReport[] {
+    return this.reportRows('', [], limit);
+  }
+
+  private reportRows(where: string, params: (string | number)[], limit: number): ReviewReport[] {
+    const rows = this.db.prepare(`SELECT rr.*, coalesce(rep.username, rep.id) AS by_name, coalesce(au.username, au.id) AS author,
+        r.mod_id, r.status AS review_status, r.score, r.text
+      FROM review_reports rr JOIN reviews r ON r.id = rr.review_id JOIN users au ON au.id = r.user_id LEFT JOIN users rep ON rep.id = rr.user_id
+      ${where} ORDER BY rr.status = 'closed', rr.created_at DESC, rr.id DESC LIMIT ?`).all(...params, limit) as Row[];
+    return rows.map((r) => ({
+      id: r.id, reviewId: r.review_id, mod: r.mod_id, by: r.by_name ?? undefined, author: r.author, reason: r.reason, note: r.note,
+      createdAt: r.created_at, status: r.status, closedBy: r.closed_by ?? undefined, closedAt: r.closed_at ?? undefined, closeNote: r.close_note ?? undefined,
+      review: { status: r.review_status, score: r.score, text: r.text },
+    }));
+  }
+
+  /**
+   * Reviews for Admin › Reviews, newest change first, whatever their status and whether their mod shows. `q` is a
+   * mod id, a review number (with or without #), or words found in the author's username or the text.
+   */
+  adminList(q = '', limit = 100): AdminReview[] {
+    const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const rows = this.db.prepare(`SELECT r.*, coalesce(u.username, u.id) AS author,
+        (SELECT count(*) FROM review_reports rr WHERE rr.review_id = r.id AND rr.status = 'open') AS open_reports
+      FROM reviews r JOIN users u ON u.id = r.user_id
+      WHERE ? = '' OR r.mod_id = ? OR CAST(r.id AS TEXT) = ? OR u.username LIKE ? ESCAPE '\\' OR r.text LIKE ? ESCAPE '\\'
+      ORDER BY r.updated_at DESC, r.id DESC LIMIT ?`).all(q, q, q.replace(/^#/, ''), like, like, limit) as Row[];
+    return rows.map((r) => ({
+      id: r.id, mod: r.mod_id, by: r.author, status: r.status, score: r.score, version: r.version, text: r.text,
+      createdAt: r.created_at, updatedAt: r.updated_at, edits: r.revisions - 1,
+      hiddenReason: r.hidden_reason ?? undefined, hiddenBy: r.hidden_by ?? undefined, hiddenAt: r.hidden_at ?? undefined, openReports: r.open_reports,
+    }));
+  }
+
+  /** Mods with BURST.count or more new reviews in the last BURST.hours, the most first. Hidden reviews count too. */
+  bursts(now = new Date()): Burst[] {
+    const since = new Date(now.getTime() - BURST.hours * 3_600_000).toISOString();
+    return (this.db.prepare(`SELECT mod_id, count(*) AS n, avg(score) AS average, min(created_at) AS since FROM reviews
+      WHERE created_at > ? GROUP BY mod_id HAVING count(*) >= ? ORDER BY n DESC, mod_id`).all(since, BURST.count) as Row[])
+      .map((r) => ({ mod: r.mod_id, count: r.n, average: Math.round(r.average), since: r.since }));
   }
 
   /**

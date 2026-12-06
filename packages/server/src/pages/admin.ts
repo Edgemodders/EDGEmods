@@ -5,11 +5,12 @@
 import type { AdminMod, SpotReview } from '../catalog.js';
 import type { DownloadConfig } from '../config.js';
 import { html, type Html } from '../html.js';
+import { BURST, HIDDEN_WORDS, isReviewReportReason, REVIEW_REPORT_REASONS, type AdminReview, type Burst, type ReviewReport, type ReviewReportReason } from '../reviews.js';
 import { REPORT_REASONS, type AdminUser, type BlockEntry, type Report } from '../site-store.js';
 import { ago } from '../words.js';
 import { page, type PageContext } from './layout.js';
 
-export const ADMIN_TABS = ['overview', 'mods', 'users', 'reports', 'blocklist', 'log'] as const;
+export const ADMIN_TABS = ['overview', 'mods', 'users', 'reviews', 'reports', 'blocklist', 'log'] as const;
 export type AdminTab = (typeof ADMIN_TABS)[number];
 
 /** The notes an action leaves; fixed sentences, so nothing from the address is shown. */
@@ -28,6 +29,9 @@ export const ADMIN_NOTES = {
   'not-found': 'GitHub has no account or repository by that name. Check the spelling.',
   'github-down': 'GitHub did not answer just now. Try again in a moment.',
   closed: 'The report is closed.',
+  'review-hidden': 'The review is hidden: it left the score, and its place says why. Its open reports are closed.',
+  'review-shown': 'The review shows again and counts in the score.',
+  'review-closed': 'The report is closed. The review stays as it was.',
   unknown: 'That did not match anything. Reload the page and try again.',
 } as const;
 export type AdminNote = keyof typeof ADMIN_NOTES;
@@ -45,6 +49,10 @@ export interface AdminData {
   modList: AdminMod[];
   users: AdminUser[];
   reports: Report[];
+  reviewReports: ReviewReport[];
+  reviews: AdminReview[];
+  bursts: Burst[];
+  /** Mod names by id, for reports, reviews and bursts. */
   names: Map<string, string>;
   blocklist: BlockEntry[];
   audit: { at: string; who: string; action: string; detail: string }[];
@@ -54,9 +62,9 @@ const sec = (id: string, title: string, body: Html): Html =>
   html`<section><div class="sechead"><h2><span class="id">${id}</span>${title}</h2></div><div class="rule"></div>${body}</section>`;
 
 export function adminPage(ctx: PageContext, d: AdminData): Html {
-  const open = d.reports.filter((r) => r.status === 'open').length;
+  const open = d.reports.filter((r) => r.status === 'open').length + d.reviewReports.filter((r) => r.status === 'open').length;
   const tabs: [AdminTab, string][] = [
-    ['overview', 'Overview'], ['mods', 'Mods'], ['users', 'Users'], ['reports', `Reports (${open})`], ['blocklist', `Blocklist (${d.blocklist.length})`], ['log', 'Log'],
+    ['overview', 'Overview'], ['mods', 'Mods'], ['users', 'Users'], ['reviews', 'Reviews'], ['reports', `Reports (${open})`], ['blocklist', `Blocklist (${d.blocklist.length})`], ['log', 'Log'],
   ];
   const panel = (key: AdminTab, body: Html): Html => html`<div class="tabpanel" id="tab-${key}" role="tabpanel" data-panel="${key}"${key === d.tab ? '' : html` hidden`}>${body}</div>`;
   return page(ctx, { title: 'Admin', noindex: true }, html`<main class="wrap">
@@ -66,6 +74,7 @@ export function adminPage(ctx: PageContext, d: AdminData): Html {
     ${panel('overview', overview(d, open))}
     ${panel('mods', modsTab(d))}
     ${panel('users', usersTab(d))}
+    ${panel('reviews', reviewsTab(d))}
     ${panel('reports', reportsTab(d))}
     ${panel('blocklist', blocklistTab(d))}
     ${panel('log', logTable(d.audit))}
@@ -81,7 +90,8 @@ function overview(d: AdminData, open: number): Html {
       ${tile('Mods live', n(d.mods), 'showing on the site')}
       ${tile('Accounts', n(d.totals.accounts), 'signed up')}
       ${tile('Downloads', n(d.totals.downloadsThisMonth), `this month, by ${n(d.totals.downloaders)} ${d.totals.downloaders === 1 ? 'person' : 'people'}`)}
-      ${tile('Open reports', n(open), 'from signed-in players', open > 0)}
+      ${tile('Open reports', n(open), 'mods and reviews, from signed-in players', open > 0)}
+      ${tile('Review bursts', n(d.bursts.length), `mods with ${BURST.count}+ new reviews in ${BURST.hours} hours`, d.bursts.length > 0)}
       ${tile('Blocked', n(d.blocklist.length), 'accounts and repositories')}
       ${tile('Free speed', speed, d.downloads.mode === 'nginx' ? 'through nginx; EDGEMODS_FREE_SPEED' : 'not applied: this server sends downloads to GitHub')}
     </div>
@@ -95,7 +105,50 @@ function overview(d: AdminData, open: number): Html {
               <form method="post" action="/admin/mods/${s.id}"><input type="hidden" name="action" value="reviewed"><input type="hidden" name="version" value="${s.version}">
                 <button class="btn sm" type="submit">Reviewed</button></form></td></tr>`)}
           </tbody></table></div>`
-        : html`<p class="empty">Every release on the site has been looked over.</p>`}`)}`;
+        : html`<p class="empty">Every release on the site has been looked over.</p>`}`)}
+    ${sec('02', 'Review bursts', html`<p class="dim">A mod with ${String(BURST.count)} or more new reviews in the last ${String(BURST.hours)} hours: maybe a pile-on, maybe a mod that just got popular. Read them, and hide the ones that break the rules.</p>
+      ${d.bursts.length
+        ? html`<div class="tw"><table><thead><tr><th>Mod</th><th>New reviews</th><th>Their average</th><th>Since</th><th></th></tr></thead><tbody>
+          ${d.bursts.map((b) => html`<tr><td><b>${d.names.get(b.mod) ?? b.mod}</b><small>${b.mod}</small></td><td class="n">${String(b.count)}</td><td class="n">${String(b.average)}</td>
+            <td class="n left">${ago(b.since)}</td><td class="acts"><a class="btn sm" href="/admin?tab=reviews&q=${encodeURIComponent(b.mod)}">Read them</a></td></tr>`)}
+          </tbody></table></div>`
+        : html`<p class="empty">No mod has a burst of reviews.</p>`}`)}`;
+}
+
+const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+const excerpt = (t: string, n = 280): string => ([...t].length > n ? `${[...t].slice(0, n).join('')}…` : t);
+const reviewHref = (mod: string, id: number): string => `/reviews/${encodeURIComponent(mod)}/${id}`;
+
+/** Hide a review, with the kind of reason its place will show and a private note; `from` is the tab to come back to. */
+function hideForm(id: number, from: AdminTab, pick?: ReviewReportReason, key = String(id)): Html {
+  return html`<form class="rowact" method="post" action="/admin/reviews/${String(id)}"><input type="hidden" name="action" value="hide"><input type="hidden" name="from" value="${from}">
+    <label class="sr" for="hide-${from}-${key}">Why hide it</label>
+    <select class="sort" id="hide-${from}-${key}" name="reason">${Object.entries(REVIEW_REPORT_REASONS).map(([key]) =>
+      html`<option value="${key}"${key === (pick ?? 'spam') ? html` selected` : ''}>${capital(HIDDEN_WORDS[key as ReviewReportReason])}</option>`)}</select>
+    <input class="search" name="note" maxlength="300" placeholder="Note (private)" aria-label="Note">
+    <button class="btn sm danger" type="submit">Hide</button></form>`;
+}
+
+function reviewsTab(d: AdminData): Html {
+  const status = (r: AdminReview): Html => {
+    if (r.status === 'hidden') {
+      const why = r.hiddenReason && isReviewReportReason(r.hiddenReason) ? HIDDEN_WORDS[r.hiddenReason] : '';
+      return html`<span class="st off">Hidden</span><small>${why}${r.hiddenBy ? ` · by ${r.hiddenBy}` : ''}${r.hiddenAt ? ` · ${ago(r.hiddenAt)}` : ''}</small>`;
+    }
+    return r.status === 'withdrawn' ? html`<span class="st wip">Withdrawn</span>` : html`<span class="st on">Shown</span>`;
+  };
+  return html`${search('reviews', d.q, 'Mod id, review number, username or words')}
+    <p class="dim small">A hidden review leaves the score and every list. Its own page says it was hidden and why, in the words of the reason picked; the note stays private, in the log. Its author cannot edit it while it is hidden.</p>
+    ${d.reviews.length ? html`<div class="tw"><table><thead><tr><th>Review</th><th>By</th><th>Score</th><th>Status</th><th>Reports</th><th>Action</th></tr></thead><tbody>
+    ${d.reviews.map((r) => html`<tr><td><a href="${reviewHref(r.mod, r.id)}"><b>${d.names.get(r.mod) ?? r.mod}</b></a><small>#${String(r.id)} · version ${r.version} · ${ago(r.updatedAt)}${r.edits ? ` · edited ${r.edits}×` : ''}</small>
+        <small class="adm-text">${excerpt(r.text)}</small></td>
+      <td>${r.by}</td><td class="n">${String(r.score)}</td><td>${status(r)}</td>
+      <td class="n">${r.openReports ? html`<a href="/admin?tab=reports">${String(r.openReports)}</a>` : '—'}</td>
+      <td>${r.status === 'hidden'
+        ? html`<form class="rowact" method="post" action="/admin/reviews/${String(r.id)}"><input type="hidden" name="action" value="show"><input type="hidden" name="from" value="reviews">
+            <button class="btn sm" type="submit">Show again</button></form>`
+        : hideForm(r.id, 'reviews')}</td></tr>`)}
+    </tbody></table></div>` : html`<p class="empty">${d.q ? 'No review matches.' : 'No reviews yet.'}</p>`}`;
 }
 
 function search(tab: AdminTab, q: string, placeholder: string): Html {
@@ -150,15 +203,31 @@ function reportsTab(d: AdminData): Html {
   const name = (id: string): string => d.names.get(id) ?? id;
   const openOnes = d.reports.filter((r) => r.status === 'open');
   const closed = d.reports.filter((r) => r.status === 'closed').slice(0, 50);
-  return html`${openOnes.length ? html`<div class="tw"><table><thead><tr><th>Mod</th><th>From</th><th>Reason</th><th>When</th><th>Close</th></tr></thead><tbody>
+  const openReviews = d.reviewReports.filter((r) => r.status === 'open');
+  const closedReviews = d.reviewReports.filter((r) => r.status === 'closed').slice(0, 50);
+  const reviewCell = (r: ReviewReport): Html => html`<a href="${reviewHref(r.mod, r.reviewId)}"><b>${name(r.mod)}</b></a><small>#${String(r.reviewId)} by ${r.author} · score ${String(r.review.score)}${
+    r.review.status === 'shown' ? '' : ` · ${r.review.status}`}</small><small class="adm-text">${excerpt(r.review.text)}</small>`;
+  return html`${sec('01', 'Mods', html`${openOnes.length ? html`<div class="tw"><table><thead><tr><th>Mod</th><th>From</th><th>Reason</th><th>When</th><th>Close</th></tr></thead><tbody>
     ${openOnes.map((r) => html`<tr><td><a href="/mods/${r.modId}"><b>${name(r.modId)}</b></a><small>${r.modId}</small></td><td>${r.by ?? '(deleted account)'}</td>
       <td><b>${REPORT_REASONS[r.reason]}</b>${r.note ? html`<small class="wrapnote">${r.note}</small>` : ''}</td><td class="n left">${ago(r.createdAt)}</td>
       <td><form class="rowact" method="post" action="/admin/reports/${String(r.id)}"><input type="hidden" name="action" value="close">
         <input class="search" name="note" maxlength="500" placeholder="What was done (private)" aria-label="What was done">
         <button class="btn sm" type="submit">Close</button></form></td></tr>`)}
-    </tbody></table></div>` : html`<p class="empty">No open reports. Signed-in players report a mod from its page.</p>`}
-    ${closed.length ? sec('', 'Closed', html`<div class="tw"><table><thead><tr><th>Mod</th><th>Reason</th><th>Closed</th><th>By</th><th>What was done</th></tr></thead><tbody>
+    </tbody></table></div>` : html`<p class="empty">No open reports of mods. Signed-in players report a mod from its page.</p>`}`)}
+    ${sec('02', 'Reviews', html`${openReviews.length ? html`<div class="tw"><table><thead><tr><th>Review</th><th>From</th><th>Reason</th><th>When</th><th>Hide or close</th></tr></thead><tbody>
+    ${openReviews.map((r) => html`<tr><td>${reviewCell(r)}</td><td>${r.by ?? '(deleted account)'}</td>
+      <td><b>${REVIEW_REPORT_REASONS[r.reason]}</b>${r.note ? html`<small class="wrapnote">${r.note}</small>` : ''}</td><td class="n left">${ago(r.createdAt)}</td>
+      <td>${r.review.status === 'hidden' ? '' : hideForm(r.reviewId, 'reports', r.reason, `r${r.id}`)}
+        <form class="rowact" method="post" action="/admin/review-reports/${String(r.id)}"><input type="hidden" name="action" value="close">
+        <input class="search" name="note" maxlength="500" placeholder="Why it stays (private)" aria-label="Why it stays">
+        <button class="btn sm" type="submit">Close</button></form></td></tr>`)}
+    </tbody></table></div>` : html`<p class="empty">No open reports of reviews. Signed-in players report a review with its Report link.</p>`}`)}
+    ${closed.length ? sec('03', 'Closed: mods', html`<div class="tw"><table><thead><tr><th>Mod</th><th>Reason</th><th>Closed</th><th>By</th><th>What was done</th></tr></thead><tbody>
       ${closed.map((r) => html`<tr><td>${name(r.modId)}</td><td>${REPORT_REASONS[r.reason]}</td><td class="n left">${ago(r.closedAt)}</td><td>${r.closedBy ?? ''}</td><td>${r.closeNote ?? ''}</td></tr>`)}
+    </tbody></table></div>`) : ''}
+    ${closedReviews.length ? sec('04', 'Closed: reviews', html`<div class="tw"><table><thead><tr><th>Review</th><th>Reason</th><th>Closed</th><th>By</th><th>What was done</th></tr></thead><tbody>
+      ${closedReviews.map((r) => html`<tr><td><a href="${reviewHref(r.mod, r.reviewId)}">${name(r.mod)}</a><small>#${String(r.reviewId)} by ${r.author}</small></td><td>${REVIEW_REPORT_REASONS[r.reason]}</td>
+        <td class="n left">${ago(r.closedAt)}</td><td>${r.closedBy ?? ''}</td><td>${r.closeNote ?? ''}</td></tr>`)}
     </tbody></table></div>`) : ''}`;
 }
 
