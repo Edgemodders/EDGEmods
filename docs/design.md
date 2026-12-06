@@ -592,7 +592,7 @@ RV1 to RV3 need no deploy: they can be built and tried on a PC like R3b to R3e.
 - **Where:**
   - `packages/server/src/reviews.ts` holds the rules, the writes and the reads.
   - site.db migration 7 adds `reviews`, `review_revisions` and `review_scores`.
-  - The API is in `src/app.ts`. Every address listed under "What the server needs" is built, except `/report`, which comes with RV4.
+  - The API is in `src/app.ts`. Every address listed under "What the server needs" is built, except `/report`, which came with RV4.
   - Added to that list: `GET /api/v1/me/reviews`, which gives My reviews, the mods ready to review and the ones still waiting.
   - A mod's reviews also say what the person signed in may do (`you`): sign in, pick a username, own mod, download first, wait until a time, write, or edit.
 - **Tested** in `test/reviews.test.mjs`:
@@ -674,6 +674,46 @@ Details RV3 settled (the owner may change them):
 | Recently reviewed's search | Every word must be in the mod's name or the review's text. It matches parts of words. Capitals do not matter for plain Latin letters; for other letters (é, ü) they still do, until there is a need for more (SQLite's LIKE) |
 | Recently reviewed's Review score | Always shows all three bands, with their counts, since there are only three |
 | The home rail | The newest 3 reviews, below Recently updated; left out while there are none |
+
+**RV4 built 2026-12-06** (the owner: "please start RV4"):
+- **Where:**
+  - `src/reviews.ts`: `report`, `hide`, `show`, `closeReport`, `reports`, `adminList` and `bursts`.
+  - site.db migration 8 adds `review_reports`. Hidden reviews use the `hidden_*` columns RV1 already made.
+  - Routes in `src/app.ts`:
+    - `POST /reviews/<mod>/<review>/report`, the form, which comes back to the review's own page with a note;
+    - `POST /api/v1/reviews/<id>/report`, the API, which takes `{ reason, note }` and answers `{ sent }`;
+    - `POST /admin/reviews/<id>`, which hides a review or shows it again;
+    - `POST /admin/review-reports/<id>`, which closes a review report.
+  - The Admin page (`src/pages/admin.ts`) gains a **Reviews** tab, a Reviews part on **Reports**, and **Review bursts** on the Overview.
+- **What shows:**
+  - Every shown review that is not yours has **Report** for a signed-in person: a reason, an optional note only admins see, and **Send report**.
+  - A hidden review leaves the score, the mod's reviews, Recently reviewed and the reviewer's page. Its own page, and its author's My reviews, say "Hidden by the EDGEmod Reviews admins on <date>: <why>. It does not count in the score.", with no score and no text.
+- **Tested** in `test/review-moderation.test.mjs`:
+  - RV4's own test: a hidden review leaves the score and says why.
+  - Also:
+    - who can report, and that it is one open report each;
+    - the reports in Admin, and that hiding closes them;
+    - the note stays private;
+    - Show again;
+    - a withdrawn review comes back withdrawn;
+    - closing a report without hiding;
+    - the log;
+    - the burst flag and its end.
+- **Looked at** in headless Chrome at 1400 and 500 px, on a throwaway test site: no console errors and no sideways scroll.
+
+Details RV4 settled (the owner may change them):
+
+| Point | As built |
+|---|---|
+| Reasons to report a review | Spam or advertising; Abusive, hateful or harassing; Not about this mod; Shares someone's personal information; Not a real opinion of the mod; Something else. The mod reports keep their own reasons |
+| What a hidden review says | The kind of reason in public words ("spam or advertising", "not about this mod", "it shared personal information", "not a real opinion of the mod", "abusive or hateful", "against the review rules"). The admin's note is private: it goes in the log and on the closed reports |
+| Who may report | Anyone signed in, about any shown review but their own; one open report per person and review, as with mods. Visitors see no Report |
+| Hiding closes the reports | Hiding a review closes every open report of it, noted "Hid the review". **Close** without hiding leaves the review as it is |
+| A hidden review's author | Cannot edit or withdraw it (as RV1 built). Its history is not shown while it is hidden |
+| Show again | Puts the review back as it was: shown, or withdrawn if its author had withdrawn it, and its score counts again |
+| Withdrawn reviews | Can be hidden too, since their history stays public at their own address |
+| The burst flag | A mod with 5 or more new reviews in the last 24 hours, counting hidden ones, with their average and **Read them** (Admin › Reviews searched for that mod). It goes by itself once the day passes; nothing is marked |
+| Admin › Reviews | The newest 100 reviews of every status, also of hidden mods, searched by mod id, review number, username or words in the text; each with its open reports and Hide or Show again |
 
 ## How it fits with the other EDGE tools
 
