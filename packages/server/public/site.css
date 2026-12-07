@@ -273,7 +273,8 @@ details.raw pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 
 /* account and admin */
 .pagehead { padding-block: 40px 8px; }
 .pagehead h1 { font-size: clamp(32px, 5vw, 52px); }
-.tw { overflow-x: auto; border: 1px solid var(--line); background: var(--panel); }
+/* position: relative keeps the hidden labels (.sr) inside the table's own scroll box, so a wide table never widens the page */
+.tw { position: relative; overflow-x: auto; border: 1px solid var(--line); background: var(--panel); }
 table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 16px; }
 th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 th { font-family: var(--mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--yellow); background: var(--panel-2); font-weight: 500; white-space: nowrap; }

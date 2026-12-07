@@ -49,3 +49,4 @@ How to keep it (the convention in every Edgemodders repo, 2026-10-19):
 ### Fixed
 
 - "1 months ago" now reads "1 month ago".
+- On a phone, the Admin page's tables with forms (Mods, Reviews, Reports) no longer make the whole page scroll sideways; only the table scrolls.
