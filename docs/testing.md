@@ -9,7 +9,7 @@ The automated tests (`npm test` in each package) run against stand-ins for Auth0
 | [1. Downloads on this PC](#1-downloads-on-this-pc) | R3d | Partly run: step 1 by script (2026-12-04) |
 | [2. Admin on this PC](#2-admin-on-this-pc) | R3e | Not run |
 | [3. Install through EDGEdeck](#3-install-through-edgedeck) | R4c | Not run |
-| [4. An assistant installs the test mod](#4-an-assistant-installs-the-test-mod) | R4d | Not run (scripted runs in [the design](design.html), after R4d's first part) |
+| [4. An assistant installs the test mod](#4-an-assistant-installs-the-test-mod) | R4d, RV5 | Not run (scripted runs in [the design](design.html), after R4d's first part) |
 | [5. REDnode mods on the website](#5-rednode-mods-on-the-website) | RN1, RN2 | Passed by script (2026-12-04); not run by the owner |
 | [6. In the game: EDGEmods for REDnode](#6-in-the-game-edgemods-for-rednode) | RN3, RN4 | Not run |
 | [7. Add a mod on the website](#7-add-a-mod-on-the-website) | PW1 to PW5 | Not run |
@@ -94,7 +94,7 @@ Step 2 deploys into the game folder through EDGEdeck; EDGEdeck's undo takes it o
 
 ## 4. An assistant installs the test mod
 
-**Phase:** R4d. **Shows:** an assistant finds a mod, explains what it needs and hands the install to VS Code, through the EDGEmods MCP server. **Time:** about 10 minutes. **Cost:** a few Claude Code messages.
+**Phases:** R4d, and RV5 (steps 5 and 6). **Shows:** an assistant finds a mod, explains what it needs, reads its reviews and hands the install to VS Code, through the EDGEmods MCP server. **Time:** about 10 minutes. **Cost:** a few Claude Code messages.
 
 **Needs:** as test 3 (VS Code, the extension's build, EDGEdeck 0.34 or newer, the website on this PC), and Claude Code.
 
@@ -102,6 +102,8 @@ Step 2 deploys into the game folder through EDGEdeck; EDGEdeck's undo takes it o
 2. In a new Claude Code session, ask "Find me a test mod on EDGEmods". **Expect:** it uses `mods_search` and names EDGEmods Test Mod and EDGEmods Test HUD. Claude Code asks before each tool's first use; allow it.
 3. Ask "What does EDGEmods Test Mod need, and what will installing it do?". **Expect:** it uses `mods_info` or `mods_plan`: one mod to install, and Cyber Engine Tweaks to get by hand from Nexus. It does not name the mod's repository.
 4. Ask it to install the mod. **Expect:** `mods_install` says the request was sent to VS Code and the answer shows there. VS Code asks "Install EDGEmods Test Mod 1.0.0?", or, after test 3, says it is in EDGEdeck already. Nothing installs before you answer in VS Code.
+5. (RV5) Ask "What do players think of EDGEmods Test Mod?". **Expect:** it uses `mods_reviews`: the mod is not rated yet (0 of 3 reviews), and no reviews yet. It does not offer to write a review.
+6. (RV5) In VS Code's EDGEmods side panel, pick the **Highest rated** list. **Look:** does the list show the two test mods, with no score box on their pictures (they have no reviews)?
 
 **Report:** what the assistant said at each step, and whether VS Code asked.
 

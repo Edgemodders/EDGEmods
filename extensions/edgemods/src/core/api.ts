@@ -41,9 +41,28 @@ export interface Card {
   card: string;
   likes: number;
   downloads: number;
+  /** EDGEmod Reviews (RV5): the rounded average once there are enough reviews (3), null before; its band; how many. */
+  score?: number | null;
+  band?: Band | null;
+  reviews?: number;
+  /** A new mod whose files are still being checked: nothing to download yet. */
+  checking?: boolean;
 }
 
-export const SORTS = ['relevance', 'updated', 'new', 'downloads', 'likes', 'name'] as const;
+/** Metacritic's three colours, as the site says them: 75 and up favourable, 50 to 74 mixed, below 50 unfavourable. */
+export type Band = 'good' | 'mixed' | 'bad';
+export const BAND_WORDS: Record<Band, string> = { good: 'favourable', mixed: 'mixed', bad: 'unfavourable' };
+/** Reviews a mod needs before it has a score (the site's MIN_REVIEWS). */
+export const MIN_REVIEWS = 3;
+
+/** A card's score in words: "82/100, favourable, from 5 reviews", or "not rated yet (1 of 3 reviews)". */
+export function scoreWords(c: Pick<Card, 'score' | 'band' | 'reviews'>): string {
+  const n = c.reviews ?? 0;
+  if (c.score === null || c.score === undefined || !c.band) return `not rated yet (${n} of ${MIN_REVIEWS} reviews)`;
+  return `${c.score}/100, ${BAND_WORDS[c.band]}, from ${n} ${n === 1 ? 'review' : 'reviews'}`;
+}
+
+export const SORTS = ['relevance', 'updated', 'new', 'downloads', 'likes', 'rated', 'name'] as const;
 export type Sort = (typeof SORTS)[number];
 
 export interface SearchQuery {

@@ -18,6 +18,8 @@ What changed in each release of the EDGEmods extension for VS Code. The Marketpl
 - Install a mod with everything it needs, through EDGEdeck 0.34.0 or newer: from the website's Mod manager button, the Install button on a mod's tab, or **EDGEmods: Install a mod**. You see what comes, why, and what EDGEdeck has already, then say yes. Every file is checked against the one EDGEmods checked before EDGEdeck adds anything, and if any mod fails, nothing is installed. EDGEdeck turns the mods on, and you deploy when you are ready.
 - A mod with a choice of files asks which one you want, and offers its optional files.
 - REDnode mods have their own type in the side panel and for assistants (`mods_search` with type `rednode`).
+- EDGEmod Reviews scores: on the side panel's cards, and a Highest rated list. Assistants get the score in `mods_search` and `mods_info`, and a new tool, `mods_reviews`, reads a mod's score and its reviews. No tool writes a review: that stays yours, on the website.
+- A new mod whose files EDGEmods is still checking says so on its card.
 - A mod's tab shows what EDGEdeck has of it (the version, and whether it is in the game) and offers an update when a newer version is out.
 - Without EDGEdeck, installing offers to get it or to save the files instead.
 - Assistants can install too: `mods_install` asks VS Code, which shows you what the mod brings and waits for your yes.

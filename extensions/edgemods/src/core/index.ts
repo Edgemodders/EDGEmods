@@ -1,8 +1,8 @@
 // The extension's core: no VS Code imports, so the MCP server (R4d) and the tests use it as it is.
 export { authorizeUrl, challengeOf, exchangeCode, pkce, refreshTokens, revokeToken, SignedOutError, type AuthInfo, type Fetch, type Method, type Tokens } from './auth.js';
 export {
-  Api, ApiError, imagePath, MOD_TABS, REPORT_REASONS, siteOf, SORTS,
-  type Card, type Me, type ModInfo, type ModPage, type ModRelease, type ModTab, type Plan, type PlanFile, type PlanMod, type ReportReason, type SearchQuery, type SearchResult, type Sort,
+  Api, ApiError, BAND_WORDS, imagePath, MIN_REVIEWS, MOD_TABS, REPORT_REASONS, scoreWords, siteOf, SORTS,
+  type Band, type Card, type Me, type ModInfo, type ModPage, type ModRelease, type ModTab, type Plan, type PlanFile, type PlanMod, type ReportReason, type SearchQuery, type SearchResult, type Sort,
 } from './api.js';
 export {
   carryOut, choicesOf, defaultFiles, describe, failureWords, prepare, requiresOf, safeName, sortOut,
@@ -10,6 +10,6 @@ export {
 } from './install.js';
 export { installLink, installUri, parseInstallPath, parseLink, type InstallLink } from './links.js';
 export { pageLink, type PageLink } from './pagelinks.js';
-export { bytes, htmlText, installPlan, INSTRUCTIONS, modInfo, requestInstall, searchMods, type ToolResult } from './tools.js';
+export { bytes, htmlText, installPlan, INSTRUCTIONS, modInfo, modReviews, requestInstall, searchMods, type ToolResult } from './tools.js';
 export { EDITOR_SCHEMES, Session, SIGN_IN_WAIT_MS, type Account, type SecretStore } from './session.js';
 export { USERNAME_PATTERN, USERNAME_RULE } from './usernames.js';

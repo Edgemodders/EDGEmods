@@ -17,6 +17,7 @@
     ['new', 'New'],
     ['downloads', 'Most downloaded'],
     ['likes', 'Most liked'],
+    ['rated', 'Highest rated'],
     ['liked', 'Your likes'],
   ];
   // The site's words for the types (packages/server/src/words.ts).
@@ -92,6 +93,12 @@
     img.src = c.image;
     img.addEventListener('error', () => img.remove());
     thumb.append(img);
+    // The EDGEmod Reviews score, as on the website's cards; none until the mod has enough reviews.
+    if (typeof c.score === 'number' && c.band) {
+      const box = el('span', 'ms ' + c.band, String(c.score));
+      box.title = 'EDGEmod Reviews: ' + c.score + ' from ' + c.reviews + ' reviews';
+      thumb.append(box);
+    }
     const txt = el('span', 'txt');
     const name = el('b', 'nm', c.name);
     const by = el('small', 'by', 'by ' + c.author);
@@ -100,6 +107,7 @@
     const flags = [];
     if (c.runsCode) flags.push(el('span', 'tag r', 'Runs code'));
     if (c.adult) flags.push(el('span', 'tag r', '18+'));
+    if (c.checking) flags.push(el('span', 'tag c', 'Checking files'));
     stats.append(...flags, el('span', '', 'v' + c.version), el('span', '', '↓ ' + c.downloads.toLocaleString('en')), el('span', '', '♥ ' + c.likes.toLocaleString('en')), el('span', '', ago(c.lastUpdated)));
     txt.append(name, by, sum, stats);
     a.append(thumb, txt);

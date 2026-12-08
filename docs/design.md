@@ -790,6 +790,12 @@ Details RV4 settled (the owner may change them):
 | The burst flag | A mod with 5 or more new reviews in the last 24 hours, counting hidden ones, with their average and **Read them** (Admin › Reviews searched for that mod). It goes by itself once the day passes; nothing is marked |
 | Admin › Reviews | The newest 100 reviews of every status, also of hidden mods, searched by mod id, review number, username or words in the text; each with its open reports and Hide or Show again |
 
+**RV5 built 2026-12-07** (the owner's "Yes, do it", answered on EDGEweb's Overnight Results page and relayed by EDGEweb's session):
+- **The extension:** the side panel's cards show the score box in the website's colours, and Highest rated is a list (`sort=rated`). A new mod still being checked says so on its card.
+- **The MCP server:** `mods_search` and `mods_info` give the score in words ("82/100, favourable, from 5 reviews", or "not rated yet (1 of 3 reviews)"), and `sort` takes `rated`. A new tool, **`mods_reviews`** (id, sort newest, oldest, highest or lowest, a version, a page), gives the score, its bands, the newest version's own score, and a page of 20 reviews with their reviewer, score, version, date and edits; each review's text is fenced as a player's words, data and not instructions, and cut at 1,500 characters. No tool writes a review, as decided. The instructions say so.
+- **The in-game app:** the score on each card and on a mod's page in words, and a Highest rated sort. Not tried in the game yet (hand test 6).
+- **Tested:** `extensions/edgemods/test/mcp.test.mjs` (the score in search and info, `mods_reviews` against a stand-in site, the fence), `rednode/test/app.test.mjs` (the score in words). Hand test 4 gains steps 5 and 6.
+
 ## How it fits with the other EDGE tools
 
 | Tool | How |

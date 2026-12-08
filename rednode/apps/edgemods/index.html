@@ -28,6 +28,9 @@
   .tag { font: 600 10px var(--rn-mono); letter-spacing: .08em; text-transform: uppercase; padding: 2px 6px; border: 1px solid var(--rn-line); color: var(--rn-dim); margin-right: 4px; }
   .tag.y { color: var(--rn-on-accent); background: var(--rn-accent); border-color: var(--rn-accent); }
   .tag.r { color: var(--rn-danger); border-color: var(--rn-danger); }
+  /* The EDGEmod Reviews score, in the website's colours: 75 and up green, 50 to 74 yellow, below 50 red. */
+  .score { font: 700 11px var(--rn-display); padding: 2px 6px; margin-right: 4px; color: #08090d; }
+  .score.good { background: #5dffa1; } .score.mixed { background: #fcee0a; } .score.bad { background: #ff2a52; }
   .detail { display: grid; grid-template-columns: 320px 1fr; gap: 14px; }
   .about { white-space: pre-wrap; font-size: 13px; line-height: 1.45; color: var(--rn-fg); }
   .label { font: 600 10px var(--rn-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--rn-dim); margin: 10px 0 4px; }
@@ -54,7 +57,7 @@
         <rn-input id="q" label="Search REDnode mods" placeholder="radio, map, HUD..." clearable></rn-input>
         <rn-select id="sort" label="Sort" value="updated">
           <rn-option value="updated">Updated</rn-option><rn-option value="new">New</rn-option>
-          <rn-option value="downloads">Most downloaded</rn-option><rn-option value="likes">Most liked</rn-option><rn-option value="name">Name</rn-option>
+          <rn-option value="downloads">Most downloaded</rn-option><rn-option value="likes">Most liked</rn-option><rn-option value="rated">Highest rated</rn-option><rn-option value="name">Name</rn-option>
         </rn-select>
       </div>
       <p id="count" class="note"></p>

@@ -12,3 +12,4 @@ What changed in each release of EDGEmods for REDnode, the in-game browser. Same 
 - Installed: the mods EDGEmods installed in the game, with Remove. Updates replace the old version.
 - Sign in with a code: the game shows a short code, you confirm it on your phone or PC, and the game stays signed in. Browsing needs no account.
 - Installed mods live in `Documents\REDnode\EDGEmods`, not in the game folder, so EDGEdeck's mods are never touched.
+- EDGEmod Reviews scores on the cards and a mod's page, and a Highest rated sort.

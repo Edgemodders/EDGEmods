@@ -65,6 +65,8 @@ function card(c) {
   return {
     id: c.id, name: c.name, summary: c.summary, author: c.author, version: c.version, type: c.type, tags: c.tags,
     runsCode: c.runsCode, likes: c.likes, downloads: c.downloads, lastUpdated: c.lastUpdated,
+    // EDGEmod Reviews (RV5): the score once there are enough reviews, its band, how many.
+    score: typeof c.score === 'number' ? c.score : null, band: c.band ?? null, reviews: c.reviews ?? 0,
     image: c.card ? site.imageUrl(c.id, c.card) : undefined,
     installed: installed.get(c.id)?.version,
   };
@@ -77,7 +79,7 @@ const handlers = {
   },
 
   async search({ q, sort, page }) {
-    const r = await site.search({ q: String(q ?? '').slice(0, 100), sort: ['updated', 'new', 'downloads', 'likes', 'name'].includes(sort) ? sort : 'updated', page: Number(page) || 1 });
+    const r = await site.search({ q: String(q ?? '').slice(0, 100), sort: ['updated', 'new', 'downloads', 'likes', 'rated', 'name'].includes(sort) ? sort : 'updated', page: Number(page) || 1 });
     return { total: r.total, page: r.page, pages: r.pages, cards: r.cards.map(card) };
   },
 

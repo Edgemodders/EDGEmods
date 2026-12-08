@@ -22,3 +22,13 @@ export function htmlToText(html, max = 6000) {
     .trim();
   return text.length > max ? `${text.slice(0, max).trimEnd()}…` : text;
 }
+
+/** EDGEmod Reviews' bands, as the website says them: 75 and up favourable, 50 to 74 mixed, below 50 unfavourable. */
+export const BAND_WORDS = { good: 'favourable', mixed: 'mixed', bad: 'unfavourable' };
+
+/** A mod's score in words: "82/100, favourable, from 5 reviews", or "not rated yet (1 of 3 reviews)". */
+export function scoreWords(c) {
+  const n = c.reviews ?? 0;
+  if (typeof c.score !== 'number' || !Object.hasOwn(BAND_WORDS, c.band)) return `not rated yet (${n} of 3 reviews)`;
+  return `${c.score}/100, ${BAND_WORDS[c.band]}, from ${n} ${n === 1 ? 'review' : 'reviews'}`;
+}

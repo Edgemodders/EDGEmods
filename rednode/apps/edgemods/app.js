@@ -3,6 +3,7 @@
 // make: the watched folder (tasks.projectsFolder) and switching a package on (tasks.setOpen). Text from mods is shown
 // with textContent only.
 import { channel } from 'rednode';
+import { BAND_WORDS, scoreWords } from './lib/text.mjs';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => {
@@ -125,6 +126,11 @@ let state = { installed: [], account: { signedIn: false } };
 
 function tagsOf(c) {
   const row = el('div');
+  if (typeof c.score === 'number' && Object.hasOwn(BAND_WORDS, c.band)) {
+    const box = el('span', `score ${c.band}`, String(c.score));
+    box.title = `EDGEmod Reviews: ${scoreWords(c)}`;
+    row.append(box);
+  }
   if (c.installed) row.append(el('span', 'tag y', c.installed === c.version ? 'Installed' : 'Update'));
   if (c.runsCode) row.append(el('span', 'tag r', 'Runs code'));
   return row;
@@ -201,6 +207,7 @@ async function openMod(id) {
     left.append(el('p', 'label', 'Licence'), el('p', 'note', m.license ?? ''));
     const right = el('div');
     right.append(el('div', 'name', m.name), el('p', 'meta', `${m.author} · v${m.version}${m.installed ? ` · installed ${m.installed}` : ''}`), tagsOf(m), el('p', 'sum', m.summary));
+    right.append(el('p', 'note', `EDGEmod Reviews: ${scoreWords(m)}`));
     right.append(el('p', 'label', 'About'), el('div', 'about', m.about || 'No description.'));
     $('detail').replaceChildren(left, right);
 

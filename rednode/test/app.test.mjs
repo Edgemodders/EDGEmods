@@ -10,7 +10,7 @@ import { after, test } from 'node:test';
 import { accepts, carryOut, compareVersions, dependents, describe, Installed, prepare, removeMod } from '../apps/edgemods/lib/install.mjs';
 import { Account } from '../apps/edgemods/lib/signin.mjs';
 import { Site, siteAddress } from '../apps/edgemods/lib/site.mjs';
-import { htmlToText } from '../apps/edgemods/lib/text.mjs';
+import { htmlToText, scoreWords } from '../apps/edgemods/lib/text.mjs';
 import { unsafePath, unzip, ZipError } from '../apps/edgemods/lib/zip.mjs';
 import { makeZip } from '../../packages/checks/test/helpers.mjs';
 
@@ -189,6 +189,13 @@ test('a file that is not the one EDGEmods checked stops the install with the fol
   await assert.rejects(carryOut(site, ready, { target, work: fresh('work'), installed }), /not the one EDGEmods checked/);
   assert.deepEqual(readdir(target), []);
   assert.deepEqual(installed.list(), []);
+});
+
+test('the EDGEmod Reviews score in words, as the website says it (RV5)', () => {
+  assert.equal(scoreWords({ score: 82, band: 'good', reviews: 5 }), '82/100, favourable, from 5 reviews');
+  assert.equal(scoreWords({ score: 49, band: 'bad', reviews: 1 }), '49/100, unfavourable, from 1 review');
+  assert.equal(scoreWords({ score: null, band: null, reviews: 2 }), 'not rated yet (2 of 3 reviews)');
+  assert.equal(scoreWords({ score: 70, band: 'constructor', reviews: 4 }), 'not rated yet (4 of 3 reviews)', 'only the three bands');
 });
 
 test('what the game cannot install: problems, files outside REDnode, a package EDGEdeck has', async () => {
