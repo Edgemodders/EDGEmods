@@ -51,7 +51,8 @@ CREATE TABLE releases (
   PRIMARY KEY (mod_id, version)
 );
 
--- Repository paths EDGEmods may serve as images for a mod, at the newest release's tag. Nothing else is fetched.
+-- Repository paths EDGEmods may serve as images for a mod: the card and gallery at the newest release's tag, the
+-- page's pictures at the commit the page was read at. Nothing else is fetched.
 CREATE TABLE images (
   mod_id TEXT NOT NULL REFERENCES mods(id),
   path TEXT NOT NULL,

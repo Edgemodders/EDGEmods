@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { Registry } from '../dist/index.js';
 import { fakeGitHub } from './fake-github.mjs';
-import { fakeTenant, ORIGIN, signIn, start } from './helpers.mjs';
+import { fakeTenant, ORIGIN, sign, signIn, start } from './helpers.mjs';
 
 /** A PNG's first bytes, enough for its size to be read: signature and IHDR. */
 function png(w, h) {
@@ -39,6 +39,7 @@ describe('Add a mod', () => {
 
   before(async () => {
     gh = fakeGitHub();
+    gh.config.webhookSecret = 'hook-secret';
     const owner = gh.addUser(RAE.id, RAE.login, 'Rae');
     gh.addUser(VEE.id, VEE.login);
     gh.addRepo({ id: 9001, owner, name: 'neon-signs', admins: [RAE.id], description: 'Neon signs all over Night City.', topics: ['neon', 'night-city'],
@@ -166,6 +167,54 @@ describe('Add a mod', () => {
     // The release check's passing result makes it an ordinary mod.
     t.site.recordCheck({ mod: 'neon-signs', version: '1.0.0', ok: true, checkedAt: new Date().toISOString(), report: [], downloads: [] });
     assert.doesNotMatch(await page('/mods/neon-signs', rae.cookie), /New: checking files/);
+  });
+
+  test('Edit page: its owner edits the page, one commit, and the site shows it at once', async () => {
+    assert.match(await page('/mods/neon-signs', rae.cookie), /href="\/mods\/neon-signs\/edit">Edit the page/);
+    assert.doesNotMatch(await t.text('/mods/neon-signs'), /Edit the page/, 'not for visitors');
+    const go = await t.get('/mods/neon-signs/edit', { headers: { cookie: rae.cookie } });
+    assert.equal(go.status, 303);
+    const edit = go.headers.get('location');
+    assert.match(edit, /^\/publish\/[A-Za-z0-9_-]{16}\/edit$/);
+    assert.match(await page(edit, rae.cookie), /Lights everywhere\./);
+
+    const pic = new FormData();
+    pic.append('image', new Blob([png(400, 200)], { type: 'image/png' }), 'Sign Photo.png');
+    const up = await t.get(edit.replace(/\/edit$/, '/images'), { method: 'POST', headers: { origin: ORIGIN, cookie: rae.cookie, accept: 'application/json' }, body: pic });
+    const { url } = await up.json();
+    assert.match(url, /^\/publish\/[A-Za-z0-9_-]{16}\/images\/sign-photo-[0-9a-f]{6}\.png$/);
+    const name = url.split('/').pop();
+
+    const saved = await post(edit, rae.cookie, { page: `# Neon Signs\n\nBrighter now.\n\n![sign](${url})\n` });
+    assert.equal(saved.headers.get('location'), '/mods/neon-signs?edited=1');
+    const head = gh.head('nomad-rae/neon-signs');
+    assert.equal(head.message, 'Update the mod page on EDGEmods');
+    assert.equal(head.tree.get('edgemods/page.md').toString(), `# Neon Signs\n\nBrighter now.\n\n![sign](../images/edgemods/${name})\n`);
+    assert.ok(head.tree.get(`images/edgemods/${name}`), 'the picture is committed beside the page');
+    const shown = await page('/mods/neon-signs?edited=1', rae.cookie);
+    assert.match(shown, /The page is saved/);
+    assert.match(shown, /Brighter now\./, 'read from the default branch at once, without a release');
+    assert.match(shown, new RegExp(`src="/mods/neon-signs/images/images/edgemods/${name}"`));
+
+    // Editing again shows the picture through EDGEmods, and saving puts its path back beside the page.
+    const again = (await t.get('/mods/neon-signs/edit', { headers: { cookie: rae.cookie } })).headers.get('location');
+    assert.match(await page(again, rae.cookie), new RegExp(`!\\[sign\\]\\(/mods/neon-signs/images/images/edgemods/${name}\\)`));
+    await post(again, rae.cookie, { page: `# Neon Signs\n\nBrighter now.\n\n![sign](/mods/neon-signs/images/images/edgemods/${name})\n` });
+    assert.match(gh.head('nomad-rae/neon-signs').tree.get('edgemods/page.md').toString(), new RegExp(`\\(\\.\\./images/edgemods/${name}\\)`));
+  });
+
+  test('the App\'s webhook: signed, a new release starts its check, other repositories are ignored', async () => {
+    const hook = (event, payload, secret = 'hook-secret') => {
+      const body = JSON.stringify(payload);
+      return t.get('/api/v1/github/webhook', { method: 'POST', body, headers: { 'content-type': 'application/json', 'x-github-event': event, 'x-hub-signature-256': sign(secret, body) } });
+    };
+    const repository = { id: 9001, full_name: 'nomad-rae/neon-signs', owner: { login: 'nomad-rae' }, default_branch: 'main' };
+    assert.equal((await hook('release', { action: 'published', repository, installation: { id: 77 }, release: { tag_name: 'v1.0.1', draft: false } }, 'wrong')).status, 401);
+    const before = gh.dispatches.length;
+    assert.equal((await hook('release', { action: 'published', repository, installation: { id: 77 }, release: { tag_name: 'v1.0.1', draft: false } })).status, 202);
+    for (let i = 0; i < 50 && gh.dispatches.length === before; i++) await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(gh.dispatches.at(-1), { ref: 'main', inputs: { mod: 'neon-signs', version: '1.0.1' } });
+    assert.equal((await hook('push', { ref: 'refs/heads/main', repository: { ...repository, id: 1 }, installation: { id: 77 } })).status, 202, 'not on the registry: ignored');
   });
 
   test('My mods: the mod published on the website, and why it does not show when its check fails', async () => {

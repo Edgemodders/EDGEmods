@@ -59,6 +59,8 @@ export interface GitHub {
 
 /** What the website's indexer reads, on top of GitHub. */
 export interface GitHubIndex {
+  /** The commit a branch or tag is at now, or undefined if there is none. */
+  commitOf?(fullName: string, ref: string): Promise<string | undefined>;
   /** A repository by GitHub's numeric id, which stays the same when it is renamed or moves owner. */
   repoById(id: number): Promise<Repo | undefined>;
   /** Every published release (drafts are left out), newest first, up to 1,000. */
@@ -119,6 +121,11 @@ export function githubApi(token: string | undefined, fetchFn: typeof fetch = fet
     async repo(fullName) {
       const r = await json<any>(`/repos/${fullName}`);
       return r ? toRepo(r) : undefined;
+    },
+
+    async commitOf(fullName, ref) {
+      const c = await json<any>(`/repos/${fullName}/commits/${encodeURIComponent(ref)}`);
+      return typeof c?.sha === 'string' ? c.sha : undefined;
     },
 
     async repoById(id) {

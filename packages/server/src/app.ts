@@ -25,6 +25,7 @@ import { browsePage, defaultSort, homePage } from './pages/browse.js';
 import { message, type PageContext, type Viewer } from './pages/layout.js';
 import { MOD_TABS, modPage, type ModTab } from './pages/mod.js';
 import { publishRoutes } from './publish-routes.js';
+import type { Publishing } from './publish.js';
 import { privacyPage, termsPage } from './pages/legal.js';
 import { resolvePlan } from './plan.js';
 import { Registry, toRegistered } from './registry.js';
@@ -79,6 +80,8 @@ export function createApp(deps: AppDeps): express.Express {
   const usernames = new Usernames(site, (key) => catalog.modderId(key));
   const reviews = new Reviews(site.db, catalog);
   const registry = new Registry(site.db);
+  /** Add a mod's logic, once its routes are added (near the end); undefined without the GitHub App. */
+  let publishing: Publishing | undefined;
   const assetVersion = createHash('sha256')
     .update(readFileSync(join(PUBLIC, 'site.css')))
     .update(readFileSync(join(PUBLIC, 'site.js')))
@@ -429,7 +432,11 @@ export function createApp(deps: AppDeps): express.Express {
     if (!m) return;
     const tab = (MOD_TABS as readonly string[]).includes(String(req.query.tab)) ? (req.query.tab as ModTab) : 'about';
     const reported = req.query.reported === '1' ? 'sent' : req.query.reported === 'already' ? 'already' : undefined;
-    send(res, modPage(ctxOf(req), catalog, m, tab, reported));
+    const user = accounts.userOf(req);
+    send(res, modPage(ctxOf(req), catalog, m, tab, reported, {
+      canEdit: Boolean(user && publishing?.mayEdit(user, m.id)),
+      done: req.query.published === '1' ? 'published' : req.query.edited === '1' ? 'edited' : undefined,
+    }));
   });
 
   // A signed-in player reports a mod to the admins; one open report per person and mod.
@@ -1298,7 +1305,7 @@ export function createApp(deps: AppDeps): express.Express {
   });
 
   // ---- Add a mod: Connect GitHub, drafts, Publish (src/publish-routes.ts) ----
-  publishRoutes(app, {
+  publishing = publishRoutes(app, {
     config, site, accounts, catalog, registry, ctxOf, send, refuse,
     fetch: deps.githubAppFetch,
     localSite: () => (app.locals.localSite as string | undefined) ?? `http://127.0.0.1:${config.port}`,

@@ -60,7 +60,8 @@ interface ModRecord {
   latest: ReleaseRecord;
   releases: ReleaseRecord[];
   pageHtml: string;
-  images: { path: string; size: number }[];
+  /** Each picture EDGEmods may serve, and the commit or tag it is read at. */
+  images: { path: string; size: number; ref: string }[];
 }
 
 interface ReleaseRecord {
@@ -169,26 +170,31 @@ async function readMod(mod: RegistryMod, github: IndexGitHub, problems: Problem[
     r.notesFrom = source;
   }
 
-  // The page and images, from the newest release's tag, so they match what is downloaded.
+  // The card and gallery, from the newest release's tag, so they match what is downloaded. The page, and the pictures
+  // it shows, from the default branch's newest commit (docs/design.md, "Publishing on the website"), so a page edited
+  // on EDGEmods or pushed shows without a release; the newest release's tag when the default branch has no page.
   const { files: tree } = await github.tree(repo.fullName, latest.release.tag);
   const sizes = new Map(tree.map((f) => [f.path, f.size]));
   const pagePath = latest.manifest.page ?? 'README.md';
-  const pageBytes = await github.file(repo.fullName, latest.release.tag, pagePath);
+  const head = github.commitOf ? await github.commitOf(repo.fullName, repo.defaultBranch) : undefined;
+  let pageRef = latest.release.tag;
+  let pageBytes = head ? await github.file(repo.fullName, head, pagePath) : undefined;
+  if (pageBytes) pageRef = head!;
+  else pageBytes = await github.file(repo.fullName, latest.release.tag, pagePath);
   if (!pageBytes) return problem(`Its page, ${pagePath}, is missing at ${latest.release.tag}.`, latest.version);
   if (pageBytes.length > LIMITS.readmeBytes) return problem(`Its page, ${pagePath}, is larger than ${LIMITS.readmeBytes / 1024} KB.`, latest.version);
-  const page = renderMarkdown(decode(pageBytes), { ...ctx, dir: posix.dirname(pagePath).replace(/^\.$/, ''), files: new Set(sizes.keys()) });
+  const pageSizes = pageRef === latest.release.tag ? sizes : new Map((await github.tree(repo.fullName, pageRef)).files.map((f) => [f.path, f.size]));
+  const page = renderMarkdown(decode(pageBytes), { ...ctx, dir: posix.dirname(pagePath).replace(/^\.$/, ''), files: new Set(pageSizes.keys()) });
 
-  const imagePaths = new Set([latest.manifest.images.card, ...(latest.manifest.images.gallery ?? []).map((g) => g.path), ...page.images]);
   const images: ModRecord['images'] = [];
-  for (const path of imagePaths) {
-    const size = sizes.get(path);
-    if (size === undefined) {
-      problem(`The image ${path} is missing at ${latest.release.tag}.`, latest.version);
-      continue;
-    }
-    if (size > LIMITS.imageBytes) continue;
-    images.push({ path, size });
-  }
+  const add = (path: string, ref: string, from: Map<string, number>): void => {
+    if (images.some((i) => i.path === path)) return;
+    const size = from.get(path);
+    if (size === undefined) return void problem(`The image ${path} is missing at ${ref === latest.release.tag ? ref : repo.defaultBranch}.`, latest.version);
+    if (size <= LIMITS.imageBytes) images.push({ path, size, ref });
+  };
+  for (const path of [latest.manifest.images.card, ...(latest.manifest.images.gallery ?? []).map((g) => g.path)]) add(path, latest.release.tag, sizes);
+  for (const path of page.images) add(path, pageRef, pageSizes);
   if (!images.some((i) => i.path === latest.manifest.images.card)) return problem('Its card image is missing or too large.', latest.version);
 
   return { id: mod.id, repo, latest, releases: usable, pageHtml: page.html, images };
@@ -288,7 +294,7 @@ function insertRecords(db: DatabaseSync, records: ModRecord[], problems: Problem
         manifest: x.manifestText,
       });
     });
-    for (const i of r.images) insertImage.run(r.id, i.path, r.latest.release.tag, i.size);
+    for (const i of r.images) insertImage.run(r.id, i.path, i.ref, i.size);
     insertSearch.run(r.id, m.name, m.summary, (m.tags ?? []).join(' '), m.author.name);
   }
   for (const p of problems) insertProblem.run(p.mod, p.version ?? null, p.message);

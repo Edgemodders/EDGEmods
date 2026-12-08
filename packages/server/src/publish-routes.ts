@@ -2,7 +2,7 @@
 // comes back to a page with a fixed note, or the reason it could not be done; forms are checked to come from EDGEmods'
 // own pages, like every other write through the session cookie.
 
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { join } from 'node:path';
 import express, { type Express, type Request, type Response } from 'express';
 import type { Accounts } from './accounts.js';
@@ -13,7 +13,7 @@ import { GitHubLinks } from './github-links.js';
 import type { Html } from './html.js';
 import { readUpload, UploadError } from './multipart.js';
 import type { PageContext } from './pages/layout.js';
-import { draftPage, PUBLISH_NOTES, publishHome, publishProblem, type PublishNote } from './pages/publish.js';
+import { draftPage, editPage, PUBLISH_NOTES, publishHome, publishProblem, type PublishNote } from './pages/publish.js';
 import { PublishError, Publishing, type Draft } from './publish.js';
 import type { Registry } from './registry.js';
 import { releaseCheckStarter } from './release-check.js';
@@ -160,8 +160,37 @@ export function publishRoutes(app: Express, d: PublishRouteDeps): Publishing | u
     res.redirect(303, `/publish/${draft.id}`);
   }));
 
+  // ---- Edit page (PW5) ----
+  /**
+   * The editor sets inline styles and draws its toolbar icons from data: pictures. On its pages only, the modder's
+   * own drafts, styles may be inline and pictures data: or blob:; scripts stay the site's own files.
+   */
+  const editorPolicy = (res: Response): void => {
+    res.set('Content-Security-Policy', (res.get('Content-Security-Policy') ?? '').replace("img-src 'self'", "img-src 'self' data: blob:").replace("style-src 'self'", "style-src 'self' 'unsafe-inline'"));
+  };
+
+  app.get('/mods/:id/edit', step(async (req, res, user, p) => {
+    const draft = await p.startEdit(user, String(req.params.id));
+    res.redirect(303, `/publish/${draft.id}/edit`);
+  }));
+
+  app.get('/publish/:draft/edit', step((req, res, user, p) => {
+    const draft = p.draft(user, String(req.params.draft));
+    if (!draft.data.editOf) return void res.redirect(303, `/publish/${draft.id}`);
+    editorPolicy(res);
+    send(res, editPage(ctxOf(req), draft, problemOf(req)));
+  }));
+
+  const editForm = express.urlencoded({ extended: false, limit: '700kb', parameterLimit: 10 });
+  app.post('/publish/:draft/edit', editForm, step(async (req, res, user, p) => {
+    const draft = p.draft(user, String(req.params.draft));
+    const id = await p.saveEdit(user, draft, fields(req).page ?? '');
+    res.redirect(303, `/mods/${encodeURIComponent(id)}?edited=1`);
+  }));
+
   app.get('/publish/:draft', step(async (req, res, user, p) => {
     const draft = p.draft(user, String(req.params.draft));
+    if (draft.data.editOf) return void res.redirect(303, `/publish/${draft.id}/edit`);
     let releaseFiles: Awaited<ReturnType<Publishing['releaseFiles']>> = [];
     try {
       releaseFiles = await p.releaseFiles(user, draft);
@@ -169,10 +198,7 @@ export function publishRoutes(app: Express, d: PublishRouteDeps): Publishing | u
       if (err instanceof PublishError) throw err;
     }
     const { issues } = p.manifest(draft);
-    // The editor sets inline styles and draws its toolbar icons from data: pictures. On this page only, the modder's
-    // own draft, styles may be inline and pictures may be data: or blob:; scripts stay the site's own files.
-    const policy = (res.get('Content-Security-Policy') ?? '').replace("img-src 'self'", "img-src 'self' data: blob:").replace("style-src 'self'", "style-src 'self' 'unsafe-inline'");
-    res.set('Content-Security-Policy', policy);
+    editorPolicy(res);
     send(res, draftPage(ctxOf(req), { draft, issues, releaseFiles, uploadMax: config.uploadMax, note: noteOf(req), problem: problemOf(req) }));
   }));
 
@@ -270,6 +296,35 @@ export function publishRoutes(app: Express, d: PublishRouteDeps): Publishing | u
     await p.discard(user, draft);
     res.redirect(303, '/publish?note=discarded');
   }));
+
+  // ---- the App's webhook (PW5): new releases and pushes, signed with EDGEMODS_GITHUB_APP_WEBHOOK_SECRET ----
+  app.post('/api/v1/github/webhook', express.raw({ type: 'application/json', limit: '5mb' }), (req, res) => {
+    const secret = config.githubApp?.webhookSecret;
+    if (!publishing || !secret) return void res.status(503).json({ error: 'not-configured' });
+    const body = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    const sig = /^sha256=([0-9a-f]{64})$/.exec(req.get('x-hub-signature-256') ?? '');
+    const expected = createHmac('sha256', secret).update(body).digest();
+    if (!sig || !timingSafeEqual(expected, Buffer.from(sig[1], 'hex'))) return void res.status(401).json({ error: 'bad-signature' });
+    let e: any;
+    try {
+      e = JSON.parse(body.toString('utf8'));
+    } catch {
+      return void res.status(400).json({ error: 'not-json' });
+    }
+    const event = req.get('x-github-event');
+    const repoId = Number(e?.repository?.id);
+    const installationId = Number(e?.installation?.id);
+    const repo = { fullName: typeof e?.repository?.full_name === 'string' ? e.repository.full_name : undefined, ownerLogin: typeof e?.repository?.owner?.login === 'string' ? e.repository.owner.login : undefined };
+    let work: Promise<unknown> | undefined;
+    if (event === 'release' && (e.action === 'published' || e.action === 'released') && typeof e.release?.tag_name === 'string' && !e.release.draft) {
+      work = publishing.refresh(repoId, installationId, { ...repo, version: e.release.tag_name.replace(/^v/, '') });
+    } else if (event === 'push' && typeof e.ref === 'string' && e.ref === `refs/heads/${e.repository?.default_branch}`) {
+      work = publishing.refresh(repoId, installationId, repo);
+    }
+    // GitHub waits 10 seconds at most: answer now, read the mod after.
+    res.status(202).json({ ok: true });
+    work?.catch((err) => console.error(`webhook ${event} for repository ${repoId}: ${err instanceof Error ? err.message : err}`));
+  });
 
   return publishing;
 }

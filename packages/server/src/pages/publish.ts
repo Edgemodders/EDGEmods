@@ -56,7 +56,7 @@ export function publishHome(ctx: PageContext, s: {
         <form method="post" action="/github/disconnect"><button class="btn sm" type="submit">Disconnect</button></form></div>
       ${s.drafts?.length ? html`<section class="sec"><div class="sechead"><h2>Your <span>drafts</span></h2></div>
         <div class="tw"><table class="adm"><thead><tr><th>Repository</th><th>Mod</th><th>Last saved</th><th></th></tr></thead><tbody>
-        ${s.drafts.map((d) => html`<tr><td>${d.repo}</td><td>${d.data.name || d.data.id}</td><td>${d.updatedAt.slice(0, 10)}</td><td><a class="btn sm go" href="/publish/${d.id}">Carry on</a></td></tr>`)}
+        ${s.drafts.map((d) => html`<tr><td>${d.repo}</td><td>${d.data.editOf ? `${d.data.editOf}: page edit` : d.data.name || d.data.id}</td><td>${d.updatedAt.slice(0, 10)}</td><td><a class="btn sm go" href="/publish/${d.id}${d.data.editOf ? '/edit' : ''}">Carry on</a></td></tr>`)}
         </tbody></table></div></section>` : ''}
       <section class="sec"><div class="sechead"><h2>Pick a <span>repository</span></h2><a href="${s.installUrl}" target="_blank" rel="noopener">Give EDGEmods access to a repository ↗</a></div>
         <p class="dim">These are the repositories the EDGEmods App can see for you. Not there? Give EDGEmods access to it on GitHub, then <a href="/publish">refresh this page</a>.</p>
@@ -182,6 +182,23 @@ export function draftPage(ctx: PageContext, v: DraftView): Html {
         <form method="post" action="/publish/${draft.id}/publish"><button class="btn go" type="submit"${errors.length ? html` disabled` : ''}>Publish</button></form>
         <form method="post" action="/publish/${draft.id}/discard" data-confirm="Discard this draft and the files on its draft release?"><button class="btn" type="submit">Discard the draft</button></form>
       </div></section>
+  </main>`);
+}
+
+/** Edit page (PW5): a published mod's page in the editor; saving commits it and the site shows it at once. */
+export function editPage(ctx: PageContext, draft: Draft, problem?: string): Html {
+  const modId = draft.data.editOf!;
+  return page(ctx, { title: `Edit the page of ${modId}`, noindex: true, scripts: ['/assets/editor.js', '/assets/publish.js'], styles: ['/assets/editor.css', '/assets/editor-dark.css'] }, html`<main class="wrap pub">
+    <div class="crumbs"><a href="/mods/${modId}">${modId}</a> / Edit the page</div>
+    ${head('Edit the page', html`The mod <span>page</span>`, `Saved to ${draft.repo} as ${draft.data.pagePath}, on ${draft.data.defaultBranch}, in one commit. The page on EDGEmods changes at once.`)}
+    ${noteBox(undefined, problem)}
+    <section class="panel pub-sec"><form method="post" action="/publish/${draft.id}/edit" class="pub-form">
+      <div class="pub-editor" data-editor data-images="/publish/${draft.id}/images">
+        <textarea name="page" rows="22" maxlength="${LIMITS.readmeBytes}" aria-label="The mod page, in markdown">${draft.page}</textarea>
+      </div>
+      <p class="dim small">Without JavaScript, write markdown here. Pictures added in the editor are saved under images/edgemods/ with the page.</p>
+      <div class="pub-row"><button class="btn go" type="submit">Save the page</button></div></form>
+      <form method="post" action="/publish/${draft.id}/discard"><button class="btn" type="submit">Cancel</button></form></section>
   </main>`);
 }
 

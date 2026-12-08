@@ -141,7 +141,7 @@ Until Publish, everything is a **draft** in `site.db`, one per person and reposi
 | PW4 | New: checking files: the mod shows at once, downloads wait for the check, a failed check takes it down and says why on My mods |
 | PW5 | Edit page, the page from the default branch, the App's webhook |
 
-**PW1 to PW4 built 2026-12-07**, tested against stand-ins for GitHub and Auth0 (`packages/server/test/publish.test.mjs`, `test/fake-github.mjs`); the owner's hand test is [test 7](testing.html#7-add-a-mod-on-the-website), after the App is made ([GitHub App](github-app-setup.html)). Settled while building:
+**PW1 to PW5 built 2026-12-07** (PW5: **Edit the page** on a mod's page for the person who published it or owns its repository, one commit of the page and its new pictures, read again at once; the page from the default branch; the App's webhook, `POST /api/v1/github/webhook`, signed with `EDGEMODS_GITHUB_APP_WEBHOOK_SECRET`: a published release is read at once and its check started, a push to the default branch refreshes the page), tested against stand-ins for GitHub and Auth0 (`packages/server/test/publish.test.mjs`, `test/fake-github.mjs`); the owner's hand test is [test 7](testing.html#7-add-a-mod-on-the-website), after the App is made ([GitHub App](github-app-setup.html)). Settled while building:
 
 | Detail | Settled |
 |---|---|

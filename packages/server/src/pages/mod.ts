@@ -15,7 +15,13 @@ import { modScoreLine } from './reviews.js';
 export const MOD_TABS = ['about', 'files', 'versions', 'needs'] as const;
 export type ModTab = (typeof MOD_TABS)[number];
 
-export function modPage(ctx: PageContext, catalog: Catalog, m: ModView, tab: ModTab, reported?: 'sent' | 'already'): Html {
+/** What the mod page adds for its owner: Edit page, and a note after Publish or a page edit. */
+export interface ModPageExtra {
+  canEdit?: boolean;
+  done?: 'published' | 'edited';
+}
+
+export function modPage(ctx: PageContext, catalog: Catalog, m: ModView, tab: ModTab, reported?: 'sent' | 'already', extra: ModPageExtra = {}): Html {
   const who = ctx.viewer;
   const shown = m.shown;
   const names = catalog.names(allMods(m));
@@ -29,6 +35,7 @@ export function modPage(ctx: PageContext, catalog: Catalog, m: ModView, tab: Mod
   const panel = (key: ModTab, body: Html): Html => html`<div class="tabpanel" id="tab-${key}" role="tabpanel" data-panel="${key}"${key === tab ? '' : html` hidden`}>${body}</div>`;
   return page(ctx, { title: m.name, description: m.summary, image: imageUrl(m.id, m.card) }, html`<main class="wrap">
     <div class="crumbs"><a href="/mods">Mods</a> / <a href="/mods?type=${m.type}">${typeLabel(m.type)}</a> / ${m.name}</div>
+    ${extra.done ? html`<p class="panel ok notice" role="status">${extra.done === 'published' ? 'Published. EDGEmods is checking its files now; download and install open once the check passes.' : 'The page is saved, in the repository and here.'}</p>` : ''}
     <div class="modhead">
       <div>
         <div class="modmeta first"><a class="tag y" href="/mods?type=${m.type}">${typeLabel(m.type)}</a>${m.runsCode ? html`<span class="tag r">Runs code</span>` : ''}${m.adult ? html`<span class="tag r">18+</span>` : ''}</div>
@@ -69,6 +76,7 @@ export function modPage(ctx: PageContext, catalog: Catalog, m: ModView, tab: Mod
           <dt>Source</dt><dd>${who ? html`<a href="https://github.com/${m.repo}">GitHub</a>` : html`<span class="dim">Sign in to see</span>`}</dd>
         </dl></div>
         ${contentsPanel(shown)}
+        ${extra.canEdit && !ctx.embed ? html`<div class="panel"><p class="label">Your mod</p><a class="btn wide" href="/mods/${m.id}/edit">Edit the page</a><p class="gate">Opens the page in the editor; saving commits it to the repository.</p></div>` : ''}
         ${reportPanel(ctx, m, reported)}
       </aside>
     </div>

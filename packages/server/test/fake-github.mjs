@@ -139,6 +139,10 @@ export function fakeGitHub() {
       const bytes = at && r.commits.get(at).tree.get(decodeURIComponent(m[1]));
       return bytes ? new Response(bytes, { status: 200 }) : none();
     }
+    if ((m = /^\/commits\/(.+)$/.exec(rest)) && method === 'GET') {
+      const at = resolve(r, decodeURIComponent(m[1]));
+      return at ? json({ sha: at }) : none();
+    }
     if ((m = /^\/git\/trees\/(.+)$/.exec(rest)) && method === 'GET') {
       const at = resolve(r, decodeURIComponent(m[1]));
       if (!at) return none();

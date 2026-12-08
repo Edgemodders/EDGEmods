@@ -9,6 +9,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { createReadStream, rmSync, statSync } from 'node:fs';
+import { posix } from 'node:path';
 import { Readable } from 'node:stream';
 import type { DatabaseSync } from 'node:sqlite';
 import {
@@ -85,6 +86,9 @@ export interface DraftData {
   defaultBranch: string;
   ownerLogin: string;
   ownerId: number;
+  /** Edit page (PW5): the published mod whose page this draft changes, and the page's file. */
+  editOf?: string;
+  pagePath?: string;
 }
 
 export interface Draft {
@@ -555,6 +559,97 @@ export class Publishing {
     }
   }
 
+  // ---- Edit page (PW5): a published mod's page, changed in the editor and committed ----
+
+  /** Whether a person may be offered Edit page on a mod: they published it, or own its repository. GitHub decides at Start. */
+  mayEdit(user: User, modId: string): boolean {
+    const row = this.d.registry.get(modId);
+    const link = this.d.links.get(user.id);
+    return Boolean(row && (row.addedBy === user.id || (link && (link.githubId === row.publisherId || link.githubId === row.ownerId)) || user.githubId === row.ownerId));
+  }
+
+  /** Starts editing a published mod's page: the page's file on the default branch, its pictures shown by EDGEmods. */
+  async startEdit(user: User, modId: string): Promise<Draft> {
+    const row = this.d.registry.get(modId);
+    if (!row) throw new PublishError('That mod is not on EDGEmods.', 404);
+    const existing = this.db.prepare('SELECT * FROM drafts WHERE user_id = ? AND repo_id = ?').get(user.id, row.repoId) as Row | undefined;
+    if (existing) {
+      const d = toDraft(existing);
+      if (d.data.editOf === modId) return d;
+      throw new PublishError('You have a draft for this repository already. Finish or discard it on Add a mod first.', 409);
+    }
+    const repo = await this.adminRepo(user, row.repoId);
+    const client = await this.client(repo);
+    let pagePath = 'README.md';
+    const manifestBytes = await client.file(repo.defaultBranch, MANIFEST_FILE);
+    try {
+      const m = manifestBytes ? JSON.parse(new TextDecoder().decode(manifestBytes)) : undefined;
+      if (typeof m?.page === 'string') pagePath = m.page;
+    } catch {
+      // The default branch's edgemods.json is broken: edit the README, as the format's default.
+    }
+    const bytes = await client.file(repo.defaultBranch, pagePath);
+    const text = bytes ? new TextDecoder().decode(bytes).slice(0, LIMITS.readmeBytes) : '';
+    const page = text.replace(PICTURE_LINK, (all, before: string, target: string, after: string) => {
+      const path = resolveInRepo(pagePath, target);
+      return path ? `${before}/mods/${modId}/images/${path}${after}` : all;
+    });
+    const data: DraftData = {
+      id: modId, name: modId, summary: '', type: 'other', tags: [], license: '', version: '', authorName: '', adult: false, gameVersion: '', links: {},
+      files: [], requirements: [], pageSource: pagePath === 'README.md' ? 'readme' : 'editor', hasReadme: pagePath === 'README.md',
+      defaultBranch: repo.defaultBranch, ownerLogin: repo.owner.login, ownerId: repo.owner.id, editOf: modId, pagePath,
+    };
+    const id = randomBytes(12).toString('base64url');
+    const at = this.now().toISOString();
+    this.db.prepare('INSERT INTO drafts (id, user_id, repo_id, repo, installation_id, data, page, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, user.id, repo.id, repo.fullName, repo.installationId, JSON.stringify(data), page, at, at);
+    return this.draft(user, id);
+  }
+
+  /** Commits the edited page and its new pictures to the default branch, and reads the mod again so it shows now. */
+  async saveEdit(user: User, draft: Draft, markdown: string): Promise<string> {
+    const modId = draft.data.editOf;
+    const pagePath = draft.data.pagePath;
+    if (!modId || !pagePath) throw new PublishError('This draft is not a page edit.');
+    const repo = await this.adminRepo(user, draft.repoId);
+    const dir = posix.dirname(pagePath);
+    const rel = (path: string): string => posix.relative(dir === '.' ? '' : dir, path) || path;
+    let page = markdown.replace(/\r\n/g, '\n').slice(0, LIMITS.readmeBytes);
+    const files: { path: string; bytes: Uint8Array }[] = [];
+    const prefix = `/publish/${draft.id}/images/`;
+    for (const r of this.db.prepare('SELECT name, bytes FROM draft_images WHERE draft_id = ?').all(draft.id) as Row[]) {
+      if (!page.includes(prefix + r.name)) continue;
+      files.push({ path: `${PAGE_IMAGES}/${r.name}`, bytes: r.bytes });
+      page = page.split(prefix + r.name).join(rel(`${PAGE_IMAGES}/${r.name}`));
+    }
+    // Pictures already in the repository were shown through EDGEmods; back to paths beside the page.
+    page = page.split(`/mods/${modId}/images/`).join('\u0000').replace(/\u0000([^\s)"'>]+)/g, (_all, path: string) => rel(decodeURIComponent(path)));
+    files.push({ path: pagePath, bytes: new TextEncoder().encode(page.endsWith('\n') ? page : `${page}\n`) });
+    const client = await this.client(repo);
+    const link = this.d.links.get(user.id);
+    const author = link ? { name: link.login, email: `${link.githubId}+${link.login}@users.noreply.github.com` } : undefined;
+    await client.commit(repo.defaultBranch, files, 'Update the mod page on EDGEmods', author);
+    this.db.prepare('DELETE FROM drafts WHERE id = ?').run(draft.id);
+    this.d.site.log(user.username ?? user.id, 'Edited a mod page', `${modId} in ${repo.fullName}`);
+    await this.indexNow(modId, await this.d.app.repoToken(repo.installationId, repo.id));
+    return modId;
+  }
+
+  /**
+   * The App's webhook (PW5): a release published, or a push to the default branch, in a repository on the registry.
+   * The mod is read again at once (a new release shows as soon as it passes; a page pushed shows now), and a new
+   * release's check starts. Repositories not on the registry are ignored.
+   */
+  async refresh(repoId: number, installationId: number, e: { fullName?: string; ownerLogin?: string; version?: string }): Promise<string | undefined> {
+    const row = this.d.registry.byRepoId(repoId);
+    if (!row) return undefined;
+    if (e.fullName && e.ownerLogin && e.fullName !== row.repo) this.d.registry.rename(row.modId, e.fullName, e.ownerLogin);
+    const token = await this.d.app.repoToken(installationId, repoId);
+    await this.indexNow(row.modId, token);
+    if (e.version && isVersion(e.version)) await this.d.startCheck(row.modId, e.version, token);
+    return row.modId;
+  }
+
   /** Drops a draft, and its draft release on GitHub with the files in it. */
   async discard(user: User, draft: Draft): Promise<void> {
     if (draft.releaseId) {
@@ -568,6 +663,17 @@ export class Publishing {
     }
     this.db.prepare('DELETE FROM drafts WHERE id = ?').run(draft.id);
   }
+}
+
+/** A markdown picture or an HTML img's src: the text before the address, the address, the text after. */
+const PICTURE_LINK = /(!\[[^\]]*\]\(\s*<?|<img\b[^>]*?\bsrc\s*=\s*["'])([^)\s"'<>]+)(\s*>?\)|["'])/gi;
+
+/** A picture's address in a page, as a path in the repository; undefined for one elsewhere, or that climbs out. */
+function resolveInRepo(pagePath: string, target: string): string | undefined {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith('//') || target.startsWith('#')) return undefined;
+  const dir = posix.dirname(pagePath);
+  const path = posix.normalize(target.startsWith('/') ? target.slice(1) : posix.join(dir === '.' ? '' : dir, target));
+  return !path || path.startsWith('..') || path.startsWith('/') ? undefined : path;
 }
 
 /** The version a new release would have: one up from what edgemods.json or the tags say, or 1.0.0. */

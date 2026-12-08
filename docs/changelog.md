@@ -16,6 +16,7 @@ How to keep it (the convention in every Edgemodders repo, 2026-10-19):
 
 - Add a mod, on the website: connect GitHub through the EDGEmods GitHub App (on the repositories you choose), pick a repository you administer, yours or an organisation's, fill in a short form, upload a card picture and your zips, write the mod page in an editor, and press Publish. EDGEmods commits `edgemods.json` and the page, makes the release, and lists the mod at once.
 - The mod page you write on EDGEmods is its own file, `edgemods/page.md`, separate from your README; or pick Use my README.
+- Edit the page: on your mod's page, open its page in the editor; saving commits it to your repository and the website shows it at once. A mod's page now comes from its repository's default branch, so a page you push shows without a new release.
 - A newly published mod shows at once, marked Checking files: download and install open once its files pass the check, malware scan included. If they do not, the page comes down.
 - EDGEmod Reviews, at /reviews: players who downloaded a mod can score it from 1 to 100, from 5 hours after their first download, and say why. A mod gets its score at its third review. Reviews can be edited, and the original and every edit stay public. Each reviewer has a page, and the Account page has My reviews. Reviews is in the main menu.
 - Scores everywhere a mod shows: every mod card has its score at the lower right of its picture, and a mod's page has it under the name. Either one opens the mod's reviews.
