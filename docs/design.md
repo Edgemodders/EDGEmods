@@ -19,6 +19,8 @@ EDGEmods is a mod website for Cyberpunk 2077 that hosts no mod files. Every mod 
 | 9 | The website runs behind a Node service that reads the database | Designed in a later step |
 | 10 | Users register and sign in with Auth0. The sign-in from the owner's TheLostRealms application is the template | See "Accounts" below |
 
+On 2026-12-07 the owner replaced goals 3 and 5: the registry lives in the website's database, a mod joins it when it is published (from the website or the extension), and its page shows at once while its files are checked. See "Publishing on the website".
+
 ## Mission
 
 EDGE brings modding to everyone, especially non-coders: easy, fun and fast. Sharing a mod today means a hosting site's upload forms, a page written in its markup, and screenshots uploaded one by one, repeated for each version. With EDGEmods, the mod's repository already is its page, and publishing a new version is one action in the editor.
@@ -29,7 +31,7 @@ EDGE brings modding to everyone, especially non-coders: easy, fun and fast. Shar
 | One action to publish | From a REDcode project: describe, add files and images, push, release, register |
 | The page comes from the repository | No second copy of the description to keep in step |
 | Everything the UI does, an assistant can do | Each feature ships in the UI and the MCP server together |
-| Open and inspectable | The registry is a public list in a public repository |
+| Open and inspectable | Every mod's source, files and page are in its public repository. The registry itself moved into the website's database on 2026-12-07 ("Publishing on the website") |
 
 ## The mod lifecycle (Decided)
 
@@ -60,7 +62,7 @@ One approval is enough (proposed, from GitHub's documentation): GitHub's sign-in
 
 **Decided:**
 
-- The registry lives in this repository. Publishing adds a mod by a pull request that adds the mod repository's URL.
+- ~~The registry lives in this repository. Publishing adds a mod by a pull request that adds the mod repository's URL.~~ Replaced on 2026-12-07: the registry lives in the website's database, and publishing adds a mod at once ("Publishing on the website"). The checks below run as the release check.
 - The merge checks are a chain of steps; each can pass, fail, or add tags. The pull request merges automatically when all pass.
 - **At launch:** the structure checks and a binary and malware step.
 - **Soon after:** an agent review of the repository's content. It adds tags such as NSFW to the EDGEmods database, and fails the pull request for clearly illegal content (to be defined by the owner).
@@ -81,6 +83,63 @@ One approval is enough (proposed, from GitHub's documentation): GitHub's sign-in
 | Where an update is checked | The server does not scan. EDGEmods' own workflow, `release-check`, checks the release: the same steps as the merge checks, downloads and ClamAV included, on a GitHub-hosted runner, with the mod found through its registry file. It sends the result, passing or failing, to the server, signed with a shared secret. Until it passes, the website keeps showing the previous release; players never see an unchecked one. **Built 2026-12-04** (the owner's go-ahead that day, [the registry](registry.html#the-release-check)): the index rebuild starts it for each release the server names as unchecked when it takes the index. The `repository_dispatch` event `release-check` also starts it, for the webhook (R3g) later. It also runs on a PC, for the PC's own site | One scanner setup for new mods and updates, and strangers' files never touch the server |
 | Scanning in the mod's own build | The shared build workflow also runs ClamAV before it makes a release, as an early warning for the modder. It is not a merge check: the modder controls that workflow | The modder hears first; EDGEmods still checks for itself |
 | Removal | A repository that is deleted or taken down drops off the website on the next pass; the registry file stays as history | |
+
+## Publishing on the website (Decided, the owner, 2026-12-07)
+
+The owner asked for an **Add a mod** button on the website: a short page that puts an existing GitHub repository on EDGEmods, does the git work itself, and asks only for what it needs. The owner decided on 2026-12-07:
+
+| # | Decision |
+|---|---|
+| 1 | **The registry lives in the website's database (`site.db`), not in the EDGEmods repository.** No publish pull request, no `registry/` folder. This replaces goals 3 and 5 and the Decided bullets under "The registry and its checks" about a pull request |
+| 2 | **A new mod shows at once**, marked **New: checking files**. Download and Install stay off until its release passes the release check (malware scan included). If the check fails, the page comes down and the modder is told why |
+| 3 | **The mod page is its own file in the repository**, `edgemods/page.md`, written in a simple editor on the website. The modder can pick **Use my README** instead. Saving the page commits it, and the website shows it at once |
+| 4 | **A GitHub App, not `public_repo`.** The modder installs the EDGEmods GitHub App on the repositories they choose; EDGEmods can write to those only. It replaces the OAuth scopes in "Publishing, step by step" for the extension too |
+| 5 | Build it, then the owner gives feedback from using it. The details below are Claude's, marked **Proposed (built)** until the owner says otherwise |
+
+The extension's Publish button (from REDcode) stays, and calls the same server API when it is built.
+
+### How it works (Proposed (built), 2026-12-07)
+
+| Step | The modder | EDGEmods |
+|---|---|---|
+| 1. Connect GitHub | On **Add a mod**, clicks **Connect GitHub** and approves the EDGEmods App | Links the GitHub account to the EDGEmods account. A person who signs in with GitHub must connect the same GitHub account. Google and email accounts can publish too, once they connect GitHub |
+| 2. Pick the repository | Picks one from the list, or **Give EDGEmods access to a repository**, which opens GitHub's install page for the App | Lists the repositories where the App is installed and the person is an admin. An organisation's repository works when an organisation admin installed the App and the person is an admin of the repository |
+| 3. Describe it | Mod id, name, summary, type, tags, license, version, author name, adult, game version, links | Fills in what it can from the repository (its name, description, license, topics, the GitHub name). Checks each field with the format's rules |
+| 4. Card image | Uploads a picture; the page crops it to 2:1 in the browser | Checks it is a real PNG, JPEG or WebP, 2:1, at least 640 × 320, up to 5 MB |
+| 5. Files | Uploads zips, or picks files from the repository's existing releases, and gives each a role, a title and a note | Puts them in a **draft release** on GitHub at once, so big files never wait on EDGEmods' disk for long. A draft release is invisible to everyone but the repository's admins |
+| 6. Requirements | Picks EDGEmods mods (with a version) or adds outside links | Checks each EDGEmods mod and version exists |
+| 7. The page | Writes it in the editor, or ticks **Use my README** | Shows it as the website will |
+| 8. Publish | Clicks Publish | In one commit on the default branch: `edgemods.json`, the card image (`images/`), and `edgemods/page.md` with its pictures (`edgemods/images/`). Then the draft release becomes the release `v<version>` at that commit. The mod joins the registry, the website reads it at once, and the release check starts |
+
+Until Publish, everything is a **draft** in `site.db`, one per person and repository; it can be left and finished later.
+
+**Ownership.** Only an admin of the repository can publish it or change its page, checked with GitHub each time with the person's own GitHub sign-in. The registry records the repository's numeric id and its owner's (a person or an organisation), and the EDGEmods account that published it.
+
+**Updates.** A new version is still a GitHub release tagged `v<version>` whose commit has the matching `edgemods.json`, made any way the modder likes (a CI workflow too). EDGEmods hears of it from the App's webhook at once, or from the hourly index rebuild, and runs the release check. **Edit page** on the mod's page opens the editor again; saving commits `edgemods/page.md`.
+
+**The page from the default branch.** A mod's page now comes from the repository's default branch, not from the newest release's tag, so a saved page shows at once. The card, gallery and everything else still come from the newest release.
+
+**The registry's uses**, now served by the website to EDGEmods' own workflows, signed with `EDGEMODS_CHECKS_SECRET`:
+
+| Who | What it asks |
+|---|---|
+| The index rebuild (`index.yml`) | Every mod in the registry |
+| The release check | The mod being checked, and the mods its requirements name |
+| An admin on the server | `edgemods-registry` adds, lists and removes entries by hand |
+
+**The release check, started by the website.** On Publish and on the App's release webhook. Where it runs is a setting, `EDGEMODS_RELEASE_CHECK`: `github` starts `release-check.yml` on GitHub's runner (the live site), `local` runs it on the same machine (a PC, without a malware scan unless ClamAV is there), `off` leaves it to the hourly rebuild.
+
+**Not in this first build:** creating a brand-new repository from the website (the extension does that for REDcode projects), a gallery editor, editing the files of a published release, and the MCP tools for publishing (they come with the extension's Publish).
+
+### Slices (Proposed (built))
+
+| Slice | Builds |
+|---|---|
+| PW1 | The registry in `site.db`: the table, the signed lookup for workflows, the indexer and the release check reading it, `edgemods-registry`; the `registry/` folder and the publish pull request's checks retired |
+| PW2 | The GitHub App: the App's own sign-in and tokens, Connect GitHub, the Account page |
+| PW3 | Add a mod: drafts, the form, the card, files in a draft release, requirements, the page editor, Publish |
+| PW4 | New: checking files: the mod shows at once, downloads wait for the check, a failed check takes it down and says why on My mods |
+| PW5 | Edit page, the page from the default branch, the App's webhook |
 
 ## A mod's repository
 
