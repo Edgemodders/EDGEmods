@@ -1,6 +1,7 @@
 // The service's settings, from the environment (on the server: /etc/edgemods.env). Every setting has a default
 // that runs on a developer's PC.
 
+import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 export interface Config {
@@ -35,6 +36,34 @@ export interface Config {
   downloads: DownloadConfig;
   /** Admins' email addresses, lower case. An email counts only once Auth0 has verified it. */
   admins: string[];
+  /** The EDGEmods GitHub App, for publishing on the website (docs/github-app-setup.md). Unset: Add a mod says so. */
+  githubApp?: GitHubAppConfig;
+  /** What stops the GitHub App from working, as sentences: empty when it is on, or when nothing about it is set. */
+  githubAppProblems: string[];
+  /**
+   * Where the release check runs when a mod is published or gets a release (docs/design.md, "Publishing on the
+   * website"): `github` starts release-check.yml with EDGEMODS_DISPATCH_TOKEN, `local` runs it on this machine,
+   * `off` leaves it to the hourly index rebuild.
+   */
+  releaseCheck: 'github' | 'local' | 'off';
+  /** A token that may start EDGEmods' release-check.yml (Actions: read and write on Edgemodders/EDGEmods). */
+  dispatchToken?: string;
+  /** The largest file a modder uploads on Add a mod, in bytes (EDGEMODS_UPLOAD_MAX_MB; 2048, GitHub's limit). */
+  uploadMax: number;
+  /** ClamAV for a release check on this machine (EDGEMODS_RELEASE_CHECK=local). Unset: the check runs without a scan. */
+  clamscan?: string;
+}
+
+export interface GitHubAppConfig {
+  /** The App's name in its address, github.com/apps/<slug>. */
+  slug: string;
+  /** For the App's own sign-in (its user tokens) and its JSON Web Tokens. */
+  clientId: string;
+  clientSecret: string;
+  /** The App's private key, PEM, read from EDGEMODS_GITHUB_APP_PRIVATE_KEY_FILE. */
+  privateKey: string;
+  /** Signs the App's webhook deliveries (PW5). Unset: webhooks are refused. */
+  webhookSecret?: string;
 }
 
 export interface DownloadConfig {
@@ -88,6 +117,57 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ...authConfig(env),
     admins: (env.EDGEMODS_ADMINS ?? '').split(/[,\s]+/).map((e) => e.trim().toLowerCase()).filter(Boolean),
     downloads: downloadConfig(env),
+    ...githubAppConfig(env),
+    releaseCheck: releaseCheckMode(env.EDGEMODS_RELEASE_CHECK),
+    dispatchToken: env.EDGEMODS_DISPATCH_TOKEN || undefined,
+    uploadMax: uploadMax(env.EDGEMODS_UPLOAD_MAX_MB),
+    clamscan: env.EDGEMODS_CLAMSCAN || undefined,
+  };
+}
+
+function releaseCheckMode(value: string | undefined): Config['releaseCheck'] {
+  const mode = (value ?? 'off').trim() || 'off';
+  if (mode !== 'github' && mode !== 'local' && mode !== 'off') throw new Error(`EDGEMODS_RELEASE_CHECK is github, local or off, not ${mode}`);
+  return mode;
+}
+
+function uploadMax(value: string | undefined): number {
+  const mb = Number(value ?? 2048);
+  if (!(mb >= 1 && mb <= 2048)) throw new Error(`EDGEMODS_UPLOAD_MAX_MB is from 1 to 2048 (GitHub's limit for a release file): ${value}`);
+  return Math.floor(mb * 1024 * 1024);
+}
+
+function githubAppConfig(env: NodeJS.ProcessEnv): { githubApp?: GitHubAppConfig; githubAppProblems: string[] } {
+  const get = (name: string): string => (env[name] ?? '').trim();
+  const needed = {
+    EDGEMODS_GITHUB_APP_SLUG: get('EDGEMODS_GITHUB_APP_SLUG'),
+    EDGEMODS_GITHUB_APP_CLIENT_ID: get('EDGEMODS_GITHUB_APP_CLIENT_ID'),
+    EDGEMODS_GITHUB_APP_CLIENT_SECRET: get('EDGEMODS_GITHUB_APP_CLIENT_SECRET'),
+    EDGEMODS_GITHUB_APP_PRIVATE_KEY_FILE: get('EDGEMODS_GITHUB_APP_PRIVATE_KEY_FILE'),
+  };
+  const missing = Object.entries(needed).filter(([, v]) => !v).map(([k]) => k);
+  if (missing.length === Object.keys(needed).length) return { githubAppProblems: [] };
+  const problems = missing.map((k) => `${k} is not set, so publishing on the website is off.`);
+  if (needed.EDGEMODS_GITHUB_APP_SLUG && !/^[a-z0-9-]{1,64}$/.test(needed.EDGEMODS_GITHUB_APP_SLUG)) problems.push('EDGEMODS_GITHUB_APP_SLUG is not an App\'s name in its address (github.com/apps/<slug>), so publishing on the website is off.');
+  let privateKey = '';
+  if (needed.EDGEMODS_GITHUB_APP_PRIVATE_KEY_FILE) {
+    try {
+      privateKey = readFileSync(needed.EDGEMODS_GITHUB_APP_PRIVATE_KEY_FILE, 'utf8');
+    } catch {
+      problems.push('EDGEMODS_GITHUB_APP_PRIVATE_KEY_FILE cannot be read, so publishing on the website is off.');
+    }
+    if (privateKey && !/-----BEGIN (RSA )?PRIVATE KEY-----/.test(privateKey)) problems.push('EDGEMODS_GITHUB_APP_PRIVATE_KEY_FILE is not a private key (.pem), so publishing on the website is off.');
+  }
+  if (problems.length) return { githubAppProblems: problems };
+  return {
+    githubApp: {
+      slug: needed.EDGEMODS_GITHUB_APP_SLUG,
+      clientId: needed.EDGEMODS_GITHUB_APP_CLIENT_ID,
+      clientSecret: needed.EDGEMODS_GITHUB_APP_CLIENT_SECRET,
+      privateKey,
+      webhookSecret: get('EDGEMODS_GITHUB_APP_WEBHOOK_SECRET') || undefined,
+    },
+    githubAppProblems: get('EDGEMODS_GITHUB_APP_WEBHOOK_SECRET') ? [] : ['EDGEMODS_GITHUB_APP_WEBHOOK_SECRET is not set: publishing works; new releases show at the hourly index instead of at once.'],
   };
 }
 

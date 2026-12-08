@@ -50,6 +50,9 @@ export interface PageMeta {
   site?: 'reviews';
   /** Leave out of search engines. */
   noindex?: boolean;
+  /** More of the site's own scripts and stylesheets, for this page only (Add a mod's editor). */
+  scripts?: string[];
+  styles?: string[];
 }
 
 export const ICON = {
@@ -103,7 +106,7 @@ function accountMenu(ctx: PageContext): Html {
       <a href="/me?tab=likes">Liked mods</a>
       <a href="/me?tab=downloads">Downloaded mods</a>
       <a href="/me?tab=reviews">My reviews</a>
-      <a href="/me?tab=mods">${v.github ? 'My mods' : 'Publishing'}</a>
+      <a href="/me?tab=mods">My mods</a>
       <a href="/me?tab=settings">Settings</a>
       ${v.admin ? html`<a href="/admin">Admin</a>` : ''}
       <form method="post" action="/auth/signout"><button type="submit">Sign out</button></form>
@@ -130,7 +133,7 @@ function header(ctx: PageContext, meta: PageMeta): Html {
     ['/mods', 'Browse', 'browse'],
     ['/mods?sort=new', 'New', 'new'],
     ['/reviews', 'Reviews', 'reviews'],
-    ['/publish', 'Publish', 'publish'],
+    ['/publish', 'Add a mod', 'publish'],
   ];
   return html`<header class="bar"><div class="wrap">
   <a class="logo" href="/"><span class="dot"></span>EDGE<span>mods</span></a>
@@ -160,14 +163,16 @@ ${meta.noindex ? html`<meta name="robots" content="noindex">` : html`<link rel="
 <meta property="og:type" content="website">
 ${meta.image ? html`<meta property="og:image" content="${ctx.publicUrl}${meta.image}"><meta name="twitter:card" content="summary_large_image">` : ''}
 <link rel="icon" type="image/png" href="/assets/icon.png">
+${(meta.styles ?? []).map((s) => html`<link rel="stylesheet" href="${s}?v=${ctx.assetVersion}">`)}
 <link rel="stylesheet" href="/assets/site.css?v=${ctx.assetVersion}">
+${(meta.scripts ?? []).map((s) => html`<script src="${s}?v=${ctx.assetVersion}" defer></script>`)}
 <script src="/assets/site.js?v=${ctx.assetVersion}" defer></script>
 </head>
 <body>
 ${header(ctx, meta)}
 ${body}
 <footer class="wrap"><span>EDGEMODS · THE EDGE MOD REGISTRY FOR CYBERPUNK 2077</span>
-  <nav><a href="/publish">Publish</a><a href="https://edgemodders.github.io/EDGEmods/">Docs</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
+  <nav><a href="/publish">Add a mod</a><a href="https://edgemodders.github.io/EDGEmods/">Docs</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
   <span>Mods live in their authors' repositories. Not affiliated with CD Projekt RED.</span></footer>
 </body>
 </html>`;

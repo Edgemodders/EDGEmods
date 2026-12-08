@@ -22,6 +22,9 @@ export async function startServer(config: Config): Promise<{ server: Server; clo
     const s = app.listen(config.port, config.host, () => resolve(s));
     s.once('error', reject);
   });
+  // The address a release check run on this machine records its result at (EDGEMODS_RELEASE_CHECK=local).
+  const address = server.address();
+  if (address && typeof address === 'object') app.locals.localSite = `http://127.0.0.1:${address.port}`;
   const close = async (): Promise<void> => {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     catalog.close();

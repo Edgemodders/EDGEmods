@@ -68,7 +68,7 @@ describe('the deploy files', () => {
 describe('the index rebuild sends its index', () => {
   const SECRET = 'send-secret';
   let t;
-  before(async () => { t = await start({ indexSecret: SECRET }); });
+  before(async () => { t = await start({ indexSecret: SECRET, uncheckedNew: true }); });
   after(() => t.close());
   const send = (file, env) => promisify(execFile)(process.execPath, [join(ROOT, 'packages/indexer/bin/edgemods-index-send.mjs'), file, t.base], {
     env: { ...process.env, ...env },

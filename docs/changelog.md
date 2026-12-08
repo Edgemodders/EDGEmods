@@ -14,6 +14,9 @@ How to keep it (the convention in every Edgemodders repo, 2026-10-19):
 
 ### New
 
+- Add a mod, on the website: connect GitHub through the EDGEmods GitHub App (on the repositories you choose), pick a repository you administer, yours or an organisation's, fill in a short form, upload a card picture and your zips, write the mod page in an editor, and press Publish. EDGEmods commits `edgemods.json` and the page, makes the release, and lists the mod at once.
+- The mod page you write on EDGEmods is its own file, `edgemods/page.md`, separate from your README; or pick Use my README.
+- A newly published mod shows at once, marked Checking files: download and install open once its files pass the check, malware scan included. If they do not, the page comes down.
 - EDGEmod Reviews, at /reviews: players who downloaded a mod can score it from 1 to 100, from 5 hours after their first download, and say why. A mod gets its score at its third review. Reviews can be edited, and the original and every edit stay public. Each reviewer has a page, and the Account page has My reviews. Reviews is in the main menu.
 - Scores everywhere a mod shows: every mod card has its score at the lower right of its picture, and a mod's page has it under the name. Either one opens the mod's reviews.
 - Browse can sort by Highest rated and filter by Score: Favourable, Mixed, Unfavourable or Not rated yet.
@@ -41,6 +44,7 @@ How to keep it (the convention in every Edgemodders repo, 2026-10-19):
 
 ### Changed
 
+- The menu's Publish is now Add a mod.
 - A mod's page has two buttons: Mod manager, which opens your mod manager (EDGEdeck, or another that supports EDGEmods links) to install it with its requirements, and Manual download.
 - Page headers wear the EDGE banner's background: its grid and a yellow glow from the bottom left.
 - Scrollbars are thin yellow lines instead of the browser's own: the page's, the filters column's, and any box that scrolls.

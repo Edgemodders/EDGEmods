@@ -44,7 +44,11 @@ export function modPage(ctx: PageContext, catalog: Catalog, m: ModView, tab: Mod
         </div>
       </div>
       <aside class="side">
-        <div class="panel"><div class="actions">${who
+        <div class="panel"><div class="actions">${m.checking
+          ? html`<p class="label">New: checking files</p>
+                 <p class="gate">EDGEmods is checking this mod's files: what they contain, and a malware scan. Download and install open once the check passes, usually in a few minutes.</p>
+                 ${likeButton(ctx, m.id, m.likes, ' wide')}`
+          : who
           ? html`${ctx.embed
               ? html`<a class="btn go" href="${managerLink(m.id, shown.version)}" title="Installs it with its requirements through EDGEdeck">${ICON.box} Install</a>`
               : html`<a class="btn go" href="${managerLink(m.id, shown.version)}" title="Opens your mod manager: EDGEdeck, or another that supports EDGEmods links">${ICON.box} Mod manager</a>`}
@@ -144,7 +148,7 @@ const ROLE_WORDS: Record<ReleaseFile['role'], string> = { required: 'Required', 
 function fileRow(ctx: PageContext, m: ModView, r: ReleaseView, f: ReleaseFile, names: Map<string, string>): Html {
   return html`<div class="file vfile"><span class="role">${f.role === 'choose-one' ? `One of ${f.group}` : ROLE_WORDS[f.role]}</span>
     <div><div class="t">${f.title ?? f.name}</div><div class="n">${f.name}</div></div>
-    <div class="sz">${bytes(f.size)}${ctx.viewer ? html`<br><a href="/download/${m.id}/${r.version}/${encodeURIComponent(f.name)}">Download</a>` : ''}</div>
+    <div class="sz">${bytes(f.size)}${ctx.viewer && !r.checking ? html`<br><a href="/download/${m.id}/${r.version}/${encodeURIComponent(f.name)}">Download</a>` : ''}</div>
     ${f.note ? html`<p class="note">${f.note}</p>` : ''}${fileNeeds(f, names)}</div>`;
 }
 
@@ -165,7 +169,7 @@ function filesPanel(ctx: PageContext, m: ModView, r: ReleaseView, names: Map<str
   const optional = r.files.filter((f) => f.role === 'optional');
   const block = (title: string, hint: string, files: ReleaseFile[]): Html =>
     html`<div class="panel filegroup"><p class="label">${title} <em>${hint}</em></p>${files.map((f) => fileRow(ctx, m, r, f, names))}</div>`;
-  return html`<p class="dim">Version ${r.version}, released ${date(r.publishedAt)}. ${ctx.viewer ? 'Install in VS Code to pick files and bring the requirements along.' : html`<a href="${signInHref(ctx)}">Sign in</a> to download or install.`}</p>
+  return html`<p class="dim">Version ${r.version}, released ${date(r.publishedAt)}. ${r.checking ? 'EDGEmods is checking these files; they download once the check passes.' : ctx.viewer ? 'Install in VS Code to pick files and bring the requirements along.' : html`<a href="${signInHref(ctx)}">Sign in</a> to download or install.`}</p>
     <div class="files">
       ${required.length ? block('Required', 'always installed', required) : ''}
       ${groups.map((g) => block(`Choose one: ${g}`, 'these replace each other, so only one is installed', r.files.filter((f) => f.group === g)))}
@@ -182,7 +186,7 @@ function versionsPanel(ctx: PageContext, m: ModView, names: Map<string, string>)
         <p class="label">What changed</p>${r.notesHtml ? html`<div class="readme notes">${raw(r.notesHtml)}</div>` : html`<p class="dim">The author wrote no notes for this version.</p>`}
         <p class="label">Files</p><div class="vfiles">${r.files.map((f) => fileRow(ctx, m, r, f, names))}</div>
         <p class="label">Requirements</p><p>${r.requirements.length ? r.requirements.map((q, i) => html`${i ? ' · ' : ''}${requirementWords(q, names)}`) : 'None'}</p>
-        ${ctx.viewer ? html`<a class="btn sm" href="${managerLink(m.id, r.version)}">${ctx.embed ? (r.version === m.shown.version ? 'Install' : 'Install this version') : r.version === m.shown.version ? 'Mod manager' : 'This version in a mod manager'}</a>` : html`<a class="btn sm" href="${signInHref(ctx)}">Sign in to download or install</a>`}
+        ${r.checking ? html`<p class="dim">Being checked: download and install open once the check passes.</p>` : ctx.viewer ? html`<a class="btn sm" href="${managerLink(m.id, r.version)}">${ctx.embed ? (r.version === m.shown.version ? 'Install' : 'Install this version') : r.version === m.shown.version ? 'Mod manager' : 'This version in a mod manager'}</a>` : html`<a class="btn sm" href="${signInHref(ctx)}">Sign in to download or install</a>`}
       </div></details>`)}</div>`;
 }
 

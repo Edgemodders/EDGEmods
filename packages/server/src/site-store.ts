@@ -5,6 +5,8 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { GITHUB_LINKS_MIGRATION } from './github-links.js';
+import { DRAFTS_MIGRATION } from './publish.js';
 import { REGISTRY_MIGRATION } from './registry.js';
 import { recomputeScore, REVIEW_REPORTS_MIGRATION, REVIEWS_MIGRATION } from './reviews.js';
 
@@ -147,6 +149,10 @@ const MIGRATIONS = [
   REVIEW_REPORTS_MIGRATION,
   // PW1: the registry, moved here from the EDGEmods repository (docs/design.md, "Publishing on the website").
   REGISTRY_MIGRATION,
+  // PW2: GitHub accounts connected for publishing.
+  GITHUB_LINKS_MIGRATION,
+  // PW3: Add a mod's drafts.
+  DRAFTS_MIGRATION,
 ];
 
 export const REPORT_REASONS = {

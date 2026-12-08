@@ -66,6 +66,8 @@ export interface ReleaseView {
   requirements: Requirement[];
   size: number;
   check?: { ok: boolean; checkedAt: string; downloads: DownloadCheck[] };
+  /** Not checked yet: shown on a new mod's page, with nothing to download until it passes. */
+  checking: boolean;
 }
 
 export interface Card {
@@ -83,6 +85,8 @@ export interface Card {
   runsCode: boolean;
   /** The shown release has a file that is REDnode packages only, so REDnode's in-game browser can install it. */
   inGame: boolean;
+  /** A new mod whose release is still being checked: it shows, and nothing downloads yet. */
+  checking: boolean;
   card: string;
   likes: number;
   downloads: number;
@@ -324,14 +328,20 @@ export class Catalog {
    * override applied; every query uses it, never `adult`.
    */
   private shownSql(): string {
-    const passed = this.options.showUnchecked
+    // Each release's check: 1 passed, 0 failed, NULL not checked yet. A mod with no passing release shows its releases
+    // still being checked, as "New: checking files", with nothing to download (docs/design.md, "Publishing on the
+    // website"); once one passes, only passing releases show.
+    const state = this.options.showUnchecked
       ? '1'
-      : 'EXISTS (SELECT 1 FROM site.release_checks c WHERE c.mod_id = r.mod_id AND c.version = r.version AND c.ok = 1)';
-    return `WITH visible AS (
-        SELECT r.*, ROW_NUMBER() OVER (PARTITION BY r.mod_id ORDER BY r.prerelease, r.rank) AS pick
-        FROM releases r WHERE ${passed}
+      : '(SELECT c.ok FROM site.release_checks c WHERE c.mod_id = r.mod_id AND c.version = r.version)';
+    return `WITH checked AS (
+        SELECT r.*, ${state} AS check_state FROM releases r
+      ), visible AS (
+        SELECT k.*, (k.check_state IS NULL) AS checking, ROW_NUMBER() OVER (PARTITION BY k.mod_id ORDER BY k.prerelease, k.rank) AS pick
+        FROM checked k WHERE k.check_state = 1
+          OR (k.check_state IS NULL AND NOT EXISTS (SELECT 1 FROM checked p WHERE p.mod_id = k.mod_id AND p.check_state = 1))
       ), shown AS (
-        SELECT m.*, v.version, v.size, v.published_at AS shown_at, v.requirements AS reqs,
+        SELECT m.*, v.version, v.size, v.published_at AS shown_at, v.requirements AS reqs, v.checking,
           EXISTS (SELECT 1 FROM site.release_checks c, json_each(c.downloads) d
                   WHERE c.mod_id = m.id AND c.version = v.version AND json_array_length(d.value, '$.contents.runsCode') > 0) AS runs_code,
           EXISTS (SELECT 1 FROM site.release_checks c, json_each(c.downloads) d
@@ -571,10 +581,28 @@ export class Catalog {
     return new Map(rows.map((r) => [r.id, r.name]));
   }
 
-  /** Every release of a mod that shows, newest first, with its files and requirements: for install plans. */
+  /** Every release of a mod that shows and has passed its check, newest first: for install plans. */
   releasesOf(id: string): { name: string; adult: boolean; releases: ReleaseView[] } | undefined {
     const mod = this.mod(id);
-    return mod && { name: mod.name, adult: mod.adult, releases: mod.releases };
+    const releases = mod?.releases.filter((r) => !r.checking) ?? [];
+    return mod && releases.length ? { name: mod.name, adult: mod.adult, releases } : undefined;
+  }
+
+  /** A writable connection to index.db, for putting one mod in at once (indexOne); the caller closes it. */
+  writable(): DatabaseSync {
+    const db = new DatabaseSync(this.indexPath);
+    db.exec('PRAGMA busy_timeout = 5000');
+    return db;
+  }
+
+  /** Why a mod is not in the index, from its last read (the indexer's problems). */
+  problems(id: string): { version?: string; message: string }[] {
+    return (this.db.prepare('SELECT version, message FROM problems WHERE mod_id = ?').all(id) as Row[]).map((r) => ({ version: r.version ?? undefined, message: r.message }));
+  }
+
+  /** Whether the index has a mod at all, showing or not. */
+  has(id: string): boolean {
+    return Boolean(this.db.prepare('SELECT 1 FROM mods WHERE id = ?').get(id));
   }
 
   /** An image EDGEmods may serve for a mod that shows: the repository and the tag to read it at. */
@@ -606,6 +634,7 @@ function toCard(r: Row): Card {
     adult: Boolean(r.adult_now ?? r.adult),
     runsCode: Boolean(r.runs_code),
     inGame: Boolean(r.in_game),
+    checking: Boolean(r.checking),
     card: r.card,
     likes: r.likes ?? 0,
     downloads: r.downloads ?? 0,
@@ -626,6 +655,7 @@ function toRelease(r: Row): ReleaseView {
     files: JSON.parse(r.files),
     requirements: JSON.parse(r.requirements),
     size: r.size,
+    checking: Boolean(r.checking),
     ...(r.check_ok === null || r.check_ok === undefined
       ? {}
       : { check: { ok: Boolean(r.check_ok), checkedAt: r.checked_at, downloads: JSON.parse(r.check_downloads) } }),

@@ -21,3 +21,8 @@ data/
 
 # the extension's icons, copied from the brand sources by its build
 extensions/edgemods/images/
+
+# the mod page editor, bundled by packages/server/build-editor.mjs
+packages/server/public/editor.js
+packages/server/public/editor.css
+packages/server/public/editor-dark.css

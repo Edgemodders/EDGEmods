@@ -194,7 +194,44 @@ async function readMod(mod: RegistryMod, github: IndexGitHub, problems: Problem[
   return { id: mod.id, repo, latest, releases: usable, pageHtml: page.html, images };
 }
 
+/**
+ * Reads one mod and puts it in an existing index in place of what the index had for it (the website does this when a
+ * mod is published or gets a release, so it shows at once). A mod that cannot be read leaves the index, with its
+ * problems recorded. `db` is a writable connection to index.db.
+ */
+export async function indexOne(db: DatabaseSync, mod: RegistryMod, github: IndexGitHub, now: () => Date = () => new Date()): Promise<{ indexed: boolean; problems: Problem[] }> {
+  const problems: Problem[] = [];
+  let record: ModRecord | undefined;
+  try {
+    record = await readMod(mod, github, problems);
+  } catch (err) {
+    problems.push({ mod: mod.id, message: `It could not be read: ${err instanceof Error ? err.message : String(err)}` });
+  }
+  db.exec('BEGIN');
+  try {
+    for (const table of ['releases', 'images', 'problems']) db.prepare(`DELETE FROM ${table} WHERE mod_id = ?`).run(mod.id);
+    db.prepare('DELETE FROM mods WHERE id = ?').run(mod.id);
+    db.prepare('DELETE FROM mods_search WHERE id = ?').run(mod.id);
+    insertRecords(db, record ? [record] : [], problems, now().toISOString());
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+  return { indexed: Boolean(record), problems };
+}
+
 function write(db: DatabaseSync, records: ModRecord[], problems: Problem[], meta: { registryRef?: string; builtAt: string }): void {
+  const insertMeta = db.prepare('INSERT INTO meta VALUES (?, ?)');
+  db.exec('BEGIN');
+  insertRecords(db, records, problems, meta.builtAt);
+  insertMeta.run('schemaVersion', String(INDEX_SCHEMA_VERSION));
+  insertMeta.run('builtAt', meta.builtAt);
+  if (meta.registryRef) insertMeta.run('registryRef', meta.registryRef);
+  db.exec('COMMIT');
+}
+
+function insertRecords(db: DatabaseSync, records: ModRecord[], problems: Problem[], indexedAt: string): void {
   const insertMod = db.prepare(`INSERT INTO mods VALUES (:id, :name, :summary, :author_name, :owner_login, :owner_id, :repo, :repo_id, :type, :tags,
     :license, :adult, :latest, :first_published, :last_updated, :card, :gallery, :page_html, :links, :credits, :indexed_at)`);
   const insertRelease = db.prepare(`INSERT INTO releases VALUES (:mod_id, :version, :tag, :rank, :prerelease, :published_at, :game_version, :notes_html,
@@ -202,9 +239,7 @@ function write(db: DatabaseSync, records: ModRecord[], problems: Problem[], meta
   const insertImage = db.prepare('INSERT INTO images VALUES (?, ?, ?, ?)');
   const insertSearch = db.prepare('INSERT INTO mods_search VALUES (?, ?, ?, ?, ?)');
   const insertProblem = db.prepare('INSERT INTO problems VALUES (?, ?, ?)');
-  const insertMeta = db.prepare('INSERT INTO meta VALUES (?, ?)');
 
-  db.exec('BEGIN');
   for (const r of records) {
     const m = r.latest.manifest;
     const dates = r.releases.map((x) => x.release.publishedAt).filter((d): d is string => Boolean(d)).sort();
@@ -229,7 +264,7 @@ function write(db: DatabaseSync, records: ModRecord[], problems: Problem[], meta
       page_html: r.pageHtml,
       links: JSON.stringify(m.links ?? {}),
       credits: JSON.stringify(m.credits ?? []),
-      indexed_at: meta.builtAt,
+      indexed_at: indexedAt,
     });
     r.releases.forEach((x, rank) => {
       const assets = new Map(x.release.assets.map((a) => [a.name, a]));
@@ -257,10 +292,6 @@ function write(db: DatabaseSync, records: ModRecord[], problems: Problem[], meta
     insertSearch.run(r.id, m.name, m.summary, (m.tags ?? []).join(' '), m.author.name);
   }
   for (const p of problems) insertProblem.run(p.mod, p.version ?? null, p.message);
-  insertMeta.run('schemaVersion', String(INDEX_SCHEMA_VERSION));
-  insertMeta.run('builtAt', meta.builtAt);
-  if (meta.registryRef) insertMeta.run('registryRef', meta.registryRef);
-  db.exec('COMMIT');
 }
 
 /** What a player downloads by default: the required files and the first file of each choose-one group. */

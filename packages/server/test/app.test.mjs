@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { ftsQuery } from '../dist/index.js';
-import { PNG, sign, start } from './helpers.mjs';
+import { fakeTenant, PNG, sign, signIn, start } from './helpers.mjs';
 
 describe('as a visitor', () => {
   let t;
@@ -205,6 +205,30 @@ describe('moderation, adult opt-in and check results', () => {
       const older = JSON.stringify({ mod: 'unchecked', version: '1.0.0', ok: false, checkedAt: '2026-10-01T00:00:00Z', downloads: [] });
       assert.equal((await post(sign(secret, older), older)).status, 204);
       assert.equal((await t.get('/mods/unchecked')).status, 200);
+    } finally {
+      await t.close();
+    }
+  });
+
+  test('a new mod with no check result shows at once, as checking, with nothing to download', async () => {
+    const tenant = fakeTenant();
+    const t = await start({ uncheckedNew: true, tenant });
+    try {
+      const { cards } = await t.json('/api/v1/mods');
+      assert.deepEqual(cards.filter((c) => c.checking).map((c) => c.id), ['unchecked']);
+      assert.match(await t.text('/mods'), /Checking files/);
+      const { cookie } = await signIn(t, tenant, { sub: 'google-oauth2|7', name: 'P', email: 'p@example.com', email_verified: true }, { method: 'google', username: 'player-seven' });
+      const page = await (await t.get('/mods/unchecked', { headers: { cookie } })).text();
+      assert.match(page, /New: checking files/);
+      assert.doesNotMatch(page, /Manual download/);
+      assert.doesNotMatch(page, /href="\/download\/unchecked/);
+      assert.equal((await t.get('/download/unchecked/1.0.0/unchecked-1.0.0.zip', { headers: { cookie } })).status, 404);
+      assert.equal((await t.get('/api/v1/mods/unchecked/install-plan')).status, 404);
+      // Once a check passes, it is an ordinary mod; a failed one takes it down.
+      t.site.recordCheck({ mod: 'unchecked', version: '1.0.0', ok: true, checkedAt: '2026-12-07T00:00:00Z', report: [], downloads: [] });
+      assert.equal((await t.json('/api/v1/mods/unchecked')).checking, false);
+      t.site.recordCheck({ mod: 'unchecked', version: '1.0.0', ok: false, checkedAt: '2026-12-07T01:00:00Z', report: [], downloads: [] });
+      assert.equal((await t.get('/mods/unchecked')).status, 404);
     } finally {
       await t.close();
     }

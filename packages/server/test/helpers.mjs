@@ -68,12 +68,17 @@ export async function testIndex(out, keep = MODS.map((m) => m.id)) {
   await buildIndex({ github: fakeGitHub(), mods: mods.filter((m) => keep.includes(m.id)), out });
 }
 
-/** Starts a test EDGEmods. Every release passes its checks except core-lib 1.3.0 (failed) and "unchecked" (none). */
-export async function start({ showUnchecked = false, viewer, checksSecret, indexSecret, fetchImage, tenant, tokens = true, admins = [], downloads = { mode: 'redirect', freeSpeed: 3 * 1024 * 1024 }, githubFetch } = {}) {
+/**
+ * Starts a test EDGEmods. Every release passes its checks except core-lib 1.3.0 (failed) and "unchecked": it failed an
+ * old check (2026-01-01), so it does not show; with `uncheckedNew` it has no result at all, like a mod just
+ * published, and shows as "New: checking files".
+ */
+export async function start({ showUnchecked = false, uncheckedNew = false, viewer, checksSecret, indexSecret, fetchImage, tenant, tokens = true, admins = [], downloads = { mode: 'redirect', freeSpeed: 3 * 1024 * 1024 }, githubFetch, githubApp, releaseCheck = 'off', dispatchToken } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'edgemods-server-'));
   const indexPath = join(dir, 'index.db');
   await testIndex(indexPath);
   const site = new SiteStore(join(dir, 'site.db'));
+  if (!uncheckedNew) site.recordCheck({ mod: 'unchecked', version: '1.0.0', ok: false, checkedAt: '2026-01-01T00:00:00Z', report: [], downloads: [] });
   for (const m of MODS.filter((x) => x.id !== 'unchecked')) {
     for (const v of Object.keys(m.versions)) {
       const ok = !(m.id === 'core-lib' && v === '1.3.0');
@@ -95,9 +100,12 @@ export async function start({ showUnchecked = false, viewer, checksSecret, index
     management: { domain: tenant.domain, clientId: 'mgmt-1', clientSecret: 'mgmt-secret' },
     ...(tokens ? { audience: API, extensionClientId: 'vscode-1', deviceClientId: 'rednode-1' } : {}),
   };
-  const config = { host: '127.0.0.1', port: 0, dataDir: dir, indexPath, publicUrl: 'https://edgemods.test', checksSecret, indexSecret, showUnchecked, imageMaxAge: 60, auth, authProblems: [], admins, downloads };
+  const config = {
+    host: '127.0.0.1', port: 0, dataDir: dir, indexPath, publicUrl: 'https://edgemods.test', checksSecret, indexSecret, showUnchecked, imageMaxAge: 60, auth, authProblems: [], admins, downloads,
+    githubApp: githubApp?.config, githubAppProblems: [], releaseCheck, dispatchToken, uploadMax: 50 * 1024 * 1024,
+  };
   const accounts = new Accounts(config, site, auth && new Auth0(auth, `${config.publicUrl}/auth/callback`, (url, init) => tenant.fetch(url, init)));
-  const app = createApp({ config, catalog, site, images, accounts, githubFetch, ...(viewer ? { viewer: () => viewer } : {}) });
+  const app = createApp({ config, catalog, site, images, accounts, githubFetch, ...(githubApp ? { githubAppFetch: githubApp.fetch } : {}), ...(viewer ? { viewer: () => viewer } : {}) });
   const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   return {

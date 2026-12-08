@@ -24,7 +24,7 @@ import { ACCOUNT_TABS, accountPage, deletedPage, NOTES, signInPage, welcomePage,
 import { browsePage, defaultSort, homePage } from './pages/browse.js';
 import { message, type PageContext, type Viewer } from './pages/layout.js';
 import { MOD_TABS, modPage, type ModTab } from './pages/mod.js';
-import { publishPage } from './pages/publish.js';
+import { publishRoutes } from './publish-routes.js';
 import { privacyPage, termsPage } from './pages/legal.js';
 import { resolvePlan } from './plan.js';
 import { Registry, toRegistered } from './registry.js';
@@ -45,6 +45,8 @@ export interface AppDeps {
   viewer?: (req: Request) => Viewer | undefined;
   /** For tests: stands in for GitHub when asking for a file's address (nginx downloads). */
   githubFetch?: Fetch;
+  /** For tests: stands in for GitHub behind the EDGEmods GitHub App (Add a mod). */
+  githubAppFetch?: typeof fetch;
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -80,6 +82,7 @@ export function createApp(deps: AppDeps): express.Express {
   const assetVersion = createHash('sha256')
     .update(readFileSync(join(PUBLIC, 'site.css')))
     .update(readFileSync(join(PUBLIC, 'site.js')))
+    .update(readFileSync(join(PUBLIC, 'publish.js')))
     .digest('hex')
     .slice(0, 10);
 
@@ -163,7 +166,6 @@ export function createApp(deps: AppDeps): express.Express {
     send(res, browsePage(ctxOf(req, query.q), query, catalog.search(query)));
   });
 
-  app.get('/publish', (req, res) => send(res, publishPage(ctxOf(req))));
   app.get('/privacy', (req, res) => send(res, privacyPage(ctxOf(req))));
   app.get('/terms', (req, res) => send(res, termsPage(ctxOf(req))));
 
@@ -695,7 +697,8 @@ export function createApp(deps: AppDeps): express.Express {
       return;
     }
     const m = catalog.mod(id);
-    const release = m && (!m.adult || user.adult) ? m.releases.find((r) => r.version === req.params.version) : undefined;
+    // A release still being checked shows on a new mod's page, but nothing of it downloads until it passes.
+    const release = m && (!m.adult || user.adult) ? m.releases.find((r) => r.version === req.params.version && !r.checking) : undefined;
     const file = release?.files.find((f) => f.name === req.params.file);
     if (!m || !release || !file) {
       if (accounts.viaToken(req)) res.status(404).json({ error: 'not-found' });
@@ -1287,6 +1290,13 @@ export function createApp(deps: AppDeps): express.Express {
       drop();
       if (!res.headersSent) next(err);
     });
+  });
+
+  // ---- Add a mod: Connect GitHub, drafts, Publish (src/publish-routes.ts) ----
+  publishRoutes(app, {
+    config, site, accounts, catalog, registry, ctxOf, send, refuse,
+    fetch: deps.githubAppFetch,
+    localSite: () => (app.locals.localSite as string | undefined) ?? `http://127.0.0.1:${config.port}`,
   });
 
   app.use('/api', (_req, res) => {

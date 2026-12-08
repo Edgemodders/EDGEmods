@@ -209,6 +209,30 @@ export class Accounts {
     return this.cookie(LOGIN_COOKIE, '', 0, '/auth');
   }
 
+  /** A short-lived cookie only this server can make, for another sign-in's state (Connect GitHub). */
+  sealedCookie(name: string, value: object, lifeMs: number, path: string): string {
+    const payload = Buffer.from(JSON.stringify({ ...value, until: this.now() + lifeMs })).toString('base64url');
+    return this.cookie(name, `${payload}.${this.mac(payload, name)}`, lifeMs, path);
+  }
+
+  openSealed<T extends object>(req: Request, name: string): T | undefined {
+    const [payload, mac] = (parseCookies(req.headers.cookie)[name] ?? '').split('.');
+    if (!payload || !mac) return undefined;
+    const expected = Buffer.from(this.mac(payload, name));
+    const given = Buffer.from(mac);
+    if (expected.length !== given.length || !timingSafeEqual(expected, given)) return undefined;
+    try {
+      const value = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as T & { until: number };
+      return value.until > this.now() ? value : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  clearCookie(name: string, path: string): string {
+    return this.cookie(name, '', 0, path);
+  }
+
   // ---- sessions ----
 
   /** Starts a session for a person; returns the Set-Cookie value. */
@@ -225,8 +249,8 @@ export class Accounts {
     return this.cookie(SESSION_COOKIE, '', 0, '/');
   }
 
-  private mac(payload: string): string {
-    return createHmac('sha256', this.auth0?.config.sessionSecret ?? '').update(`edgemods-login:${payload}`).digest('base64url');
+  private mac(payload: string, purpose = 'login'): string {
+    return createHmac('sha256', this.auth0?.config.sessionSecret ?? '').update(`edgemods-${purpose}:${payload}`).digest('base64url');
   }
 
   /** HttpOnly so no script reads it; SameSite=Lax so another site's form cannot carry it; Secure on https. */

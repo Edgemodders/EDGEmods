@@ -12,7 +12,7 @@
     "edgemods-registry": "bin/edgemods-registry.mjs"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node build-editor.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run build && node --test \"test/*.test.mjs\"",
     "start": "npm run build && node bin/edgemods-server.mjs"
@@ -24,11 +24,15 @@
     "@fontsource/chakra-petch": "5.3.0",
     "@fontsource/jetbrains-mono": "5.3.0",
     "@fontsource/rajdhani": "5.3.0",
+    "busboy": "1.6.0",
     "express": "5.2.1"
   },
   "devDependencies": {
+    "@toast-ui/editor": "3.2.2",
+    "@types/busboy": "1.5.4",
     "@types/express": "5.0.6",
     "@types/node": "^24.0.0",
+    "esbuild": "0.28.2",
     "typescript": "~5.9.3"
   },
   "engines": {

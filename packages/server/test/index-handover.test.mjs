@@ -20,7 +20,7 @@ const send = (t, body, { secret = SECRET, ts = Math.floor(Date.now() / 1000), ty
 
 describe('the index handover', () => {
   let t;
-  before(async () => { t = await start({ indexSecret: SECRET }); });
+  before(async () => { t = await start({ indexSecret: SECRET, uncheckedNew: true }); });
   after(() => t.close());
 
   const uploads = () => readdirSync(t.dir).filter((f) => f.startsWith('index.db.upload-'));
