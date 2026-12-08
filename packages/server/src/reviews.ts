@@ -159,9 +159,16 @@ export interface RecentQuery {
   tag?: string[];
   needs?: string[];
   nocode?: boolean;
+  /** newest (the default, by the newest revision), oldest, highest or lowest score. */
+  sort?: string;
   page?: number;
   size?: number;
 }
+
+/** The review lists' sorts as SQL on `reviews r`. */
+const ORDERS: Record<string, string> = { newest: 'r.updated_at DESC, r.id DESC', oldest: 'r.created_at, r.id', highest: 'r.score DESC, r.updated_at DESC, r.id DESC', lowest: 'r.score, r.updated_at DESC, r.id DESC' };
+// Own keys only: "constructor" and the like must not reach the SQL.
+const orderOf = (sort: string): string => (Object.hasOwn(ORDERS, sort) ? ORDERS[sort] : ORDERS.newest);
 
 /** A search box's words, at most 8: letters and digits only, so nothing else reaches LIKE. */
 export function searchWords(q: string): string[] {
@@ -208,16 +215,6 @@ export interface Score {
   bands: Record<Band, number>;
   /** The newest version's own score, from the reviews about it. */
   version?: { version: string; score: number | null; count: number };
-}
-
-/** A mod with a score, for the review home's tables. */
-export interface RatedMod {
-  id: string;
-  name: string;
-  type: string;
-  author: string;
-  count: number;
-  score: number;
 }
 
 /** What a mod is to the rules: its id, its author's GitHub id and its versions, newest first. */
@@ -432,9 +429,7 @@ export class Reviews {
 
   /** A mod's shown reviews. Sorts: newest (by the newest revision), oldest, highest, lowest. */
   forMod(mod: string, { sort = 'newest', version, page = 1 }: { sort?: string; version?: string; page?: number } = {}, adult = false) {
-    const orders: Record<string, string> = { newest: 'r.updated_at DESC, r.id DESC', oldest: 'r.created_at, r.id', highest: 'r.score DESC, r.updated_at DESC', lowest: 'r.score, r.updated_at DESC' };
-    // Own keys only: "constructor" and the like must not reach the SQL.
-    const order = Object.hasOwn(orders, sort) ? orders[sort] : orders.newest;
+    const order = orderOf(sort);
     return version
       ? this.list(`r.mod_id = ? AND r.status = 'shown' AND r.version = ?`, [mod, version], adult, { order, page, history: true })
       : this.list(`r.mod_id = ? AND r.status = 'shown'`, [mod], adult, { order, page, history: true });
@@ -446,7 +441,7 @@ export class Reviews {
    * the review's text, every word needed. With the filters column's counts, in reviews.
    */
   recent(query: RecentQuery = {}, adult = false): { total: number; page: number; pages: number; reviews: Review[]; facets: Facets; bands: Record<Band, number> } {
-    const { q = '', band = [], page = 1, size = REVIEWS_PAGE } = query;
+    const { q = '', band = [], page = 1, size = REVIEWS_PAGE, sort = 'newest' } = query;
     const filters: Filters = { type: query.type ?? [], tag: query.tag ?? [], needs: query.needs ?? [], nocode: query.nocode ?? false, adult };
     const own = (withBand: boolean): Clause => {
       const parts = ["r.status = 'shown'"];
@@ -465,7 +460,7 @@ export class Reviews {
     const pages = Math.max(1, Math.ceil(total / size));
     const at = Math.min(Math.max(1, page), pages);
     const rows = this.catalog.readNamed(`SELECT r.*, s.name AS mod_name, u.username FROM ${from} JOIN site.users u ON u.id = r.user_id ${where}
-      ORDER BY r.updated_at DESC, r.id DESC LIMIT ${size} OFFSET ${(at - 1) * size}`, all.params);
+      ORDER BY ${orderOf(sort)} LIMIT ${size} OFFSET ${(at - 1) * size}`, all.params);
     const noBand = this.catalog.filterClause(filters, undefined, own(false));
     const counted = this.catalog.readNamed(`SELECT CASE WHEN r.score >= 75 THEN 'good' WHEN r.score >= 50 THEN 'mixed' ELSE 'bad' END AS band, count(*) AS n
       FROM ${from} WHERE ${noBand.parts.join(' AND ')} GROUP BY band`, noBand.params);
@@ -505,13 +500,6 @@ export class Reviews {
     const rated = (this.catalog.readShown(`SELECT count(*) AS n FROM site.review_scores rs JOIN shown s ON s.id = rs.mod_id
       WHERE rs.count >= ? AND (? OR s.adult_now = 0)`, MIN_REVIEWS, a)[0] as Row).n as number;
     return { reviews: r.reviews, reviewers: r.reviewers, rated };
-  }
-
-  /** Mods with a score, highest first; between equal averages, the one with more reviews. */
-  topRated(adult = false, limit = 100): RatedMod[] {
-    return (this.catalog.readShown(`SELECT s.id, s.name, s.type, s.author_name AS author, rs.count, rs.total FROM site.review_scores rs JOIN shown s ON s.id = rs.mod_id
-      WHERE rs.count >= ? AND (? OR s.adult_now = 0) ORDER BY CAST(rs.total AS REAL) / rs.count DESC, rs.count DESC, s.name LIMIT ?`, MIN_REVIEWS, adult ? 1 : 0, limit) as Row[])
-      .map((r) => ({ id: r.id, name: r.name, type: r.type, author: r.author, count: r.count, score: average(r.total, r.count) }));
   }
 
   // ---- moderation (RV4) ----

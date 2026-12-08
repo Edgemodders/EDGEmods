@@ -5,17 +5,18 @@
   document.documentElement.classList.add('js');
 
   document.addEventListener('DOMContentLoaded', function () {
-    // Browse: the filters form submits itself; the Filters button opens it on small screens.
-    var form = document.getElementById('browse');
+    // Browse and EDGEmod Reviews: the filters form submits itself; the Filters button opens it on small screens. On
+    // the review pages the filters column is the form, and the search box and sort join it with form="facets".
+    var form = document.getElementById('browse') || document.querySelector('form[data-filters]');
     if (form) {
-      form.addEventListener('change', function (e) {
-        if (e.target.matches('input[type=checkbox], select')) {
+      document.addEventListener('change', function (e) {
+        if (e.target.form === form && e.target.matches('input[type=checkbox], select')) {
           var page = form.querySelector('input[name=page]');
           if (page) page.remove();
           form.requestSubmit();
         }
       });
-      var toggle = form.querySelector('.filters-toggle');
+      var toggle = document.querySelector('.filters-toggle');
       var facets = document.getElementById('facets');
       if (toggle && facets) {
         toggle.addEventListener('click', function () {

@@ -45,8 +45,8 @@ export interface PageMeta {
   /** An image for link previews (Discord, Reddit): a path on this site. */
   image?: string;
   /** Which navigation link is the current page. */
-  nav?: 'browse' | 'new' | 'publish' | 'reviews' | 'recent';
-  /** EDGEmod Reviews, the review site within the site: its own header and title. */
+  nav?: 'browse' | 'new' | 'publish' | 'reviews';
+  /** EDGEmod Reviews, the review site within the site: its name in the title. */
   site?: 'reviews';
   /** Leave out of search engines. */
   noindex?: boolean;
@@ -83,7 +83,7 @@ export function likeButton(ctx: PageContext, modId: string, count: number, extra
     <button class="like" type="submit" aria-pressed="${on ? 'true' : 'false'}" title="${on ? 'Unlike' : 'Like'}">${ICON.heart}${word(on)}${n}</button></form>`;
 }
 
-/** One group of filter boxes with their counts, as Browse and Recently reviewed show them. Empty groups are left out. */
+/** One group of filter boxes with their counts, as Browse and EDGEmod Reviews show them. Empty groups are left out. */
 export function facetBox(name: string, title: string, list: { value: string; label: string; count: number }[], selected: readonly string[], label: (value: string, label: string) => string): Html {
   if (!list.length) return html``;
   return html`<fieldset class="facet"><legend>${title}</legend>${list.map((f) => html`<label><input type="checkbox" name="${name}" value="${f.value}"${
@@ -113,21 +113,8 @@ function accountMenu(ctx: PageContext): Html {
     </div></details>`;
 }
 
-/** The header: the main site's, or EDGEmod Reviews' with its green Reviews mark and its own links. */
+/** The header on every page; EDGEmod Reviews adds its own sub-bar under it (pages/reviews.ts). */
 function header(ctx: PageContext, meta: PageMeta): Html {
-  if (meta.site === 'reviews') {
-    const nav: [string, string, PageMeta['nav'] | 'top' | 'mods'][] = [
-      ['/reviews', 'Reviews', 'reviews'],
-      ['/reviews/recent', 'Recently reviewed', 'recent'],
-      ['/reviews#top', 'Top rated', 'top'],
-      ['/mods', '← All mods', 'mods'],
-    ];
-    return html`<header class="bar rv"><div class="wrap">
-  <a class="logo" href="/reviews"><span class="dot"></span>EDGE<span>mod</span><b class="rv-sub">Reviews</b></a>
-  <nav aria-label="Reviews">${nav.map(([href, label, key]) => html`<a href="${href}"${key === meta.nav ? html` aria-current="page"` : ''}>${label}</a>`)}</nav>
-  <div class="account">${accountMenu(ctx)}</div>
-</div></header>`;
-  }
   const nav: [string, string, PageMeta['nav']][] = [
     // Browse already sorts by recently updated.
     ['/mods', 'Browse', 'browse'],

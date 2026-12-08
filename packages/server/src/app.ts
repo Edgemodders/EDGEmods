@@ -31,7 +31,8 @@ import { resolvePlan } from './plan.js';
 import { Registry, toRegistered } from './registry.js';
 import { HIDDEN_WORDS, isReviewReportReason, PROBLEMS, Reviews, type Band, type ModRef, type Problem, type RecentQuery } from './reviews.js';
 import {
-  modReviewsPage, recentPage, REVIEW_NOTES, REVIEW_SORTS, reviewerPage, reviewPage, reviewsHome, writePage, type ReviewNote, type ReviewSort,
+  howPage, latestPage, modReviewsPage, REVIEW_NOTES, REVIEW_SORTS, reviewerPage, reviewPage, topPage, writePage,
+  type ReviewChoices, type ReviewNote, type ReviewSort, type Side,
 } from './pages/reviews.js';
 import type { SiteStore } from './site-store.js';
 
@@ -976,11 +977,12 @@ export function createApp(deps: AppDeps): express.Express {
   });
 
   /**
-   * Recently reviewed: newest revision first. `band` (good, mixed, bad; repeat for several) picks by the review's
-   * score; type, tag, needs and nocode=1 by the reviewed mod, as on Browse; q searches mod names and review text.
+   * Latest reviews: newest revision first, or `sort` oldest, highest, lowest. `band` (good, mixed, bad; repeat for
+   * several) picks by the review's score; type, tag, needs and nocode=1 by the reviewed mod, as on Browse; q searches
+   * mod names and review text.
    */
   app.get('/api/v1/reviews/recent', (req, res) => {
-    res.set('Cache-Control', 'no-cache').json(reviews.recent(parseRecent(req), Boolean(viewerOf(req)?.adult)));
+    res.set('Cache-Control', 'no-cache').json(reviews.recent(parseReviews(req), Boolean(viewerOf(req)?.adult)));
   });
 
   /** One review at its own address, with its history; a withdrawn or hidden one says so. */
@@ -1023,15 +1025,36 @@ export function createApp(deps: AppDeps): express.Express {
     res.redirect(303, `/signin?return=${encodeURIComponent(path)}`);
   };
 
+  /** The frame's counts on pages that are not a list: the sub-bar's numbers and the filters column with nothing ticked. */
+  const sideOf = (req: Request): Side => {
+    const adult = adultOf(req);
+    const all = reviews.recent({ size: 1 }, adult);
+    return { stats: reviews.stats(adult), facets: all.facets, bands: all.bands };
+  };
+
+  // The review site's views, in the browse layout (the owner, 2026-12-08): Latest reviews, Top rated, How scores work.
   app.get('/reviews', (req, res) => {
     const adult = adultOf(req);
-    send(res, reviewsHome(ctxOf(req), { stats: reviews.stats(adult), recent: reviews.recent({ size: 5 }, adult).reviews, top: reviews.topRated(adult) }));
+    if (req.query.view === 'how') {
+      send(res, howPage(ctxOf(req), sideOf(req)));
+      return;
+    }
+    const c = parseReviews(req);
+    if (c.view === 'top') {
+      const result = catalog.search({
+        q: c.q, type: c.type, tag: c.tag, needs: c.needs, nocode: c.nocode, score: c.score.length ? c.score : ['good', 'mixed', 'bad'], sort: 'rated', page: c.page, adult,
+      });
+      send(res, topPage(ctxOf(req), { ...c, page: result.page }, result, reviews.stats(adult)));
+      return;
+    }
+    const result = reviews.recent(c, adult);
+    send(res, latestPage(ctxOf(req), { ...c, page: result.page }, result, reviews.stats(adult)));
   });
 
+  // RV2 and RV3's Recently reviewed is Latest reviews now.
   app.get('/reviews/recent', (req, res) => {
-    const choices = parseRecent(req);
-    const result = reviews.recent(choices, adultOf(req));
-    send(res, recentPage(ctxOf(req), { ...choices, page: result.page }, result));
+    const at = req.originalUrl.indexOf('?');
+    res.redirect(301, at < 0 ? '/reviews' : `/reviews${req.originalUrl.slice(at)}`);
   });
 
   app.get('/reviews/by/:username', (req, res) => {
@@ -1048,7 +1071,7 @@ export function createApp(deps: AppDeps): express.Express {
       return;
     }
     const me = accounts.userOf(req);
-    send(res, reviewerPage(ctxOf(req), who.username, reviews.byUser(who.id, { page: pageOf(req.query.page) }, adultOf(req)), me?.id === who.id));
+    send(res, reviewerPage(ctxOf(req), sideOf(req), who.username, reviews.byUser(who.id, { page: pageOf(req.query.page) }, adultOf(req)), me?.id === who.id));
   });
 
   app.get('/reviews/:id', (req, res) => {
@@ -1058,7 +1081,7 @@ export function createApp(deps: AppDeps): express.Express {
     const sort = typeof req.query.sort === 'string' && Object.hasOwn(REVIEW_SORTS, req.query.sort) ? (req.query.sort as ReviewSort) : 'newest';
     const version = typeof req.query.version === 'string' && m.releases.some((r) => r.version === req.query.version) ? req.query.version : undefined;
     const note = typeof req.query.note === 'string' && Object.hasOwn(REVIEW_NOTES, req.query.note) ? (req.query.note as ReviewNote) : undefined;
-    send(res, modReviewsPage(ctxOf(req), m, {
+    send(res, modReviewsPage(ctxOf(req), sideOf(req), m, {
       score: reviews.score(m.id, m.shown.version),
       listed: reviews.forMod(m.id, { sort, version, page: pageOf(req.query.page) }, adultOf(req)),
       you: user ? reviews.standing(user, modRef(m)) : { status: 'sign-in' },
@@ -1072,7 +1095,7 @@ export function createApp(deps: AppDeps): express.Express {
     if (!user) return;
     const m = findMod(req, res);
     if (!m) return;
-    send(res, writePage(ctxOf(req), m, { you: reviews.standing(user, modRef(m)), mine: reviews.yours(user.id, m.id), username: user.username ?? '' }));
+    send(res, writePage(ctxOf(req), sideOf(req), m, { you: reviews.standing(user, modRef(m)), mine: reviews.yours(user.id, m.id), username: user.username ?? '' }));
   });
 
   app.post('/reviews/:id/write', reviewForm, (req, res) => {
@@ -1085,7 +1108,7 @@ export function createApp(deps: AppDeps): express.Express {
     const before = reviews.yours(user.id, m.id);
     const done = reviews.write(user, modRef(m), values);
     if ('problem' in done) {
-      send(res, writePage(ctxOf(req), m, {
+      send(res, writePage(ctxOf(req), sideOf(req), m, {
         you: reviews.standing(user, modRef(m)), mine: before, values: { ...values, text: values.text.slice(0, 20_000) },
         problem: problemBody(done.problem, done.readyAt).message, username: user.username ?? '',
       }), problemStatus(done.problem));
@@ -1148,7 +1171,7 @@ export function createApp(deps: AppDeps): express.Express {
     }
     const user = accounts.userOf(req);
     const note = req.query.note === 'reported' || req.query.note === 'report-already' ? req.query.note : undefined;
-    send(res, reviewPage(ctxOf(req), m, r, Boolean(user && reviews.yours(user.id, m.id)?.id === r.id), note));
+    send(res, reviewPage(ctxOf(req), sideOf(req), m, r, Boolean(user && reviews.yours(user.id, m.id)?.id === r.id), note));
   });
 
   app.get('/api/v1/mods/:id/install-plan', (req, res) => {
@@ -1379,6 +1402,13 @@ function parseRecent(req: Request): Required<Pick<RecentQuery, 'q' | 'band' | 't
     nocode: req.query.nocode === '1',
     page: Math.min(1000, Math.max(1, Number.parseInt(String(req.query.page ?? '1'), 10) || 1)),
   };
+}
+
+/** The review lists' choices from the address: Recently reviewed's, plus the view, the sort and Top rated's Score. */
+function parseReviews(req: Request): ReviewChoices {
+  const bands = (value: unknown): Band[] => list(value, 3, 5).filter((b): b is Band => b === 'good' || b === 'mixed' || b === 'bad');
+  const sort = typeof req.query.sort === 'string' && Object.hasOwn(REVIEW_SORTS, req.query.sort) ? (req.query.sort as ReviewSort) : 'newest';
+  return { ...parseRecent(req), view: req.query.view === 'top' ? 'top' : 'latest', score: bands(req.query.score), sort };
 }
 
 /** A repeated query parameter as a list of distinct strings, bounded in count and length. */

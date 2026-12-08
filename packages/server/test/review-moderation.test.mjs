@@ -50,7 +50,7 @@ describe('EDGEmod Reviews moderation (RV4)', () => {
     assert.match(page, /<summary>Report<\/summary>/);
     assert.match(page, /value="spam" required> Spam or advertising/);
     assert.doesNotMatch(await text('/reviews/core-lib'), /<summary>Report<\/summary>/, 'not for visitors');
-    assert.match(await text('/reviews/recent', cookies[1]), new RegExp(`action="/reviews/core-lib/${ids[4]}/report"`), 'on Recently reviewed too');
+    assert.match(await text('/reviews', cookies[1]), new RegExp(`action="/reviews/core-lib/${ids[4]}/report"`), 'on Latest reviews too');
   });
 
   test('a player reports a review: once while it is open, never their own, always with a reason', async () => {
@@ -103,7 +103,7 @@ describe('EDGEmod Reviews moderation (RV4)', () => {
     assert.equal(api.text, undefined);
     assert.equal(api.score, undefined);
     assert.doesNotMatch(await text('/reviews/core-lib'), /Review number 4/, 'gone from the mod\'s reviews');
-    assert.doesNotMatch(await text('/reviews/recent'), /Review number 4/, 'and from Recently reviewed');
+    assert.doesNotMatch(await text('/reviews'), /Review number 4/, 'and from Latest reviews');
     assert.doesNotMatch(await text('/reviews/by/Reviewer4'), /Review number 4/, 'and from the reviewer\'s page');
     assert.match(await text('/reviews/core-lib', cookies[4]), /The admins hid your review of this mod, so it cannot be changed\./);
     assert.match(await text('/me?tab=reviews', cookies[4]), /spam or advertising\. It does not count in the score\./, 'My reviews says so');

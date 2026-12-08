@@ -36,18 +36,42 @@ describe('EDGEmod Reviews pages (RV2)', () => {
   };
   const ageReviews = () => t.site.db.prepare('UPDATE reviews SET updated_at = ?').run(new Date(Date.now() - 2 * 60_000).toISOString());
 
-  test('the review site has its own header, and the main site links to it', async () => {
+  // The owner, 2026-12-08: the review site sits in the main site's frame with the browse layout, a sub-bar under the
+  // main bar, and the filters column on every review page.
+  const framed = (text, label) => {
+    assert.match(text, /<a href="\/reviews" aria-current="page">Reviews<\/a>/, `${label}: the main bar, Reviews current`);
+    assert.match(text, /<nav class="subbar" aria-label="EDGEmod Reviews">/, `${label}: the sub-bar`);
+    assert.match(text, /<form class="facets" id="facets" action="\/reviews" method="get" aria-label="Filters" data-filters>/, `${label}: the filters column`);
+    assert.doesNotMatch(text, /<form[^>]*>(?:(?!<\/form>)[\s\S])*<form/, `${label}: no form inside another`);
+  };
+
+  test('the review site is part of the main site, with the browse layout, and the main site links to it', async () => {
     const home = await page('/reviews');
     assert.equal(home.status, 200);
     assert.match(home.text, /<title>EDGEmod Reviews<\/title>/);
-    assert.match(home.text, /class="rv-sub">Reviews</);
-    assert.match(home.text, /Scored by <span>players<\/span>/);
-    assert.match(home.text, /No reviews yet/);
+    framed(home.text, '/reviews');
+    assert.match(home.text, /<a href="\/reviews" aria-current="page">Latest reviews<\/a>/);
+    assert.match(home.text, /<input class="search" id="q" name="q" type="search" form="facets"/, 'the search box joins the filters form');
+    assert.match(home.text, /No reviews yet\. Download a mod, play it, and be the first\./);
+    assert.match(home.text, /<span class="rv-stats">0 reviews · 0 rated · 0 reviewers<\/span>/);
+    assert.doesNotMatch(home.text, /My reviews/, 'a visitor has no reviews of their own');
     assert.match((await page('/')).text, /<a href="\/reviews">Reviews<\/a>/);
+
+    const how = await page('/reviews?view=how');
+    assert.match(how.text, /<title>How scores work · EDGEmod Reviews<\/title>/);
+    assert.match(how.text, /<a href="\/reviews\?view=how" aria-current="page">How scores work<\/a>/);
+    assert.match(how.text, /75 to 100: favourable/);
+    framed(how.text, 'how');
+
+    const recent = await page('/reviews/recent?type=gameplay&band=good');
+    assert.equal(recent.status, 301, 'Recently reviewed is Latest reviews now');
+    assert.equal(recent.location, '/reviews?type=gameplay&band=good');
 
     const mod = await page('/reviews/core-lib');
     assert.equal(mod.status, 200);
     assert.match(mod.text, /<title>Core Lib: reviews · EDGEmod Reviews<\/title>/);
+    framed(mod.text, 'a mod\'s reviews');
+    assert.doesNotMatch(mod.text, /<nav class="subbar"[\s\S]*aria-current="page">(Latest reviews|Top rated|How scores work)</, 'no sub-bar link is current');
     assert.match(mod.text, /Not rated yet/);
     assert.match(mod.text, /0 of 3 reviews needed for a score/);
     assert.match(mod.text, /Sign in to review/);
@@ -112,10 +136,12 @@ describe('EDGEmod Reviews pages (RV2)', () => {
     assert.equal((await page('/reviews/by/reviewer1')).location, '/reviews/by/Reviewer1', 'other capitals: the one address');
     assert.equal((await page('/reviews/by/nobody-here')).status, 404);
 
-    const recent = await page('/reviews/recent');
+    framed(theirs.text, 'a reviewer\'s page');
+
+    const recent = await page('/reviews');
     assert.match(recent.text, /<a class="rv-mod" href="\/reviews\/core-lib">Core Lib<\/a>/);
-    assert.match((await page('/reviews/recent?band=good')).text, /No reviews match\. Try fewer filters\./);
-    assert.match((await page('/reviews/recent?band=mixed')).text, /Core Lib/);
+    assert.match((await page('/reviews?band=good')).text, /No reviews match\. Try fewer filters\./);
+    assert.match((await page('/reviews?band=mixed')).text, /Core Lib/);
   });
 
   test('a problem comes back to the form with what was typed', async () => {
@@ -125,6 +151,8 @@ describe('EDGEmod Reviews pages (RV2)', () => {
     const text = await res.text();
     assert.match(text, /role="alert">A score is a whole number from 1 to 100\./);
     assert.match(text, /Too short, but kept\.<\/textarea>/);
+    framed(text, 'the write page');
+    assert.match(text, /<a href="\/me\?tab=reviews">My reviews<\/a>/, 'signed in: My reviews in the sub-bar');
     const short = await post('/reviews/street-cred/write', cookie, { score: '70', text: 'Too short.' });
     assert.match(await short.text(), /A review needs at least 50 characters\./);
   });
@@ -183,7 +211,7 @@ describe('EDGEmod Reviews pages (RV2)', () => {
     assert.match(me.text, /Reviews you write show up here/);
   });
 
-  test('a score shows from the third review, on the mod\'s reviews and the review home', async () => {
+  test('a score shows from the third review, on the mod\'s reviews and Top rated', async () => {
     // core-lib has two (players 1 and 3); a third gives it a score.
     const cookie = await ready(5, 'core-lib', '1.2.0');
     assert.equal((await post('/reviews/core-lib/write', cookie, { score: '91', text: FIRST })).status, 303);
@@ -191,9 +219,14 @@ describe('EDGEmod Reviews pages (RV2)', () => {
     assert.match(mod.text, /<span class="ms mixed lg">67<\/span>/, '(70 + 40 + 91) / 3');
     assert.match(mod.text, /Based on 3 reviews/);
     assert.match(mod.text, /version 1\.2\.0: <b>67<\/b> from 3 reviews/);
-    const home = await page('/reviews');
-    assert.match(home.text, /<a href="\/reviews\/core-lib"><b>Core Lib<\/b><\/a>/);
-    assert.match(home.text, /<b>3<\/b>reviews<\/span><span><b>1<\/b>mod with a score/);
+    const top = await page('/reviews?view=top');
+    assert.match(top.text, /<title>Top rated · EDGEmod Reviews<\/title>/);
+    framed(top.text, 'Top rated');
+    assert.match(top.text, /<td class="n">1<\/td><td><span class="ms mixed sm">67<\/span><\/td><td><a href="\/reviews\/core-lib"><b>Core Lib<\/b><\/a>/);
+    assert.match(top.text, /<span class="count">1 rated mod<\/span>/, 'only mods with a score');
+    assert.match(top.text, /<input type="hidden" name="view" value="top">/, 'the filters stay on Top rated');
+    assert.match(top.text, /<legend>Score<\/legend><label><input type="checkbox" name="score" value="mixed">Mixed<small>1<\/small>/, 'the mod\'s score, without Not rated yet');
+    assert.match(top.text, /<span class="rv-stats">3 reviews · 1 rated · 3 reviewers<\/span>/);
   });
 
   // RV3's own test: clicking a card's score opens the mod's reviews; Recently reviewed filtered by type and score
@@ -229,19 +262,38 @@ describe('EDGEmod Reviews pages (RV2)', () => {
     // Recently reviewed: the reviewed mod's type, the review's own score band, the search.
     const ids = (text) => [...text.matchAll(/<article class="rv-item[^"]*" id="r(\d+)">/g)].map((m) => Number(m[1]));
     const idOf = (n, mod) => t.site.db.prepare('SELECT id FROM reviews WHERE user_id = ? AND mod_id = ?').get(`google-oauth2|${n}`, mod).id;
-    let recent = await page('/reviews/recent?type=gameplay&band=good');
+    let recent = await page('/reviews?type=gameplay&band=good');
     assert.deepEqual(ids(recent.text), [idOf(4, 'street-cred')]);
     assert.match(recent.text, /<input type="checkbox" name="type" value="gameplay" checked>Gameplay<small>1<\/small>/);
     assert.match(recent.text, /Favourable reviews <span aria-label="Remove">/);
-    recent = await page('/reviews/recent?type=utility&band=bad');
+    // The sub-bar keeps the filters both lists share, and not the review's own score.
+    assert.match(recent.text, /<a href="\/reviews\?view=top&amp;type=gameplay">Top rated<\/a>/);
+    recent = await page('/reviews?type=utility&band=bad');
     assert.deepEqual(ids(recent.text), [idOf(3, 'core-lib')], 'the 40');
-    assert.deepEqual(ids((await page('/reviews/recent?type=utility&band=good')).text), [idOf(5, 'core-lib')], 'the 91');
-    assert.deepEqual(ids((await page('/reviews/recent?q=week')).text), [idOf(1, 'core-lib')], 'review text');
-    assert.deepEqual(ids((await page('/reviews/recent?q=street')).text), [idOf(4, 'street-cred')], 'mod names');
-    assert.deepEqual(ids((await page('/reviews/recent?q=100%25')).text), [], 'LIKE\'s own characters are not wildcards');
+    assert.deepEqual(ids((await page('/reviews?type=utility&band=good')).text), [idOf(5, 'core-lib')], 'the 91');
+    assert.deepEqual(ids((await page('/reviews?q=week')).text), [idOf(1, 'core-lib')], 'review text');
+    assert.deepEqual(ids((await page('/reviews?q=street')).text), [idOf(4, 'street-cred')], 'mod names');
+    assert.deepEqual(ids((await page('/reviews?q=100%25')).text), [], 'LIKE\'s own characters are not wildcards');
     const json = await (await t.get('/api/v1/reviews/recent?type=gameplay&band=good')).json();
     assert.equal(json.total, 1);
     assert.deepEqual(json.bands, { good: 1, mixed: 0, bad: 0 });
+
+    // Latest reviews' sort, in the page and the API: the 91 and the 85 lead, the 40 ends.
+    const scores = (text) => [...text.matchAll(/<article class="rv-item[^"]*" id="r\d+">\s*<span class="ms [a-z]+ md">(\d+)<\/span>/g)].map((m) => Number(m[1]));
+    const highest = scores((await page('/reviews?sort=highest')).text);
+    assert.deepEqual(highest.slice(0, 2), [91, 85]);
+    assert.equal(highest.at(-1), 40);
+    assert.equal(scores((await page('/reviews?sort=lowest')).text)[0], 40);
+    assert.equal((await (await t.get('/api/v1/reviews/recent?sort=highest')).json()).reviews[0].score, 91);
+    assert.equal((await page('/reviews?sort=constructor')).status, 200, 'an unknown sort is the default');
+
+    // Top rated: the browse filters on the mods with a score; Score by the mod's own.
+    const rows = (text) => [...text.matchAll(/<a href="\/reviews\/([^"]+)"><b>/g)].map((m) => m[1]);
+    assert.deepEqual(rows((await page('/reviews?view=top')).text), ['core-lib'], 'street-cred has 1 review: no score yet');
+    assert.deepEqual(rows((await page('/reviews?view=top&type=gameplay')).text), []);
+    assert.deepEqual(rows((await page('/reviews?view=top&score=good')).text), []);
+    assert.deepEqual(rows((await page('/reviews?view=top&score=mixed&type=utility')).text), ['core-lib']);
+    assert.match((await page('/reviews?view=top&score=good')).text, /No rated mods match\. Try fewer filters\./);
 
     const home = await page('/');
     assert.match(home.text, /<span class="id">03<\/span>Recently reviewed<\/h2>/);

@@ -63,7 +63,7 @@ export function homePage(ctx: PageContext, catalog: Catalog, reviews: Review[] =
       ${rail('New mods', '01', 'new')}
       ${rail('Recently updated', '02', 'updated')}
       ${reviews.length
-        ? html`<section><div class="sechead"><h2><span class="id">03</span>Recently reviewed</h2><a href="/reviews/recent">See all →</a></div><div class="rule"></div>
+        ? html`<section><div class="sechead"><h2><span class="id">03</span>Recently reviewed</h2><a href="/reviews">See all →</a></div><div class="rule"></div>
             <div class="rv-list">${reviews.map((r) => reviewItem(r, { withMod: true }))}</div></section>`
         : ''}
     </main>`);

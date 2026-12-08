@@ -1,12 +1,14 @@
-// EDGEmod Reviews, RV2: the review site's pages (docs/design.md, "Mod reviews"; the prototype's reviews*.html). Pages
-// built on the server like the rest of the website; every form works without JavaScript, and site.js adds the score
-// slider and the character count. Review text is plain text, escaped: links show as text, never as links.
+// EDGEmod Reviews, RV2: the review site's pages (docs/design.md, "Mod reviews"). Since 2026-12-08 (the owner) they sit
+// in the main site's frame with the browse page's layout: a sub-bar under the main bar, the filters column, and the
+// page in the content area. Pages built on the server like the rest of the website; every form works without
+// JavaScript, and site.js adds the score slider and the character count. Review text is plain text, escaped: links
+// show as text, never as links.
 
-import type { Card, Facet, Facets, ModView } from '../catalog.js';
+import { PAGE_SIZE, type Card, type Facets, type ModView, type SearchResult } from '../catalog.js';
 import { html, type Html } from '../html.js';
 import {
   BANDS, bandOf, HIDDEN_WORDS, isReviewReportReason, MIN_REVIEWS, REVIEW_REPORT_REASONS, TEXT_MAX, TEXT_MIN,
-  type Band, type RatedMod, type RecentQuery, type Review, type Score, type Standing,
+  type Band, type Review, type Score, type Standing,
 } from '../reviews.js';
 import { ago, date, dateTime, plural, typeLabel } from '../words.js';
 import { adultFacet, facetBox, imageUrl, page, signInHref, type PageContext } from './layout.js';
@@ -35,8 +37,130 @@ export interface Listed {
 }
 
 const BAND_KEYS: Band[] = ['good', 'mixed', 'bad'];
-const reviewsMeta = (title: string, nav?: 'reviews' | 'recent', extra: { description?: string; noindex?: boolean } = {}) =>
-  ({ title, site: 'reviews' as const, nav, ...extra });
+const reviewsMeta = (title: string, extra: { description?: string; noindex?: boolean } = {}) =>
+  ({ title, site: 'reviews' as const, nav: 'reviews' as const, ...extra });
+
+// ---- the frame: the main site's bar, the review site's sub-bar, the filters column, the page in the content area ----
+
+/** The review site's counts, in the sub-bar. */
+export interface Stats {
+  reviews: number;
+  reviewers: number;
+  rated: number;
+}
+
+/** What every review page's frame shows besides the page: the counts and the filters column's counts. */
+export interface Side {
+  stats: Stats;
+  /** In reviews; on Top rated, in mods. */
+  facets: Facets;
+  /** Review score's counts, in reviews (not on Top rated, whose Score is facets.score). */
+  bands?: Record<Band, number>;
+}
+
+/** The sub-bar's views of /reviews. */
+export type ReviewsView = 'latest' | 'top' | 'how';
+
+/**
+ * The review lists' choices, from the address. The browse filters pick by the reviewed mod on both lists; `band` is
+ * the review's own score (Latest reviews), `score` the mod's (Top rated).
+ */
+export interface ReviewChoices {
+  view: 'latest' | 'top';
+  q: string;
+  type: string[];
+  tag: string[];
+  needs: string[];
+  nocode: boolean;
+  band: Band[];
+  score: Band[];
+  sort: ReviewSort;
+  page: number;
+}
+
+export const NO_CHOICES: ReviewChoices = { view: 'latest', q: '', type: [], tag: [], needs: [], nocode: false, band: [], score: [], sort: 'newest', page: 1 };
+
+/** A review list's address for a set of choices, leaving out what is not set. */
+export function reviewsUrl(c: ReviewChoices, change: Partial<ReviewChoices> = {}): string {
+  const s = { ...c, ...change };
+  const top = s.view === 'top';
+  const p = new URLSearchParams();
+  if (top) p.set('view', 'top');
+  if (s.q) p.set('q', s.q);
+  for (const t of s.type) p.append('type', t);
+  for (const t of s.tag) p.append('tag', t);
+  for (const t of s.needs) p.append('needs', t);
+  for (const b of top ? s.score : s.band) p.append(top ? 'score' : 'band', b);
+  if (s.nocode) p.set('nocode', '1');
+  if (!top && s.sort !== 'newest') p.set('sort', s.sort);
+  if (s.page > 1) p.set('page', String(s.page));
+  return p.size ? `/reviews?${p}` : '/reviews';
+}
+
+/**
+ * Every review page: the main site's bar (Reviews current), the review site's sub-bar, and the browse page's layout,
+ * whose filters column is a form of its own (the content area may hold other forms) that opens the review list. The
+ * sub-bar's links keep the filters both lists share.
+ */
+function frame(ctx: PageContext, meta: ReturnType<typeof reviewsMeta>, at: { view?: ReviewsView; choices?: ReviewChoices; side: Side }, content: Html): Html {
+  if (ctx.embed) return page(ctx, meta, content);
+  const c = at.choices ?? NO_CHOICES;
+  const top = at.view === 'top';
+  const keep = { ...NO_CHOICES, type: c.type, tag: c.tag, needs: c.needs, nocode: c.nocode };
+  const links: [string, string, ReviewsView][] = [
+    [reviewsUrl(keep), 'Latest reviews', 'latest'],
+    [reviewsUrl(keep, { view: 'top' }), 'Top rated', 'top'],
+    ['/reviews?view=how', 'How scores work', 'how'],
+  ];
+  const s = at.side.stats;
+  const f = at.side.facets;
+  const scoreFacet = top
+    // Top rated asks for all three bands when none is ticked, so a band shows when it has mods or is ticked here.
+    ? facetBox('score', 'Score', f.score.filter((x) => x.value !== 'none' && (x.count > 0 || c.score.includes(x.value as Band)))
+      .map((x) => ({ ...x, label: BANDS[x.value as Band] })), c.score, (_, l) => l)
+    : facetBox('band', 'Review score', BAND_KEYS.map((b) => ({ value: b, label: BANDS[b], count: at.side.bands?.[b] ?? 0 })), c.band, (_, l) => l);
+  return page(ctx, meta, html`<nav class="subbar" aria-label="EDGEmod Reviews"><div class="wrap">
+    <a class="rv-mark" href="/reviews">EDGEmod <b>Reviews</b></a>
+    ${links.map(([href, label, key]) => html`<a href="${href}"${key === at.view ? html` aria-current="page"` : ''}>${label}</a>`)}
+    ${ctx.viewer ? html`<a href="/me?tab=reviews">My reviews</a>` : ''}
+    <span class="rv-stats">${plural(s.reviews, 'review')} · ${String(s.rated)} rated · ${plural(s.reviewers, 'reviewer')}</span>
+    <button class="btn sm filters-toggle" type="button" aria-controls="facets" aria-expanded="false">Filters</button>
+  </div></nav>
+  <main class="wrap"><div class="browse">
+    <form class="facets" id="facets" action="/reviews" method="get" aria-label="Filters" data-filters>
+      ${top ? html`<input type="hidden" name="view" value="top">` : ''}
+      ${scoreFacet}
+      ${facetBox('type', 'Type', f.type, c.type, (v) => typeLabel(v))}
+      ${facetBox('tag', 'Tags', f.tag, c.tag, (v) => v)}
+      ${facetBox('needs', 'Needs', f.needs, c.needs, (_, l) => l)}
+      <fieldset class="facet"><legend>Contents</legend><label><input type="checkbox" name="nocode" value="1"${c.nocode ? html` checked` : ''}>No game plugins<small>${f.nocode}</small></label></fieldset>
+      ${adultFacet(ctx)}
+      <button class="btn sm apply" type="submit">Apply filters</button>
+    </form>
+    <div class="rv-main">${content}</div>
+  </div></main>`);
+}
+
+/** The chips over a list: each choice, with a link that drops it. */
+function chipsOf(c: ReviewChoices, facets: Facets): [string, string][] {
+  const top = c.view === 'top';
+  const without = (key: 'type' | 'tag' | 'needs' | 'band' | 'score', value: string): string =>
+    reviewsUrl(c, { [key]: (c[key] as string[]).filter((v) => v !== value), page: 1 });
+  const needLabel = (v: string): string => facets.needs.find((f) => f.value === v)?.label ?? v;
+  return [
+    ...(c.q ? [[`“${c.q}”`, reviewsUrl(c, { q: '', page: 1 })] as [string, string]] : []),
+    ...c.type.map((v) => [typeLabel(v), without('type', v)] as [string, string]),
+    ...c.tag.map((v) => [v, without('tag', v)] as [string, string]),
+    ...c.needs.map((v) => [needLabel(v), without('needs', v)] as [string, string]),
+    ...(top ? c.score.map((v) => [`Score: ${BANDS[v]}`, without('score', v)] as [string, string]) : c.band.map((v) => [`${BANDS[v]} reviews`, without('band', v)] as [string, string])),
+    ...(c.nocode ? [['No game plugins', reviewsUrl(c, { nocode: false, page: 1 })] as [string, string]] : []),
+  ];
+}
+
+function chipRow(c: ReviewChoices, chips: [string, string][]): Html {
+  return chips.length ? html`<div class="chips">${chips.map(([label, href]) => html`<a class="chip" href="${href}">${label} <span aria-label="Remove">×</span></a>`)}${
+    chips.length > 1 ? html`<a class="chip clear" href="${c.view === 'top' ? '/reviews?view=top' : '/reviews'}">Clear all</a>` : ''}</div>` : html``;
+}
 
 // ---- pieces ----
 
@@ -187,7 +311,7 @@ function modMini(m: ModView): Html {
     <span><b>${m.name}</b><small>${typeLabel(m.type)} · by ${m.author} · v${m.shown.version}</small></span></a>`;
 }
 
-function pager(listed: Listed, href: (page: number) => string): Html {
+function pager(listed: Pick<Listed, 'page' | 'pages'>, href: (page: number) => string): Html {
   if (listed.pages <= 1) return html``;
   return html`<nav class="pager" aria-label="Pages">
     ${listed.page > 1 ? html`<a class="btn sm" href="${href(listed.page - 1)}" rel="prev">Previous</a>` : ''}
@@ -199,41 +323,61 @@ const noteBox = (note?: ReviewNote): Html => (note ? html`<p class="panel note n
 
 // ---- the pages ----
 
-export interface HomeData {
-  stats: { reviews: number; reviewers: number; rated: number };
-  recent: Review[];
-  top: RatedMod[];
+const SEARCH_INFO = 'Cyberpunk 2077 mods scored from 1 to 100 by players who downloaded them. Every edit stays public.';
+
+/**
+ * /reviews: every shown review, newest revision first (or by score), in the content area of the browse layout. The
+ * filters pick by the reviewed mod, Review score by the review's own score; the search box looks in mod names and
+ * review text. The search box and the sort belong to the filters column's form, so the whole view is one address.
+ */
+export function latestPage(ctx: PageContext, c: ReviewChoices, result: Listed & { facets: Facets; bands: Record<Band, number> }, stats: Stats): Html {
+  const chips = chipsOf(c, result.facets);
+  return frame(ctx, reviewsMeta('EDGEmod Reviews', { description: SEARCH_INFO, noindex: chips.length > 1 || c.sort !== 'newest' }), {
+    view: 'latest', choices: c, side: { stats, facets: result.facets, bands: result.bands },
+  }, html`<div class="toolbar">
+      <label class="sr" for="q">Search reviews</label><input class="search" id="q" name="q" type="search" form="facets" placeholder="Search reviews and mod names" value="${c.q}">
+      <span class="count">${plural(result.total, 'review')}</span>
+      <label class="sr" for="sort">Sort</label>
+      <select class="sort" id="sort" name="sort" form="facets">${(Object.keys(REVIEW_SORTS) as ReviewSort[]).map((k) => html`<option value="${k}"${k === c.sort ? html` selected` : ''}>${REVIEW_SORTS[k]}</option>`)}</select>
+    </div>
+    ${chipRow(c, chips)}
+    <div class="rv-list">${result.reviews.map((r) => reviewItem(r, { withMod: true, report: canReport(ctx, r) }))}${result.reviews.length ? ''
+      : html`<p class="empty">${chips.length ? 'No reviews match. Try fewer filters.' : 'No reviews yet. Download a mod, play it, and be the first.'}</p>`}</div>
+    ${pager(result, (p) => reviewsUrl(c, { page: p }))}`);
 }
 
-/** The review home: recently reviewed, top rated, the best of each type, how scores work. */
-export function reviewsHome(ctx: PageContext, d: HomeData): Html {
-  const byType = [...new Map(d.top.map((x) => [x.type, x] as const).reverse()).values()].sort((a, b) => b.score - a.score || a.type.localeCompare(b.type));
-  return page(ctx, reviewsMeta('EDGEmod Reviews', 'reviews', { description: 'Cyberpunk 2077 mods scored from 1 to 100 by players who downloaded them. Every edit stays public.' }), html`<header class="hero wrap rv-hero">
-      <div class="eyebrow">EDGEmod Reviews</div>
-      <h1>Scored by <span>players</span></h1>
-      <p class="lede">Every score comes from someone who downloaded the mod and had 5 hours to play it. Scores run from 1 to 100, and every edit stays visible.</p>
-      <div class="cta"><a class="btn go" href="/reviews/recent">Recently reviewed</a><a class="btn" href="#how">How scores work</a></div>
-      <div class="stats"><span><b>${String(d.stats.reviews)}</b>${d.stats.reviews === 1 ? 'review' : 'reviews'}</span><span><b>${String(d.stats.rated)}</b>${d.stats.rated === 1 ? 'mod' : 'mods'} with a score</span><span><b>${String(d.stats.reviewers)}</b>${d.stats.reviewers === 1 ? 'reviewer' : 'reviewers'}</span></div>
-    </header>
-    <main class="wrap">
-      <section class="first"><div class="sechead"><h2><span class="id">01</span>Recently reviewed</h2><a href="/reviews/recent">See all →</a></div><div class="rule"></div>
-        ${d.recent.length ? html`<div class="rv-list">${d.recent.map((r) => reviewItem(r, { withMod: true }))}</div>` : html`<p class="empty">No reviews yet. Download a mod, play it, and be the first.</p>`}</section>
-      <section id="top"><div class="sechead"><h2><span class="id">02</span>Top rated</h2></div><div class="rule"></div>
-        ${d.top.length
-          ? html`<div class="tw"><table class="rv-table"><thead><tr><th>#</th><th>Score</th><th>Mod</th><th>Type</th><th>Reviews</th></tr></thead><tbody>
-            ${d.top.slice(0, 10).map((x, i) => html`<tr><td class="n">${String(i + 1)}</td><td>${scoreBox(x.score, 'sm')}</td><td><a href="/reviews/${encodeURIComponent(x.id)}"><b>${x.name}</b></a><small>by ${x.author}</small></td>
-              <td>${typeLabel(x.type)}</td><td class="n">${String(x.count)}</td></tr>`)}</tbody></table></div>`
-          : html`<p class="empty">No mod has a score yet: a score shows once a mod has ${String(MIN_REVIEWS)} reviews.</p>`}</section>
-      ${byType.length ? html`<section><div class="sechead"><h2><span class="id">03</span>Best of each type</h2></div><div class="rule"></div>
-        <div class="types">${byType.map((x) => html`<a class="typetile rv-typetile" href="/reviews/${encodeURIComponent(x.id)}">${scoreBox(x.score, 'sm')}<span>${typeLabel(x.type)}<small>${x.name}</small></span></a>`)}</div></section>` : ''}
-      <section id="how"><div class="sechead"><h2><span class="id">${byType.length ? '04' : '03'}</span>How scores work</h2></div><div class="rule"></div>
-        <div class="rv-how">
-          <div class="panel"><p class="label">The scale</p><p>${scoreBox(75, 'sm')} 75 to 100: favourable<br>${scoreBox(50, 'sm')} 50 to 74: mixed<br>${scoreBox(1, 'sm')} 1 to 49: unfavourable</p></div>
-          <div class="panel"><p class="label">Who can review</p><p>Anyone with a free account who downloaded the mod, from 5 hours after their first download. Not the mod's own author. One review per person per mod.</p></div>
-          <div class="panel"><p class="label">A mod's score</p><p>The average of its reviews, shown once it has ${String(MIN_REVIEWS)}. Each review notes the version it is about, and the newest version gets its own score too.</p></div>
-          <div class="panel"><p class="label">Edits</p><p>You can edit your review at any time. The original and every edit stay public, with their dates and scores.</p></div>
-        </div></section>
-    </main>`);
+/**
+ * Top rated (/reviews?view=top): the mods with a score, highest first (Browse's Highest rated), as a ranked table.
+ * The filters pick the mods, Score by the mod's own score; the search box is Browse's.
+ */
+export function topPage(ctx: PageContext, c: ReviewChoices, result: SearchResult, stats: Stats): Html {
+  const chips = chipsOf(c, result.facets);
+  const first = (result.page - 1) * PAGE_SIZE;
+  return frame(ctx, reviewsMeta('Top rated', { description: SEARCH_INFO, noindex: chips.length > 0 }), {
+    view: 'top', choices: c, side: { stats, facets: result.facets },
+  }, html`<div class="toolbar">
+      <label class="sr" for="q">Search rated mods</label><input class="search" id="q" name="q" type="search" form="facets" placeholder="Search rated mods" value="${c.q}">
+      <span class="count">${plural(result.total, 'rated mod')}</span>
+    </div>
+    ${chipRow(c, chips)}
+    ${result.cards.length
+      ? html`<div class="tw"><table class="rv-table"><thead><tr><th>#</th><th>Score</th><th>Mod</th><th>Type</th><th>Reviews</th></tr></thead><tbody>
+        ${result.cards.map((x, i) => html`<tr><td class="n">${String(first + i + 1)}</td><td>${scoreBox(x.score, 'sm')}</td><td><a href="/reviews/${encodeURIComponent(x.id)}"><b>${x.name}</b></a><small>by ${x.author}</small></td>
+          <td>${typeLabel(x.type)}</td><td class="n">${String(x.reviews)}</td></tr>`)}</tbody></table></div>`
+      : html`<p class="empty">${chips.length ? 'No rated mods match. Try fewer filters.' : `No mod has a score yet: a score shows once a mod has ${MIN_REVIEWS} reviews.`}</p>`}
+    ${pager(result, (p) => reviewsUrl(c, { page: p }))}`);
+}
+
+/** How scores work (/reviews?view=how). */
+export function howPage(ctx: PageContext, side: Side): Html {
+  return frame(ctx, reviewsMeta('How scores work', { description: SEARCH_INFO }), { view: 'how', side }, html`<div class="pagehead rv-pagehead"><div class="eyebrow">EDGEmod Reviews</div><h1>How scores <span>work</span></h1>
+      <p class="lede">Every score comes from someone who downloaded the mod and had 5 hours to play it. Scores run from 1 to 100, and every edit stays visible.</p></div>
+    <div class="rv-how">
+      <div class="panel"><p class="label">The scale</p><p>${scoreBox(75, 'sm')} 75 to 100: favourable<br>${scoreBox(50, 'sm')} 50 to 74: mixed<br>${scoreBox(1, 'sm')} 1 to 49: unfavourable</p></div>
+      <div class="panel"><p class="label">Who can review</p><p>Anyone with a free account who downloaded the mod, from 5 hours after their first download. Not the mod's own author. One review per person per mod.</p></div>
+      <div class="panel"><p class="label">A mod's score</p><p>The average of its reviews, shown once it has ${String(MIN_REVIEWS)}. Each review notes the version it is about, and the newest version gets its own score too.</p></div>
+      <div class="panel"><p class="label">Edits</p><p>You can edit your review at any time. The original and every edit stay public, with their dates and scores.</p></div>
+    </div>`);
 }
 
 export interface ModReviewsData {
@@ -248,7 +392,7 @@ export interface ModReviewsData {
 }
 
 /** A mod's reviews: the score, Write a Review, the reviews with their history, sort and version filter. */
-export function modReviewsPage(ctx: PageContext, m: ModView, d: ModReviewsData): Html {
+export function modReviewsPage(ctx: PageContext, side: Side, m: ModView, d: ModReviewsData): Html {
   const base = `/reviews/${encodeURIComponent(m.id)}`;
   const href = (p: number): string => {
     const q = new URLSearchParams();
@@ -261,7 +405,7 @@ export function modReviewsPage(ctx: PageContext, m: ModView, d: ModReviewsData):
   const ownFirst = d.mine?.status === 'shown' && d.listed.page === 1 && (!d.version || d.mine.version === d.version);
   const others = d.listed.reviews.filter((r) => r.id !== d.mine?.id);
   const versions = m.releases.map((r) => r.version);
-  return page(ctx, reviewsMeta(`${m.name}: reviews`, undefined, { description: `Player reviews of ${m.name}, a Cyberpunk 2077 mod, scored from 1 to 100.`, noindex: m.adult }), html`<main class="wrap">
+  return frame(ctx, reviewsMeta(`${m.name}: reviews`, { description: `Player reviews of ${m.name}, a Cyberpunk 2077 mod, scored from 1 to 100.`, noindex: m.adult }), { side }, html`
     <div class="crumbs"><a href="/reviews">Reviews</a> / ${typeLabel(m.type)} / ${m.name}</div>
     <div class="rv-modhead">${modMini(m)}<a class="btn sm" href="/mods/${encodeURIComponent(m.id)}">The mod's page</a></div>
     ${noteBox(d.note)}
@@ -279,18 +423,16 @@ export function modReviewsPage(ctx: PageContext, m: ModView, d: ModReviewsData):
     </form>
     <div class="rv-list">${ownFirst ? reviewItem(d.mine!, { mine: true }) : ''}${others.map((r) => reviewItem(r, { report: canReport(ctx, r) }))}${
       !ownFirst && !others.length ? html`<p class="empty">${d.version ? 'No reviews of this version yet.' : 'No reviews yet.'}</p>` : ''}</div>
-    ${pager(d.listed, href)}
-  </main>`);
+    ${pager(d.listed, href)}`);
 }
 
 /** One review at its own address: shown, withdrawn (with its history) or hidden. */
-export function reviewPage(ctx: PageContext, m: ModView, r: Review, mine: boolean, note?: ReviewNote): Html {
-  return page(ctx, reviewsMeta(`${r.by} on ${m.name}`, undefined, { noindex: r.status !== 'shown' || m.adult }), html`<main class="wrap">
+export function reviewPage(ctx: PageContext, side: Side, m: ModView, r: Review, mine: boolean, note?: ReviewNote): Html {
+  return frame(ctx, reviewsMeta(`${r.by} on ${m.name}`, { noindex: r.status !== 'shown' || m.adult }), { side }, html`
     <div class="crumbs"><a href="/reviews">Reviews</a> / <a href="/reviews/${encodeURIComponent(m.id)}">${m.name}</a> / ${r.by}</div>
     <div class="rv-modhead">${modMini(m)}<a class="btn sm" href="/reviews/${encodeURIComponent(m.id)}">All reviews of this mod</a></div>
     ${noteBox(note)}
-    <div class="rv-list">${reviewItem(r, { mine, report: !mine && !note && canReport(ctx, r) })}</div>
-  </main>`);
+    <div class="rv-list">${reviewItem(r, { mine, report: !mine && !note && canReport(ctx, r) })}</div>`);
 }
 
 export interface WriteData {
@@ -303,13 +445,13 @@ export interface WriteData {
 }
 
 /** Write a review, or edit your own; withdraw it from here too. */
-export function writePage(ctx: PageContext, m: ModView, d: WriteData): Html {
+export function writePage(ctx: PageContext, side: Side, m: ModView, d: WriteData): Html {
   const base = `/reviews/${encodeURIComponent(m.id)}`;
   const editing = d.you.status === 'edit';
   const crumbs = html`<div class="crumbs"><a href="/reviews">Reviews</a> / <a href="${base}">${m.name}</a> / ${editing ? 'Edit your review' : 'Write a review'}</div>`;
   if (d.you.status !== 'can' && d.you.status !== 'edit') {
-    return page(ctx, reviewsMeta(`Review ${m.name}`, undefined, { noindex: true }), html`<main class="wrap">${crumbs}
-      <div class="rv-modhead">${modMini(m)}</div><div class="rv-gate">${writeBox(ctx, m, d.you, d.mine)}</div></main>`);
+    return frame(ctx, reviewsMeta(`Review ${m.name}`, { noindex: true }), { side }, html`${crumbs}
+      <div class="rv-modhead">${modMini(m)}</div><div class="rv-gate">${writeBox(ctx, m, d.you, d.mine)}</div>`);
   }
   const shown = d.mine && d.mine.status !== 'hidden' ? d.mine : undefined;
   const score = Number(d.values?.score) || shown?.score || 70;
@@ -317,7 +459,7 @@ export function writePage(ctx: PageContext, m: ModView, d: WriteData): Html {
   const version = d.values?.version || shown?.version || (d.you.status === 'can' ? d.you.version : m.shown.version);
   const text = d.values?.text ?? shown?.text ?? '';
   const withdrawn = d.mine?.status === 'withdrawn';
-  return page(ctx, reviewsMeta(editing ? `Edit your review of ${m.name}` : `Review ${m.name}`, undefined, { noindex: true }), html`<main class="wrap">${crumbs}
+  return frame(ctx, reviewsMeta(editing ? `Edit your review of ${m.name}` : `Review ${m.name}`, { noindex: true }), { side }, html`${crumbs}
     <div class="rv-modhead">${modMini(m)}</div>
     <form class="panel rv-form" id="rvForm" method="post" action="${base}/write">
       <p class="label">${editing ? (withdrawn ? 'Write your review again' : 'Edit your review') : 'Your review'}</p>
@@ -341,84 +483,18 @@ export function writePage(ctx: PageContext, m: ModView, d: WriteData): Html {
     ${editing && !withdrawn ? html`<form class="panel rv-withdraw" method="post" action="${base}/withdraw">
       <p class="label">Withdraw</p>
       <label class="toggle"><input type="checkbox" name="confirm" value="1" required> Withdraw my review. It leaves the score and the lists. Its history stays at its own address, and I can write it again later.</label>
-      <button class="btn sm danger" type="submit">Withdraw my review</button></form>` : ''}
-  </main>`);
-}
-
-/** Recently reviewed's choices, with every list present (as app.ts parses them). */
-export type RecentChoices = Required<Pick<RecentQuery, 'q' | 'band' | 'type' | 'tag' | 'needs' | 'nocode' | 'page'>>;
-
-/** Recently reviewed's address for a set of choices, leaving out what is not set. */
-export function recentUrl(s: RecentChoices, change: Partial<RecentChoices> = {}): string {
-  const c = { ...s, ...change };
-  const p = new URLSearchParams();
-  if (c.q) p.set('q', c.q);
-  for (const t of c.type) p.append('type', t);
-  for (const t of c.tag) p.append('tag', t);
-  for (const t of c.needs) p.append('needs', t);
-  for (const b of c.band) p.append('band', b);
-  if (c.nocode) p.set('nocode', '1');
-  if (c.page > 1) p.set('page', String(c.page));
-  return p.size ? `/reviews/recent?${p}` : '/reviews/recent';
-}
-
-/**
- * Recently reviewed: every shown review, newest revision first. The browse page's filters pick by the reviewed mod,
- * Review score by the review's own score, and the search box looks in mod names and review text. A form that sends
- * GET, like Browse, so site.js submits it as boxes change and every view is an address.
- */
-export function recentPage(ctx: PageContext, s: RecentChoices, result: Listed & { facets: Facets; bands: Record<Band, number> }): Html {
-  const without = (key: 'type' | 'tag' | 'needs' | 'band', value: string): string =>
-    recentUrl(s, { [key]: (s[key] as string[]).filter((v) => v !== value), page: 1 });
-  const needLabel = (v: string): string => result.facets.needs.find((f) => f.value === v)?.label ?? v;
-  const chips: [string, string][] = [
-    ...(s.q ? [[`“${s.q}”`, recentUrl(s, { q: '', page: 1 })] as [string, string]] : []),
-    ...s.type.map((v) => [typeLabel(v), without('type', v)] as [string, string]),
-    ...s.tag.map((v) => [v, without('tag', v)] as [string, string]),
-    ...s.needs.map((v) => [needLabel(v), without('needs', v)] as [string, string]),
-    ...s.band.map((v) => [`${BANDS[v]} reviews`, without('band', v)] as [string, string]),
-    ...(s.nocode ? [['No game plugins', recentUrl(s, { nocode: false, page: 1 })] as [string, string]] : []),
-  ];
-  const bands: Facet[] = BAND_KEYS.map((b) => ({ value: b, label: BANDS[b], count: result.bands[b] }));
-  return page(ctx, reviewsMeta('Recently reviewed', 'recent', { noindex: chips.length > 1 }), html`<main class="wrap">
-    <div class="pagehead"><div class="eyebrow">EDGEmod Reviews</div><h1>Recently <span>reviewed</span></h1>
-      <p class="lede">Every new review and every edit, newest first. The filters pick by the reviewed mod and by the review's score.</p></div>
-    <form class="browse" action="/reviews/recent" method="get" id="browse">
-      <aside class="facets" id="facets" aria-label="Filters">
-        ${facetBox('band', 'Review score', bands, s.band, (_, l) => l)}
-        ${facetBox('type', 'Type', result.facets.type, s.type, (v) => typeLabel(v))}
-        ${facetBox('tag', 'Tags', result.facets.tag, s.tag, (v) => v)}
-        ${facetBox('needs', 'Needs', result.facets.needs, s.needs, (_, l) => l)}
-        <fieldset class="facet"><legend>Contents</legend><label><input type="checkbox" name="nocode" value="1"${s.nocode ? html` checked` : ''}>No game plugins<small>${result.facets.nocode}</small></label></fieldset>
-        ${adultFacet(ctx)}
-        <button class="btn sm apply" type="submit">Apply filters</button>
-      </aside>
-      <div>
-        <div class="toolbar">
-          <label class="sr" for="q">Search reviews</label><input class="search" id="q" name="q" type="search" placeholder="Search reviews and mod names" value="${s.q}">
-          <button class="btn sm filters-toggle" type="button" aria-controls="facets" aria-expanded="false">Filters</button>
-          <span class="count">${plural(result.total, 'review')}</span>
-        </div>
-        ${chips.length ? html`<div class="chips">${chips.map(([label, href]) => html`<a class="chip" href="${href}">${label} <span aria-label="Remove">×</span></a>`)}${
-          chips.length > 1 ? html`<a class="chip clear" href="/reviews/recent">Clear all</a>` : ''}</div>` : ''}
-        <div class="rv-list">${result.reviews.map((r) => reviewItem(r, { withMod: true, report: canReport(ctx, r) }))}${result.reviews.length ? ''
-          : html`<p class="empty">${chips.length ? 'No reviews match. Try fewer filters.' : 'No reviews here yet.'}</p>`}</div>
-        ${pager(result, (p) => recentUrl(s, { page: p }))}
-      </div>
-    </form>
-  </main>`);
+      <button class="btn sm danger" type="submit">Withdraw my review</button></form>` : ''}`);
 }
 
 /** A reviewer's public page: their username, reviews, how many and the average they give. Never their name or email. */
-export function reviewerPage(ctx: PageContext, username: string, listed: Listed & { average: number | null }, isMe: boolean): Html {
+export function reviewerPage(ctx: PageContext, side: Side, username: string, listed: Listed & { average: number | null }, isMe: boolean): Html {
   const base = `/reviews/by/${encodeURIComponent(username)}`;
-  return page(ctx, reviewsMeta(`${username}'s reviews`, undefined, { description: `Cyberpunk 2077 mod reviews by ${username} on EDGEmod Reviews.` }), html`<main class="wrap">
-    <div class="pagehead"><div class="eyebrow">Reviewer</div><h1>${username}</h1>
+  return frame(ctx, reviewsMeta(`${username}'s reviews`, { description: `Cyberpunk 2077 mod reviews by ${username} on EDGEmod Reviews.` }), { side }, html`
+    <div class="pagehead rv-pagehead"><div class="eyebrow">Reviewer</div><h1>${username}</h1>
       <div class="stats"><span><b>${String(listed.total)}</b>${listed.total === 1 ? 'review' : 'reviews'}</span><span><b>${listed.average === null ? '–' : String(listed.average)}</b>average score given</span></div>
       ${isMe ? html`<p class="dim">This is your public page. Only your username shows: never your name, email or how you sign in. <a href="/me?tab=reviews">My reviews</a> also lists withdrawn ones.</p>` : ''}</div>
     <div class="rv-list">${listed.reviews.map((r) => reviewItem(r, { withMod: true, mine: isMe, report: !isMe && canReport(ctx, r) }))}${listed.reviews.length ? '' : html`<p class="empty">No reviews yet.</p>`}</div>
-    ${pager(listed, (p) => (p > 1 ? `${base}?page=${p}` : base))}
-  </main>`);
+    ${pager(listed, (p) => (p > 1 ? `${base}?page=${p}` : base))}`);
 }
 
 export interface MyReviews {

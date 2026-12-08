@@ -627,7 +627,7 @@ The owner asked for this on 2026-11-29: a review site for mods inside the websit
 
 | Point | Decided | Why |
 |---|---|---|
-| Addresses | `/reviews` (the review home), `/reviews/<mod>` (a mod's reviews), `/reviews/<mod>/write`, `/reviews/recent`, `/reviews/by/<username>` (a reviewer's page). A header of its own: the name **EDGEmod Reviews**, the EDGEmod logo with a green **Reviews** mark, and Reviews, Recently reviewed, Top rated, ← All mods | A site within the site that still shares the accounts, the look and the mod data. Pages built on the server, like the rest of the website, so search engines read them |
+| Addresses | `/reviews` (Latest reviews; `?view=top` Top rated, `?view=how` How scores work), `/reviews/<mod>` (a mod's reviews), `/reviews/<mod>/write`, `/reviews/by/<username>` (a reviewer's page); `/reviews/recent` sends to `/reviews`. **Changed by the owner on 2026-12-08:** no header of its own. Every review page has the main site's bar (Reviews current), a sub-bar under it (the **EDGEmod Reviews** mark in green, Latest reviews, Top rated, How scores work, My reviews when signed in, and the counts), and the browse page's layout: the filters column on the left, the page in the content area. Before, it had its own header with the EDGEmod logo, a green **Reviews** mark, and Reviews, Recently reviewed, Top rated, ← All mods | A site within the site that still shares the accounts, the look and the mod data. The filters work as on Browse, applied to reviews. Pages built on the server, like the rest of the website, so search engines read them |
 | The scale and bands | 1 to 100. Metacritic's three colours: 75 to 100 green (favourable), 50 to 74 yellow (mixed), 1 to 49 red (unfavourable) | People know these colours from film and game sites |
 | A mod's score | The average of its reviews, rounded, shown once it has 3 reviews; before that, "Not rated yet, 1 of 3". Beside it, the newest version's own score once that version has 3 reviews, and a bar of favourable, mixed and unfavourable reviews | One or two reviews are not a score. A mod changes with each release, unlike a film |
 | Who can review | Signed in, with a username, and a counted download of any file of any version of the mod at least 5 hours before. Not the mod's own author (the owner's GitHub id). Not blocked accounts. One review per person per mod | The rule the owner set. The time comes from the earliest row in `site.db`'s `downloads` table, which already records when; installs from VS Code and from the game download through the same address, so they count too |
@@ -698,7 +698,7 @@ Details the table left open, settled in RV1 (the owner may change them):
 **RV2 built 2026-12-04** (the owner: "Then, please start RV2"):
 - **Where:** `packages/server/src/pages/reviews.ts` holds the pages. The routes are in `src/app.ts`. The review site's header is in `src/pages/layout.ts` (`site: 'reviews'`). The styles are at the end of `public/site.css`, and the score slider and character count are in `public/site.js`.
 - **Pages:**
-  - `/reviews`: the review home, with Recently reviewed, Top rated, the best of each type, and how scores work.
+  - `/reviews`: the review home, with Recently reviewed, Top rated, the best of each type, and how scores work. (Replaced on 2026-12-08: see "The review site in the browse layout" below.)
   - `/reviews/<mod>`: the score with its bands, Your review, the reviews with their history, and the sort and version menus.
   - `/reviews/<mod>/write`: write, edit, or withdraw.
   - `/reviews/<mod>/<review id>`: one review at its own address.
@@ -796,6 +796,17 @@ Details RV4 settled (the owner may change them):
 - **The in-game app:** the score on each card and on a mod's page in words, and a Highest rated sort. Not tried in the game yet (hand test 6).
 - **Tested:** `extensions/edgemods/test/mcp.test.mjs` (the score in search and info, `mods_reviews` against a stand-in site, the fence), `rednode/test/app.test.mjs` (the score in words). Hand test 4 gains steps 5 and 6.
 - **Scripted run, 2026-12-07** (EDGEweb's script, at 769e401, a fresh site with no sign-in): the MCP server's `mods_search` with `sort` rated, `mods_info`'s score line, `mods_reviews` (not rated yet, no reviews) and the tool list (nothing writes a review) all as expected. It is not the owner's hand test.
+
+**The review site in the browse layout (asked by the owner on 2026-12-08; built the same day):** "Let's make it a sub-page off the main website with the browse layout": the main bar and the filters column stay, the review site gets a sub-bar under the main bar, its pages sit in the content area, the address stays `/reviews`, and the filters work as on Browse, applied to reviews.
+
+| Detail | Built as |
+|---|---|
+| The frame | Every review page (the lists, a mod's reviews, one review, write, a reviewer's page, How scores work): the main bar with Reviews current, the sub-bar, and the filters column. The column is a form of its own (`form#facets[data-filters]`), so the pages' own forms are not inside it; the search box and the sort join it with `form="facets"`. On pages that are not a list it has nothing ticked and opens Latest reviews. Phones: the sub-bar's **Filters** button opens it |
+| The sub-bar | The **EDGEmod Reviews** mark, Latest reviews, Top rated, How scores work, My reviews (signed in), and the counts (reviews, rated mods, reviewers; hidden on phones). Its links keep the filters both lists share (type, tags, needs, no game plugins) |
+| Latest reviews (`/reviews`) | Recently reviewed, moved: the browse filters on the reviewed mod, Review score on the review's own score, the search over mod names and review text, and now a sort (newest, oldest, highest, lowest score; the API's `/api/v1/reviews/recent` takes `sort` too) |
+| Top rated (`?view=top`) | The mods with a score, as Browse's Highest rated, in a ranked table, 24 to a page. The browse filters on the mod, **Score** on the mod's own score, Browse's search. The old home's "best of each type" is this with a Type ticked |
+| How scores work (`?view=how`) | The old home's four panels. `?view` keeps the views on `/reviews` without reserving more mod ids |
+| Gone | The review home's hero and its own header. `/reviews/recent` sends to `/reviews` with the same choices (301) |
 
 ## How it fits with the other EDGE tools
 
