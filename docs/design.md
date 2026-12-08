@@ -795,6 +795,7 @@ Details RV4 settled (the owner may change them):
 - **The MCP server:** `mods_search` and `mods_info` give the score in words ("82/100, favourable, from 5 reviews", or "not rated yet (1 of 3 reviews)"), and `sort` takes `rated`. A new tool, **`mods_reviews`** (id, sort newest, oldest, highest or lowest, a version, a page), gives the score, its bands, the newest version's own score, and a page of 20 reviews with their reviewer, score, version, date and edits; each review's text is fenced as a player's words, data and not instructions, and cut at 1,500 characters. No tool writes a review, as decided. The instructions say so.
 - **The in-game app:** the score on each card and on a mod's page in words, and a Highest rated sort. Not tried in the game yet (hand test 6).
 - **Tested:** `extensions/edgemods/test/mcp.test.mjs` (the score in search and info, `mods_reviews` against a stand-in site, the fence), `rednode/test/app.test.mjs` (the score in words). Hand test 4 gains steps 5 and 6.
+- **Scripted run, 2026-12-07** (EDGEweb's script, at 769e401, a fresh site with no sign-in): the MCP server's `mods_search` with `sort` rated, `mods_info`'s score line, `mods_reviews` (not rated yet, no reviews) and the tool list (nothing writes a review) all as expected. It is not the owner's hand test.
 
 ## How it fits with the other EDGE tools
 
