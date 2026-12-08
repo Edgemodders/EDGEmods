@@ -168,6 +168,15 @@ describe('Add a mod', () => {
     assert.doesNotMatch(await page('/mods/neon-signs', rae.cookie), /New: checking files/);
   });
 
+  test('My mods: the mod published on the website, and why it does not show when its check fails', async () => {
+    assert.match(await page('/me?tab=mods', rae.cookie), /<b>Neon Signs<\/b><small>neon-signs<\/small><\/td><td><span class="st on">Live/);
+    t.site.recordCheck({ mod: 'neon-signs', version: '1.0.0', ok: false, checkedAt: new Date(Date.now() + 1000).toISOString(), downloads: [],
+      report: [{ id: 'downloads', title: 'The downloads: contents and malware scan', status: 'fail', issues: [{ level: 'error', path: '', message: '"neon-signs-1.0.0.zip" is not a zip file.' }], notes: [] }] });
+    const mine = await page('/me?tab=mods', rae.cookie);
+    assert.match(mine, /Not showing<\/span><small class="why">The downloads: contents and malware scan: &quot;neon-signs-1\.0\.0\.zip&quot; is not a zip file\.<\/small>/);
+    assert.equal((await t.get('/mods/neon-signs')).status, 404, 'a mod whose only release failed does not show');
+  });
+
   test('someone who does not administer a repository cannot add it', async () => {
     const owner = gh.users.get(RAE.id);
     gh.addRepo({ id: 9003, owner, name: 'shared', admins: [RAE.id] });

@@ -152,6 +152,10 @@ export interface OwnedMod {
   moderation?: 'hidden' | 'blocked';
   likes: number;
   lastUpdated?: string;
+  /** New, its files still being checked. */
+  checking?: boolean;
+  /** Why it does not show, in plain words: its check failed, or it could not be read. */
+  why?: string;
 }
 
 export interface ModView extends Card {
@@ -536,6 +540,35 @@ export class Catalog {
       id: r.id, name: r.name, latest: r.latest ?? undefined, shownVersion: r.shown_version ?? undefined,
       moderation: r.moderation ?? undefined, likes: r.likes, lastUpdated: r.last_updated ?? undefined,
     }));
+  }
+
+  /**
+   * Mods by id, for My mods (the mods a person published on the website): each with how it stands and, when it does
+   * not show, why: its check failed (the first problem the check found), or the index could not read it.
+   */
+  ownedMods(ids: string[]): OwnedMod[] {
+    if (!ids.length) return [];
+    const marks = ids.map(() => '?').join(', ');
+    const rows = this.db.prepare(`${this.shownSql()} SELECT m.id, m.name, m.latest, m.last_updated, s.version AS shown_version, s.checking,
+        (SELECT status FROM site.moderation x WHERE x.mod_id = m.id AND x.status <> 'visible') AS moderation,
+        (SELECT count(*) FROM site.likes l WHERE l.mod_id = m.id) AS likes,
+        (SELECT c.report FROM site.release_checks c WHERE c.mod_id = m.id AND c.ok = 0 ORDER BY c.checked_at DESC LIMIT 1) AS failed
+      FROM mods m LEFT JOIN shown s ON s.id = m.id WHERE m.id IN (${marks})`).all(...ids) as Row[];
+    const found = new Map(rows.map((r) => [r.id as string, r]));
+    return ids.map((id): OwnedMod => {
+      const r = found.get(id);
+      if (!r) return { id, name: id, likes: 0, why: this.problems(id)[0]?.message ?? 'Not read yet: it shows after the next index rebuild.' };
+      let why: string | undefined;
+      if (!r.shown_version && r.failed) {
+        const steps = JSON.parse(r.failed) as { status: string; title: string; issues: { level: string; message: string }[] }[];
+        const step = steps.find((s) => s.status === 'fail');
+        why = step ? `${step.title}: ${step.issues.find((i) => i.level === 'error')?.message ?? 'failed'}` : 'Its check failed.';
+      }
+      return {
+        id, name: r.name, latest: r.latest ?? undefined, shownVersion: r.shown_version ?? undefined, checking: Boolean(r.checking),
+        moderation: r.moderation ?? undefined, likes: r.likes, lastUpdated: r.last_updated ?? undefined, why,
+      };
+    });
   }
 
   /** The GitHub user id of the modder with this login (lower case), if any mod in the index is theirs. */

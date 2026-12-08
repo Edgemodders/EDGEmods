@@ -23,6 +23,11 @@ try {
   if (config.showUnchecked) console.log('Showing releases that have not passed the release checks (EDGEMODS_SHOW_UNCHECKED=1): for a developer\'s PC only.');
   console.log(config.auth ? `Sign-in: on, with ${config.auth.domain}; come back to ${config.publicUrl}/auth/callback. Admins: ${config.admins.length}.` : 'Sign-in: off.');
   for (const problem of config.authProblems) console.log(`  ${problem}`);
+  console.log(config.githubApp
+    ? `Add a mod: on, with the GitHub App ${config.githubApp.slug}; GitHub comes back to ${config.publicUrl}/github/callback. Release check: ${config.releaseCheck}.`
+    : 'Add a mod: off (no GitHub App; docs/github-app-setup.md).');
+  for (const problem of config.githubAppProblems) console.log(`  ${problem}`);
+  if (config.githubApp && !config.auth) console.log('  Add a mod needs sign-in too.');
   const stop = (signal) => {
     console.log(`${signal}: closing`);
     close().then(() => process.exit(0), () => process.exit(1));

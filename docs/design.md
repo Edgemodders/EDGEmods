@@ -141,6 +141,22 @@ Until Publish, everything is a **draft** in `site.db`, one per person and reposi
 | PW4 | New: checking files: the mod shows at once, downloads wait for the check, a failed check takes it down and says why on My mods |
 | PW5 | Edit page, the page from the default branch, the App's webhook |
 
+**PW1 to PW4 built 2026-12-07**, tested against stand-ins for GitHub and Auth0 (`packages/server/test/publish.test.mjs`, `test/fake-github.mjs`); the owner's hand test is [test 7](testing.html#7-add-a-mod-on-the-website), after the App is made ([GitHub App](github-app-setup.html)). Settled while building:
+
+| Detail | Settled |
+|---|---|
+| Where EDGEmods' files go | `edgemods.json` at the top; the page at `edgemods/page.md`; the card at `images/edgemods-card.<ext>` and the page's pictures under `images/edgemods/` (the format asks for images under `images/`), so a modder's own `images/card.png` or README is never overwritten |
+| A repository with its own `edgemods.json` | The draft starts from it, and Publish keeps the fields the form does not show (credits, gallery, changelog) |
+| The draft release | Made with the first file, under a placeholder tag (`edgemods-draft-…`) so no tag exists before Publish; Publish sets the tag `v<version>` and the target commit, and publishes it. A version whose tag exists already is refused before anything is written |
+| The commit | Through git's own objects, one commit, authored as the person's GitHub account (its no-reply address); the branch moves only if nobody pushed in between |
+| Who may | An admin of the repository, asked of GitHub with the person's own token at Start, at each file change and at Publish. A person who signs in with GitHub must connect that same GitHub account; one GitHub account connects to one EDGEmods account |
+| Tokens | The person's App token (8 hours, with a refresh token) encrypted in `site.db`; installation tokens per repository, kept in memory until a few minutes before they end |
+| Organisations | Allowed: the App is installed by an organisation admin, and the person must be an admin of the repository. The release check now takes an organisation as the owner too |
+| The editor | Toast UI Editor 3.2.2 (MIT), bundled by the server's build; its usage statistics are off (it would call Google otherwise). On the draft page only, inline styles and `data:`/`blob:` pictures are allowed, which it needs; scripts stay the site's own files. Without JavaScript the page is a markdown box |
+| New: checking files | A release with no check result shows when the mod has no passing release; download, install and the install plan wait for a pass. A failed check takes the mod down; My mods says which step failed and why |
+| The release check on Publish | `EDGEMODS_RELEASE_CHECK`: `github` starts `release-check.yml` (token `EDGEMODS_DISPATCH_TOKEN`), `local` runs it on the same machine without a scan unless `EDGEMODS_CLAMSCAN` names ClamAV, `off` waits for the hourly rebuild |
+| Uploads | Up to `EDGEMODS_UPLOAD_MAX_MB` (2048), written to a temporary file under the data folder, streamed to GitHub, then deleted. Nothing in them is opened or run |
+
 ## A mod's repository
 
 **Decided:**

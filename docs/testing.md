@@ -12,6 +12,7 @@ The automated tests (`npm test` in each package) run against stand-ins for Auth0
 | [4. An assistant installs the test mod](#4-an-assistant-installs-the-test-mod) | R4d | Not run (scripted runs in [the design](design.html), after R4d's first part) |
 | [5. REDnode mods on the website](#5-rednode-mods-on-the-website) | RN1, RN2 | Passed by script (2026-12-04); not run by the owner |
 | [6. In the game: EDGEmods for REDnode](#6-in-the-game-edgemods-for-rednode) | RN3, RN4 | Not run |
+| [7. Add a mod on the website](#7-add-a-mod-on-the-website) | PW1 to PW4 | Not run |
 
 Two tests run on the server when it is installed, not on this PC: free-speed downloads through nginx ([deploy](deploy.html), step 4, "Also check") and the release check asking the site's registry and blocklist ([deploy](deploy.html), step 7).
 
@@ -140,3 +141,29 @@ This has never been tried in the game. Step 1 copies a folder into the game's RE
 **After:** delete `red4ext/plugins/REDnode/apps/edgemods` from the game if you do not want to keep the app.
 
 **Report:** the step that went otherwise, and REDnode's log lines for `edgemods`.
+
+## 7. Add a mod on the website
+
+**Phases:** PW1 to PW4 ([the design](design.html#publishing-on-the-website-decided-the-owner-2026-12-07)). **Shows:** an existing GitHub repository becomes a mod on EDGEmods from the website, with its own page written in the editor, and shows at once while its files are checked. **Time:** about 15 minutes.
+
+**Needs:**
+- the EDGEmods GitHub App made and its lines in `.env` ([GitHub App](github-app-setup.html), steps 1 to 3); the site prints `Add a mod: on`;
+- a public test repository of yours on GitHub, not on EDGEmods yet (Publish writes a commit and a release to it), and a small `.zip` laid out like the game folder;
+- a picture for the card, any size: the page crops it to 2:1.
+
+Use the site at the address in the App's callback URLs (`http://localhost:8800` on this PC, `http://192.168.1.232:8800` from another computer, with that address in `EDGEMODS_PUBLIC_URL`).
+
+1. Sign in (any way), then **Add a mod** in the menu. **Expect:** five steps and **Connect GitHub**.
+2. **Connect GitHub**, and approve the App on GitHub. **Expect:** back on Add a mod, "Connected to GitHub as <you>".
+3. **Give EDGEmods access to a repository**, install the App on the test repository only, then refresh Add a mod. **Expect:** the repository is listed as Ready.
+4. **Add this mod.** **Expect:** a draft with the name, id, summary and tags filled in from the repository, and a checklist that asks for a card, files and the page.
+5. Section 1: check the fields, **Save**. Section 2: pick the picture, **Upload**. **Expect:** the card shows, cropped to 2:1.
+6. Section 3: pick the zip, **Upload**. **Expect:** it is listed as Required, Main file. On GitHub, the repository has a draft release with it.
+7. Section 5: write a few lines in the editor, with a heading, bold text and a picture (the picture button). **Save the page.** **Expect:** the checklist says Ready.
+8. **Publish.** **Expect:** the mod's page, marked **New: checking files**, with your page text (not the README) and no download buttons. On GitHub: a commit "Publish … on EDGEmods" with `edgemods.json`, `edgemods/page.md` and the pictures under `images/`, and the release `v<version>`.
+9. Wait a minute or two, then reload the mod's page. **Expect:** the mark is gone and **Mod manager** and **Manual download** are there (the release check ran on this PC).
+10. **Add a mod** again. **Expect:** the repository says On EDGEmods.
+
+**After:** to take the test mod off this PC's registry: `node packages/server/bin/edgemods-registry.mjs remove <id>`, then rebuild the index. The commit and the release stay in your repository; delete them on GitHub if you like.
+
+**Report:** the step that went otherwise, the website's terminal lines, and a screenshot.

@@ -573,6 +573,7 @@ td small { display: block; color: var(--dim); font-size: 13px; }
 .pub-issues small { font-family: var(--mono); font-size: 11px; color: var(--dim); }
 .pub-issues.adv li::marker { color: var(--yellow); }
 .pub table small { display: block; color: var(--dim); font-size: 14px; }
+td small.why { display: block; max-width: 420px; margin-top: 4px; color: var(--soft); font-size: 14px; white-space: normal; }
 .pub .btn[disabled] { opacity: .45; cursor: not-allowed; }
 /* The editor (Toast UI's dark theme) in the HUD look. */
 .pub .toastui-editor-defaultUI { border-color: var(--line); background: var(--bg); font-family: var(--body); }

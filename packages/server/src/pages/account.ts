@@ -75,7 +75,7 @@ export function accountPage(ctx: PageContext, tab: AccountTab, d: AccountData): 
     ['likes', `Liked mods (${d.liked.length})`],
     ['downloads', `Downloaded mods (${d.downloaded.length})`],
     ['reviews', `My reviews (${d.reviews.reviews.length})`],
-    ['mods', v.github ? `My mods (${d.mine.length})` : 'Publishing'],
+    ['mods', `My mods (${d.mine.length})`],
     ['settings', 'Settings'],
   ];
   const panel = (key: AccountTab, body: Html): Html => html`<div class="tabpanel" id="tab-${key}" role="tabpanel" data-panel="${key}"${key === tab ? '' : html` hidden`}>${body}</div>`;
@@ -150,19 +150,15 @@ function downloadsPanel(d: AccountData): Html {
 }
 
 function modsPanel(ctx: PageContext, d: AccountData): Html {
-  if (!ctx.viewer?.github) {
-    return html`<div class="panel note"><p class="label">Publishing</p>
-      <p>Publishing a mod needs a GitHub sign-in: your mod lives in your own GitHub repository, and EDGEmods checks that it is yours.</p>
-      <p>You are signed in with ${ctx.viewer?.via ?? 'another method'}. Sign out, then sign in with GitHub to publish; your mods belong to that account.</p>
-      <a class="btn sm" href="/publish">How publishing works</a></div>`;
-  }
   if (!d.mine.length) {
-    return html`<p class="empty">No mods yet. Publish one from REDcode in VS Code: <a href="/publish">how publishing works</a>.</p>`;
+    return html`<p class="empty">No mods yet. <a href="/publish">Add a mod</a> from its GitHub repository.</p>`;
   }
   const status = (m: OwnedMod): Html => m.moderation
     ? html`<span class="st off">Hidden by EDGEmods</span>`
-    : m.shownVersion ? html`<span class="st on">Live</span>` : html`<span class="st wip">Waiting for checks</span>`;
-  return html`<p class="dim">Publish and update mods from VS Code: EDGEmods › My mods, or the Publish button in REDcode.</p>
+    : m.checking ? html`<span class="st wip">Checking files</span>`
+    : m.shownVersion ? html`<span class="st on">Live</span>`
+    : m.why ? html`<span class="st off">Not showing</span><small class="why">${m.why}</small>` : html`<span class="st wip">Waiting for checks</span>`;
+  return html`<p class="dim">New versions are releases in each mod's repository, tagged v plus the version. <a href="/publish">Add a mod</a>.</p>
     <div class="tw"><table><thead><tr><th>Mod</th><th>Status</th><th>Version</th><th>Likes</th><th>Updated</th><th></th></tr></thead><tbody>
     ${d.mine.map((m) => html`<tr><td><b>${m.name}</b><small>${m.id}</small></td><td>${status(m)}</td>
       <td class="n">${m.shownVersion ?? m.latest ?? ''}</td><td class="n">${m.likes.toLocaleString('en')}</td><td class="n">${ago(m.lastUpdated)}</td>

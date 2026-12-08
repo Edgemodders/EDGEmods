@@ -287,7 +287,12 @@ export function createApp(deps: AppDeps): express.Express {
       nextChange: usernames.nextChange(user),
       liked: catalog.likedBy(user.id, user.adult),
       downloaded: catalog.downloadedBy(user.id),
-      mine: user.githubId ? catalog.ownedBy(user.githubId) : [],
+      mine: (() => {
+        // The mods this account published on the website, and those of its GitHub account from before.
+        const published = catalog.ownedMods(registry.publishedBy(user.id, user.githubId).map((r) => r.modId));
+        const older = user.githubId ? catalog.ownedBy(user.githubId).filter((m) => !published.some((p) => p.id === m.id)) : [];
+        return [...published, ...older];
+      })(),
       reviews: reviews.mine(user),
       canDelete: Boolean(auth0?.canManage),
     }));
