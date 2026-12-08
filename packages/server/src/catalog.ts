@@ -35,13 +35,13 @@ export interface DownloadCheck {
   sha256: string;
   contents: {
     files: number; size: number; kinds: Record<string, number>; runsCode: string[];
-    /** From the merge checks (packages/checks, RednodeContents). */
+    /** From the release check (packages/checks, RednodeContents). */
     rednode?: { only: boolean; packages: RednodePackage[] };
   };
   scan?: { scanner: string; clean: boolean; findings: string[] };
 }
 
-/** A REDnode package in a download, as the merge checks read it from its rednode-app.json. */
+/** A REDnode package in a download, as the release check reads it from its rednode-app.json. */
 export interface RednodePackage {
   id: string;
   name: string;

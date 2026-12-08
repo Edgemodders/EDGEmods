@@ -1,4 +1,4 @@
-// The little of GitHub's REST API the merge checks need, behind an interface so tests can use a fake.
+// The little of GitHub's REST API the release check and the indexer need, behind an interface so tests can use a fake.
 // Everything read from a mod's repository is data: it is parsed, measured or hashed, never run.
 
 import { createWriteStream } from 'node:fs';
@@ -27,21 +27,6 @@ export interface Repo {
   htmlUrl: string;
 }
 
-export interface PullRequest {
-  number: number;
-  state: string;
-  author: Account;
-  headSha: string;
-  /** owner/name of the repository the pull request comes from (a fork). */
-  headRepo: string;
-}
-
-export interface ChangedFile {
-  path: string;
-  /** added, removed, modified, renamed, copied, changed, unchanged. */
-  status: string;
-}
-
 export interface Asset {
   id: number;
   name: string;
@@ -61,8 +46,6 @@ export interface Release {
 }
 
 export interface GitHub {
-  pullRequest(repo: string, number: number): Promise<PullRequest>;
-  changedFiles(repo: string, number: number): Promise<ChangedFile[]>;
   /** A repository by owner/name, or undefined if it does not exist or cannot be seen. */
   repo(fullName: string): Promise<Repo | undefined>;
   /** A file's bytes at a ref, or undefined if it is not there. */
@@ -95,7 +78,7 @@ export function githubApi(token: string | undefined, fetchFn: typeof fetch = fet
   const headers = (accept = 'application/vnd.github+json'): Record<string, string> => ({
     Accept: accept,
     'X-GitHub-Api-Version': '2022-11-28',
-    'User-Agent': 'edgemods-registry-check',
+    'User-Agent': 'edgemods-checks',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   });
 
@@ -133,29 +116,6 @@ export function githubApi(token: string | undefined, fetchFn: typeof fetch = fet
   });
 
   return {
-    async pullRequest(repo, number) {
-      const pr = await json<any>(`/repos/${repo}/pulls/${number}`);
-      if (!pr) throw new GitHubError(404, `pull request ${number} not found`);
-      return {
-        number: pr.number,
-        state: pr.state,
-        author: account(pr.user),
-        headSha: pr.head.sha,
-        headRepo: pr.head.repo?.full_name ?? repo,
-      };
-    },
-
-    async changedFiles(repo, number) {
-      const files: ChangedFile[] = [];
-      for (let page = 1; page <= 30; page++) {
-        const batch = await json<any[]>(`/repos/${repo}/pulls/${number}/files?per_page=100&page=${page}`);
-        if (!batch?.length) break;
-        files.push(...batch.map((f) => ({ path: f.filename as string, status: f.status as string })));
-        if (batch.length < 100) break;
-      }
-      return files;
-    },
-
     async repo(fullName) {
       const r = await json<any>(`/repos/${fullName}`);
       return r ? toRepo(r) : undefined;

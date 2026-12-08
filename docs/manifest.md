@@ -1,6 +1,6 @@
 # The mod metadata: edgemods.json
 
-Every mod on EDGEmods has an `edgemods.json` at the top of its repository. The EDGEmods publishing form writes it; modders do not need to edit it by hand. The website, the extension and the merge checks all read it.
+Every mod on EDGEmods has an `edgemods.json` at the top of its repository. The EDGEmods publishing form writes it; modders do not need to edit it by hand. The website, the extension and the release check all read it.
 
 **Status: proposed, format version 1 (2026-10-17).** Built in R1 for the owner to review. Fields may still change before the first mod is published. The code is in [`packages/format`](https://github.com/Edgemodders/EDGEmods/tree/main/packages/format) and the example in [`examples/example-mod`](https://github.com/Edgemodders/EDGEmods/tree/main/examples/example-mod).
 
@@ -25,12 +25,12 @@ Each release's tag points at a commit whose `edgemods.json` describes that relea
 |---|---|---|---|
 | `$schema` | no | The schema link, for editors | `https://edgemods.ai/schema/edgemods-1.json` |
 | `schemaVersion` | yes | The format version | `1` |
-| `id` | yes | The mod's id on EDGEmods; never changed after publishing | 3 to 64 lowercase letters, digits and single dashes: `better-car-radio`. Unique on EDGEmods (checked by the merge checks). `recent` and `by` are kept for the website's own addresses |
+| `id` | yes | The mod's id on EDGEmods; never changed after publishing | 3 to 64 lowercase letters, digits and single dashes: `better-car-radio`. Unique on EDGEmods (checked when it is published). `recent` and `by` are kept for the website's own addresses |
 | `name` | yes | The name on the card and the page | Up to 80 characters |
 | `summary` | yes | The card's short description | 10 to 200 characters |
 | `version` | yes | This release's version | `MAJOR.MINOR.PATCH`, with an optional pre-release (`2.0.0-beta.1`). No `v` |
 | `author.name` | yes | The name shown | Up to 80 characters |
-| `author.github` | yes | The GitHub login that owns the repository | Must match the repository's owner (checked by the merge checks) |
+| `author.github` | yes | The GitHub login that owns the repository | Must match the repository's owner, a person or an organisation (checked by the release check) |
 | `credits` | no | Others who helped | Up to 20 of `{ "name", "for" }` |
 | `license` | yes | The mod's license | An SPDX identifier (`MIT`, `CC-BY-4.0`) or the terms in a few words, up to 64 characters |
 | `type` | yes | What the mod mainly is | One of `gameplay`, `visual`, `characters`, `clothing`, `weapons`, `vehicles`, `audio`, `ui`, `world`, `quests`, `rednode`, `utility`, `modding-resource`, `other`. `rednode` is a [REDnode](https://github.com/Edgemodders/REDnode) package: an in-game window, a HUD widget, a Node mod or a service |
@@ -75,7 +75,7 @@ Installing resolves the chain: the EDGEmods server reads each required mod's `ed
 |---|---|---|
 | `validateManifest`, `parseManifest` | Anywhere: no disk, no network | The fields above, with each problem explained in plain words and a "did you mean" for typos |
 | `checkModFolder` | The extension before publishing; `npm run check:example` | The manifest, then: the page and images exist with exactly the same capitals (Windows ignores capitals, GitHub does not), images are real PNG, JPEG or WebP files matching their extension, the card is 2:1, and no file is too big for git |
-| `checkRelease` | The merge checks, the extension | The tag is `v<version>`; every listed file is attached, with the same name, not empty and under 2 GiB; files on the release that are not listed are a warning |
+| `checkRelease` | The release check, the website's Add a mod, the extension | The tag is `v<version>`; every listed file is attached, with the same name, not empty and under 2 GiB; files on the release that are not listed are a warning |
 | The JSON schema | Editors | `schema/edgemods.schema.json`, generated from the validator's own rules, so the two agree. The validator is the authority |
 
 Problems are errors or warnings. Errors stop a mod; warnings are advice, such as a missing gallery.
@@ -119,5 +119,5 @@ The complete example is [`examples/example-mod/edgemods.json`](https://github.co
 |---|---|
 | The type list | Proposed above; the owner may want different types |
 | The card size | 2:1 like GitHub's social preview (1280 × 640). Another shape is a one-line change |
-| Archive formats | `.zip` and `.7z` only. `.rar` is left out because the merge checks must list an archive's contents |
+| Archive formats | `.zip` and `.7z` only. `.rar` is left out because the release check must list an archive's contents |
 | Several authors | One owner (the GitHub login) plus `credits` for now |

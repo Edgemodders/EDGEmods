@@ -1,14 +1,14 @@
-# The release check (docs/registry.md, "The release check"): one release of a mod already on the registry, checked
-# with the merge checks' own steps (downloads and ClamAV included) on GitHub's runner, and the result, passing or
-# failing, recorded on the website. The website shows a release only once it passed.
+# The release check (docs/registry.md, "The release check"): one release of a mod on the registry, checked (downloads
+# and ClamAV included) on GitHub's runner, and the result, passing or failing, recorded on the website. The website
+# shows a release only once it passed. The mod is looked up in the website's registry.
 #
-# Started by the index rebuild (index.yml) for each release the website has no check for, by hand from the Actions
-# tab, or by a repository_dispatch event "release-check" with { mod, version } (for the website, later). Never by a
-# pull request: like the merge checks, it reads the mod's repository through the API as data and runs nothing from it.
-# The mod and version reach the shell only through environment variables, and the command refuses malformed ones.
+# Started by the website when a mod is published or gets a release (EDGEMODS_RELEASE_CHECK=github on the server), by
+# the index rebuild (index.yml) for each release the website has no check for, by hand from the Actions tab, or by a
+# repository_dispatch event "release-check" with { mod, version }. Never by a pull request: it reads the mod's
+# repository through the API as data and runs nothing from it. The mod and version reach the shell only through
+# environment variables, and the command refuses malformed ones.
 #
-# Needs the same variable and secret as the merge checks: EDGEMODS_SITE and EDGEMODS_CHECKS_SECRET. Without
-# EDGEMODS_SITE it checks and reports, and records nothing.
+# Needs the variable EDGEMODS_SITE and the secret EDGEMODS_CHECKS_SECRET: without them it cannot find the mod.
 
 name: Release check
 
@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       mod:
-        description: The mod's id, as its registry file is named
+        description: The mod's id on EDGEmods
         required: true
       version:
         description: The release's version, such as 1.2.0 (its tag is v1.2.0)
@@ -66,10 +66,9 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           EDGEMODS_SITE: ${{ vars.EDGEMODS_SITE }}
           EDGEMODS_CHECKS_SECRET: ${{ secrets.EDGEMODS_CHECKS_SECRET }}
-          BASE: ${{ github.event.repository.default_branch }}
         run: |
           set +e
-          node packages/checks/bin/release-check.mjs --mod "$MOD" --version "$VERSION" --repo "$GITHUB_REPOSITORY" --base "$BASE"
+          node packages/checks/bin/release-check.mjs --mod "$MOD" --version "$VERSION"
           echo "code=$?" >> "$GITHUB_OUTPUT"
 
       - name: The verdict

@@ -66,7 +66,7 @@ NODE_VER="$("$NODE" -p process.versions.node)"
 
 GIT=(git -c safe.directory="$REPO" -C "$REPO")
 "${GIT[@]}" rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "$REPO is not a git checkout: clone EDGEmods and run the script from it"
-for f in package.json package-lock.json packages/server/package.json registry deploy/systemd/edgemods.service deploy/edgemods.env.example; do
+for f in package.json package-lock.json packages/server/package.json deploy/systemd/edgemods.service deploy/edgemods.env.example; do
   [ -e "$REPO/$f" ] || die "the checkout has no $f: it is incomplete or not EDGEmods"
 done
 COMMIT="$("${GIT[@]}" rev-parse --short=12 HEAD)"
@@ -170,11 +170,11 @@ fi
 if [ -f "$DATA/index.db" ]; then
   say "$DATA/index.db is there"
 elif [ "$DRY" -eq 1 ]; then
-  note "would build the first index.db from the registry"
+  note "would build the first index.db from the registry in site.db"
 else
-  note "building the first index.db from the registry (reads the mods' repositories on GitHub)"
+  note "building the first index.db from the registry in site.db (empty on a new server; reads the mods' repositories on GitHub)"
   runuser -u "$SVC_USER" -- env GITHUB_TOKEN="$(env_value EDGEMODS_GITHUB_TOKEN)" "$NODE" --disable-warning=ExperimentalWarning \
-    "$REL/packages/indexer/bin/edgemods-index.mjs" --registry "$REL/registry" --out "$DATA/index.db" | sed 's/^/      /' \
+    "$REL/packages/indexer/bin/edgemods-index.mjs" --site-db "$DATA/site.db" --out "$DATA/index.db" | sed 's/^/      /' \
     || die "the first index could not be built (the lines above say why)"
   say "first index.db built"
 fi

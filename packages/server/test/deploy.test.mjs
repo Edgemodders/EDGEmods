@@ -2,12 +2,13 @@
 // works against a real service.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { after, before, describe, test } from 'node:test';
-import { blocklistApi, sendCheckResult, sendReleaseCheck } from '@edgemodders/edgemods-checks';
+import { blocklistApi, registryApi, sendReleaseCheck } from '@edgemodders/edgemods-checks';
+import { Registry } from '../dist/index.js';
 import { MODS, start, testIndex } from './helpers.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -91,7 +92,7 @@ describe('the index rebuild sends its index', () => {
   });
 });
 
-describe('the merge checks and the website agree', () => {
+describe('the release check and the website agree', () => {
   const SECRET = 'checks-secret';
   let t;
   before(async () => { t = await start({ checksSecret: SECRET }); });
@@ -108,13 +109,47 @@ describe('the merge checks and the website agree', () => {
     assert.equal((await t.get('/mods/unchecked')).status, 404);
     const result = { ok: true, steps: [], downloads: [{ name: 'unchecked-1.0.0.zip', size: 1000, sha256: 'cd'.repeat(32), contents: { files: 1, size: 10, kinds: {}, runsCode: [] } }],
       mod: { id: 'unchecked', name: 'Unchecked', version: '1.0.0', owner: 'x', repo: 'x/unchecked', repoId: 9 } };
-    await sendCheckResult(t.base, SECRET, result);
+    await sendReleaseCheck(t.base, SECRET, result);
     assert.equal((await t.get('/mods/unchecked')).status, 200);
 
-    // A release check may record a failure (a merge check never does); a newer result replaces the older.
+    // A failing result takes the release down; a newer result replaces the older.
     await sendReleaseCheck(t.base, SECRET, { ...result, ok: false }, fetch, new Date(Date.now() + 1000));
     assert.equal((await t.get('/mods/unchecked')).status, 404);
     await sendReleaseCheck(t.base, SECRET, result, fetch, new Date(Date.now() + 2000));
     assert.equal((await t.get('/mods/unchecked')).status, 200);
+  });
+
+  test('the registry: the workflows ask the website, signed', async () => {
+    const registry = new Registry(t.site.db);
+    assert.equal(registry.add({ modId: 'neon-rain', repo: 'kvane/neon-rain', repoId: 1, ownerId: 10, ownerLogin: 'kvane' }), undefined);
+    assert.equal(registry.add({ modId: 'neon-rain', repo: 'kvane/other', repoId: 2, ownerId: 10, ownerLogin: 'kvane' }), 'id-taken');
+    assert.equal(registry.add({ modId: 'other-id', repo: 'kvane/neon-rain', repoId: 1, ownerId: 10, ownerLogin: 'kvane' }), 'repo-taken');
+    registry.add({ modId: 'org-mod', repo: 'Edgemodders/REDnode', repoId: 3, ownerId: 30, ownerLogin: 'Edgemodders' });
+    const api = registryApi(t.base, SECRET);
+    assert.deepEqual(await api.find(['neon-rain', 'missing']), [
+      { id: 'neon-rain', owner: 'kvane', entry: { schemaVersion: 1, repo: 'https://github.com/kvane/neon-rain', repoId: 1, ownerId: 10 } },
+    ]);
+    assert.deepEqual((await api.all()).map((m) => m.id), ['neon-rain', 'org-mod']);
+    await assert.rejects(registryApi(t.base, 'wrong').all(), /401/);
+    const bad = await t.get('/api/v1/registry/lookup', { method: 'POST', body: '{"mods":"x"}', headers: { 'content-type': 'application/json' } });
+    assert.equal(bad.status, 401);
+  });
+
+  test('edgemods-registry: list, import a registry folder from before, remove', async () => {
+    const run = (...args) => promisify(execFile)(process.execPath, [join(ROOT, 'packages/server/bin/edgemods-registry.mjs'), ...args], {
+      env: { ...process.env, EDGEMODS_DATA: t.dir, EDGEMODS_ENV_FILE: join(t.dir, 'no.env') },
+    });
+    const folder = join(t.dir, 'old-registry');
+    mkdirSync(join(folder, 'octo'), { recursive: true });
+    writeFileSync(join(folder, 'README.md'), '# old');
+    writeFileSync(join(folder, 'octo', 'radio-plus.json'), JSON.stringify({ schemaVersion: 1, repo: 'https://github.com/octo/radio', repoId: 41, ownerId: 42 }));
+    writeFileSync(join(folder, 'octo', 'broken.json'), '{nope');
+    const { stdout } = await run('import', folder);
+    assert.match(stdout, /radio-plus: added/);
+    assert.match(stdout, /broken\.json: not JSON, skipped/);
+    assert.match(stdout, /Imported 1 mod/);
+    assert.match((await run('list')).stdout, /radio-plus {2}octo\/radio {2}\(repository 41, owner octo 42/);
+    assert.match((await run('remove', 'radio-plus')).stdout, /Removed radio-plus/);
+    await assert.rejects(run('remove', 'radio-plus'), /not on the registry/);
   });
 });

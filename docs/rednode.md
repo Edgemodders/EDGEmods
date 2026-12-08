@@ -10,7 +10,7 @@ EDGEmods for REDnode is a REDnode app that runs in the game. It finds the REDnod
 
 ## What it lists
 
-It lists only the mods that can install from the game: a release with a file that is nothing but REDnode packages. The merge checks decide that when the mod is published ([registry](registry.html), "The downloads").
+It lists only the mods that can install from the game: a release with a file that is nothing but REDnode packages. The release check decides that for each release ([registry](registry.html), "The downloads").
 
 A mod that also has files for the game folder, such as archives, redscript or a framework, needs EDGEdeck and a restart. The app says so and points to EDGEkit or VS Code.
 

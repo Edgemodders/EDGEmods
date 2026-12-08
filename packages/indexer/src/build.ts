@@ -19,15 +19,14 @@ import {
   type ChangelogSection,
   type Manifest,
 } from '@edgemodders/edgemods-format';
-import type { EntryPath, GitHub, GitHubIndex, RegistryEntry, Release, Repo } from '@edgemodders/edgemods-checks';
+import type { GitHub, GitHubIndex, RegisteredMod, Release, Repo } from '@edgemodders/edgemods-checks';
 import { renderMarkdown } from './render.js';
 import { INDEX_SCHEMA, INDEX_SCHEMA_VERSION } from './schema.js';
 
 export type IndexGitHub = Pick<GitHub, 'file' | 'tree'> & GitHubIndex;
 
-export interface RegistryMod extends EntryPath {
-  entry: RegistryEntry;
-}
+/** A mod on the registry, as the website's registry gives it. */
+export type RegistryMod = RegisteredMod;
 
 export interface BuildOptions {
   github: IndexGitHub;

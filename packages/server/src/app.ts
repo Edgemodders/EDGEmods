@@ -27,6 +27,7 @@ import { MOD_TABS, modPage, type ModTab } from './pages/mod.js';
 import { publishPage } from './pages/publish.js';
 import { privacyPage, termsPage } from './pages/legal.js';
 import { resolvePlan } from './plan.js';
+import { Registry, toRegistered } from './registry.js';
 import { HIDDEN_WORDS, isReviewReportReason, PROBLEMS, Reviews, type Band, type ModRef, type Problem, type RecentQuery } from './reviews.js';
 import {
   modReviewsPage, recentPage, REVIEW_NOTES, REVIEW_SORTS, reviewerPage, reviewPage, reviewsHome, writePage, type ReviewNote, type ReviewSort,
@@ -75,6 +76,7 @@ export function createApp(deps: AppDeps): express.Express {
   const CSP = csp(auth0?.config.domain);
   const usernames = new Usernames(site, (key) => catalog.modderId(key));
   const reviews = new Reviews(site.db, catalog);
+  const registry = new Registry(site.db);
   const assetVersion = createHash('sha256')
     .update(readFileSync(join(PUBLIC, 'site.css')))
     .update(readFileSync(join(PUBLIC, 'site.js')))
@@ -1177,6 +1179,33 @@ export function createApp(deps: AppDeps): express.Express {
     const checkedAt = typeof result.checkedAt === 'string' && !Number.isNaN(Date.parse(result.checkedAt)) ? new Date(result.checkedAt).toISOString() : new Date().toISOString();
     site.recordCheck({ mod: result.mod, version: result.version, ok: result.ok, checkedAt, downloads: result.downloads, report: result.steps ?? [] });
     res.status(204).end();
+  });
+
+  // The registry, for EDGEmods' workflows (the index rebuild, the release check), signed like the checks' results.
+  // { mods: [ids] } answers those on the registry; { all: true } every mod.
+  app.post('/api/v1/registry/lookup', express.raw({ type: 'application/json', limit: '64kb' }), (req, res) => {
+    if (!config.checksSecret) {
+      res.status(503).json({ error: 'not-configured' });
+      return;
+    }
+    const body = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    if (!signatureOk(config.checksSecret, body, req.get('x-edgemods-signature'))) {
+      res.status(401).json({ error: 'bad-signature' });
+      return;
+    }
+    let q: any;
+    try {
+      q = JSON.parse(body.toString('utf8'));
+    } catch {
+      res.status(400).json({ error: 'not-json' });
+      return;
+    }
+    const ids = Array.isArray(q?.mods) ? q.mods.filter((x: unknown): x is string => typeof x === 'string').slice(0, 500) : undefined;
+    if (q?.all !== true && !ids) {
+      res.status(400).json({ error: 'bad-query' });
+      return;
+    }
+    res.set('Cache-Control', 'no-store').json({ mods: registry.list(q.all === true ? undefined : ids).map(toRegistered) });
   });
 
   app.post('/api/v1/blocklist/check', express.raw({ type: 'application/json', limit: '10kb' }), (req, res) => {

@@ -15,7 +15,7 @@ export type AdminTab = (typeof ADMIN_TABS)[number];
 
 /** The notes an action leaves; fixed sentences, so nothing from the address is shown. */
 export const ADMIN_NOTES = {
-  hidden: 'The mod is hidden from the site. Its registry file stays.',
+  hidden: 'The mod is hidden from the site. Its registry entry stays.',
   blocked: 'The mod is blocked: hidden from the site, with its new releases.',
   shown: 'The mod shows again (if nothing else hides it).',
   adult: 'The mod\'s adult flag is changed.',
@@ -239,7 +239,7 @@ function blocklistTab(d: AdminData): Html {
       <label class="sr" for="bname">Who</label><input class="search" id="bname" name="name" required maxlength="140" placeholder="login, or owner/repo">
       <label class="sr" for="breason">Reason</label><input class="search" id="breason" name="reason" maxlength="300" placeholder="Reason (private)">
       <button class="btn sm danger" type="submit">Block</button></form>
-    <p class="dim small">The blocklist is private. A blocked GitHub account's mods are hidden and it cannot sign in; a blocked repository's mods are hidden. Both are kept by GitHub's numeric id, so a rename changes nothing. Block an EDGEmods account from the Users tab. The registry's merge checks will ask the server about the blocklist once the site is live.</p>
+    <p class="dim small">The blocklist is private. A blocked GitHub account's mods are hidden and it cannot sign in; a blocked repository's mods are hidden. Both are kept by GitHub's numeric id, so a rename changes nothing. Block an EDGEmods account from the Users tab. The release check asks the server about the blocklist.</p>
     ${d.blocklist.length ? html`<div class="tw"><table><thead><tr><th>What</th><th>Who</th><th>Reason</th><th>By</th><th>When</th><th></th></tr></thead><tbody>
     ${d.blocklist.map((b) => html`<tr><td>${kind[b.kind]}</td><td><b>${b.label}</b>${b.kind === 'account' ? '' : html`<small>id ${b.value}</small>`}</td><td>${b.reason}</td><td>${b.by}</td><td class="n left">${ago(b.at)}</td>
       <td class="acts"><form method="post" action="${b.kind === 'account' ? `/admin/users/${encodeURIComponent(b.value)}` : '/admin/blocklist'}">

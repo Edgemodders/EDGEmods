@@ -1,31 +1,17 @@
-// The merge checks' report, posted on the pull request and in the workflow's summary. Plain words for the modder.
+// The release check's report, in the workflow's summary and the command's output. Plain words for the modder.
 
 import { formatBytes } from '@edgemodders/edgemods-format';
 import type { CheckResult, StepResult } from './checks.js';
 import { KIND_LABELS, type ContentKind } from './contents.js';
 
-/** Marks the bot's comment so a re-run edits it instead of adding another. */
-export const REPORT_MARKER = '<!-- edgemods-registry-check -->';
-
 const ICON: Record<StepResult['status'], string> = { pass: '✅', fail: '❌', skip: '⏸️' };
 
-export function renderReport(result: CheckResult, options: { merging?: boolean; release?: boolean } = {}): string {
-  const lines: string[] = [REPORT_MARKER];
+export function renderReport(result: CheckResult): string {
+  const lines: string[] = [];
   const name = result.mod ? escape(`${result.mod.name} ${result.mod.version}`) : 'this mod';
-  if (options.release) {
-    // The release check: a new release of a mod already on EDGEmods. It is read in the workflow's summary.
-    if (result.ok) lines.push(`## ✅ ${name} passed the EDGEmods release check`, '', 'The release shows on the website once this result is recorded there.');
-    else if (result.incomplete) lines.push(`## ⏸️ The release check for ${name} could not finish`, '', 'Nothing was recorded; it runs again with the next index rebuild.');
-    else lines.push(`## ❌ ${name} did not pass the EDGEmods release check`, '', 'The website keeps showing the release before it. Fix the problems below and make a new release.');
-  } else if (result.ok) {
-    lines.push(`## ✅ ${name} passed the EDGEmods checks`, '');
-    lines.push(options.merging === false
-      ? 'Every check passed. The pull request will be merged once the EDGEmods app is set up.'
-      : 'Every check passed, so this pull request is merged by itself. The mod appears on https://edgemods.ai after the next rebuild.');
-  } else {
-    lines.push(`## ❌ ${name} is not ready for EDGEmods yet`, '');
-    lines.push('Fix the problems below in the mod\'s repository, then publish again from the EDGEmods extension, or push an empty commit to this pull request to re-run the checks.');
-  }
+  if (result.ok) lines.push(`## ✅ ${name} passed the EDGEmods release check`, '', 'The release shows on the website once this result is recorded there.');
+  else if (result.incomplete) lines.push(`## ⏸️ The release check for ${name} could not finish`, '', 'Nothing was recorded; it runs again later.');
+  else lines.push(`## ❌ ${name} did not pass the EDGEmods release check`, '', 'The website keeps showing the release before it, or, for a new mod, takes its page down until a release passes. Fix the problems below and make a new release.');
   lines.push('');
 
   for (const step of result.steps) {

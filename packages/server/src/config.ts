@@ -17,7 +17,7 @@ export interface Config {
   checksSecret?: string;
   /**
    * Signs a new index.db from the index rebuild on the owner's runner (POST /api/v1/admin/index). Its own secret,
-   * so the runner never holds the merge checks' one. Unset: the endpoint is off.
+   * so the runner never holds the release check's one. Unset: the endpoint is off.
    */
   indexSecret?: string;
   /**

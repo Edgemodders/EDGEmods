@@ -23,7 +23,7 @@ git config user.email "340969962+CyberbuildsAI@users.noreply.github.com"
 git config credential.https://github.com.username CyberbuildsAI
 ```
 
-Test mods for the registry go in their own repositories, never in this one. This repository holds the registry list, the schema, the code and the docs.
+Test mods go in their own repositories, never in this one. This repository holds the schema, the code and the docs; the registry lives in the website's database.
 
 ## 3. Build and test
 
@@ -41,7 +41,7 @@ npm run schema --workspace packages/format   # regenerate the JSON schema after 
 | Package | Dev dependencies (installed 2026-10-17) |
 |---|---|
 | `packages/format` | `typescript` 5.9.3, `@types/node` 24.19.2, `ajv` 8.20.0 (tests only: checks the generated schema). No runtime dependencies |
-| `packages/checks` | `typescript`, `@types/node` as above. Runtime: only `packages/format`. Uses the `clamscan` (ClamAV) and `7z` (p7zip) tools when present; the registry workflow installs them on the runner. The two `.7z` tests are skipped where `7z` is missing |
+| `packages/checks` | `typescript`, `@types/node` as above. Runtime: only `packages/format`. Uses the `clamscan` (ClamAV) and `7z` (p7zip) tools when present; the release check workflow installs them on the runner. The two `.7z` tests are skipped where `7z` is missing |
 | `packages/indexer` (2026-10-23) | Runtime: `marked` 18.1.0 and `sanitize-html` 2.18.1 (MIT; 2.18.1 for a security fix). Dev: `@types/sanitize-html` 2.16.2 |
 | `packages/server` (2026-10-23) | Runtime: `express` 5.2.1 (MIT); the fonts `@fontsource/chakra-petch`, `@fontsource/rajdhani`, `@fontsource/jetbrains-mono` 5.3.0 (SIL Open Font License), served by the site itself. Dev: `@types/express` 5.0.6 |
 | `extensions/edgemods` (2026-11-22) | Runtime: `packages/format`, and for the MCP server (R4d, 2026-11-22) `@modelcontextprotocol/sdk` 1.32.2 and `zod` 4.6.7 (the newest releases at least two weeks old; EDGEdeck uses the same two), all bundled in, the server minified into `dist/mcp.js`. Dev: `esbuild` 0.28.2 (the bundle, as EDGEdeck does), `@types/vscode` 1.101.0 (so the extension needs VS Code 1.101 or newer), `@vscode/vsce` 4.1.0 (packaging). `npm audit` reports a moderate advisory in `minimatch` inside `vsce` (GHSA-g3hv-75wg-m249, a slow match on hostile glob patterns); vsce only reads this folder's own files, and the fix is a downgrade to vsce 3, so it stays until vsce updates |
@@ -52,14 +52,18 @@ Dependencies are pinned to releases at least two weeks old, except for security 
 
 ### Run the website on this PC
 
-Build an index from the registry, then start the server. A GitHub token raises GitHub's limit from 60 reads an hour to 5,000; the GitHub CLI's own works.
+The registry lives in the website's own `data/site.db` ([the registry](registry.html)). On a new PC, put the two test mods in it, build an index from it, then start the server. A GitHub token raises GitHub's limit from 60 reads an hour to 5,000; the GitHub CLI's own works.
 
 ```bash
 npm run build
 mkdir -p data
-GITHUB_TOKEN=$(gh auth token) node packages/indexer/bin/edgemods-index.mjs --registry registry --out data/index.db
+GITHUB_TOKEN=$(gh auth token) node packages/server/bin/edgemods-registry.mjs add CyberbuildsAI/edgemods-test-mod
+GITHUB_TOKEN=$(gh auth token) node packages/server/bin/edgemods-registry.mjs add CyberbuildsAI/edgemods-test-rednode
+GITHUB_TOKEN=$(gh auth token) node packages/indexer/bin/edgemods-index.mjs --site-db data/site.db --out data/index.db
 EDGEMODS_DATA=data EDGEMODS_SHOW_UNCHECKED=1 node packages/server/bin/edgemods-server.mjs
 ```
+
+Mods published on the website join the registry and the index at once; rebuild the index by hand to pick up new releases (the live site does it hourly).
 
 Then open http://localhost:8800 (use `localhost`, not `127.0.0.1`: sign-in returns to the address registered in Auth0). `EDGEMODS_SHOW_UNCHECKED=1` shows releases that have no release check result yet, since a PC has none until you record one; never set it on the live site. To record one, put `EDGEMODS_CHECKS_SECRET=<any random text>` in `.env`, start the site, and run the release check against it ([the registry](registry.html#the-release-check)). The in-game browser (RN4) needs that, as it lists only checked downloads. `data/` is ignored by git. The settings are in `packages/server/src/config.ts`: `EDGEMODS_PORT` (8800; TheLostRealms uses 8787 and 8790 to 8794 on the same server), `EDGEMODS_HOST` (127.0.0.1), `EDGEMODS_DATA`, `EDGEMODS_INDEX`, `EDGEMODS_PUBLIC_URL`, `EDGEMODS_CHECKS_SECRET`. Node prints an "SQLite is an experimental feature" warning on Node 24; add `--no-warnings` to hide it. The hand tests on this PC start from these steps, with the release check records added ([Hand tests](testing.html), "The website on this PC").
 

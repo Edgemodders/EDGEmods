@@ -1,19 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { renderReport, runReleaseCheck, sendReleaseCheck } from '../dist/index.js';
-import { fakeGitHub, fakeScanner, goodWorld, makeZip, REGISTRY } from './helpers.mjs';
+import { fakeGitHub, fakeRegistry, fakeScanner, goodWorld, makeZip } from './helpers.mjs';
 
-const ENTRY = 'registry/octo-modder/edgemods-example.json';
-
-/** goodWorld() after its pull request merged: the mod's registry file is on main. */
-function registered() {
-  const w = goodWorld();
-  w.registryFiles.set(ENTRY, w.prFiles.get(ENTRY));
-  return w;
-}
+/** goodWorld(): edgemods-example is on the registry. */
+const registered = goodWorld;
 
 function check(w, extra = {}) {
-  return runReleaseCheck({ github: fakeGitHub(w), registry: REGISTRY, baseRef: 'main', mod: 'edgemods-example', version: '1.0.0', scanner: fakeScanner, ...extra });
+  return runReleaseCheck({ github: fakeGitHub(w), registry: fakeRegistry(w), mod: 'edgemods-example', version: '1.0.0', scanner: fakeScanner, ...extra });
 }
 
 function failedAt(result) {
@@ -32,17 +26,33 @@ test('a release of a mod on the registry passes every step and names the mod', a
   });
   assert.equal(result.downloads.length, 4);
   assert.equal(result.downloads[0].scan.scanner, 'TestScan');
-  assert.match(renderReport(result, { release: true }), /passed the EDGEmods release check/);
+  assert.match(renderReport(result), /passed the EDGEmods release check/);
 });
 
-test('the mod is found through its registry file only', async () => {
-  const result = await check(goodWorld());
+test('the mod is found through the registry only', async () => {
+  const w = goodWorld();
+  w.registry = w.registry.filter((m) => m.id !== 'edgemods-example');
+  const result = await check(w);
   assert.equal(result.ok, false);
   assert.equal(failedAt(result).id, 'registry');
   assert.match(failedAt(result).issues[0].message, /not on the EDGEmods registry/);
-  assert.equal(result.mod, undefined, 'nothing to record without the registry file');
+  assert.equal(result.mod, undefined, 'nothing to record for a mod that is not on the registry');
   await assert.rejects(check(registered(), { mod: 'Not An Id' }), /not a mod id/);
   await assert.rejects(check(registered(), { version: 'latest' }), /not a version/);
+});
+
+test('an organisation\'s mod: the registered owner is the organisation', async () => {
+  const w = goodWorld();
+  const org = { login: 'Edgemodders', id: 7007, type: 'Organization' };
+  w.repo.owner = org;
+  w.registry[0].entry.ownerId = org.id;
+  for (const ref of ['main', 'v1.0.0']) {
+    const m = JSON.parse(w.refs[ref].get('edgemods.json'));
+    m.author.github = 'Edgemodders';
+    w.refs[ref].set('edgemods.json', Buffer.from(JSON.stringify(m)));
+  }
+  const result = await check(w);
+  assert.equal(result.ok, true, JSON.stringify(failedAt(result)));
 });
 
 test('the repository must still be the one published, owned by the same modder', async () => {
@@ -90,19 +100,19 @@ test('the release and its downloads: the same rules as the merge checks', async 
   assert.equal(failedAt(result).id, 'downloads');
   assert.match(failedAt(result).issues[0].message, /TestScan found Eicar-Test-Signature/);
   assert.equal(result.incomplete, undefined, 'a finding is a result about the mod');
-  assert.match(renderReport(result, { release: true }), /keeps showing the release before it/);
+  assert.match(renderReport(result), /keeps showing the release before it/);
 });
 
 test('a check that could not finish is incomplete, and never sent', async () => {
   let result = await check(registered(), { scanner: undefined });
   assert.equal(result.incomplete, true);
-  assert.match(renderReport(result, { release: true }), /could not finish/);
+  assert.match(renderReport(result), /could not finish/);
   await assert.rejects(sendReleaseCheck('http://localhost:1', 's', result, async () => { throw new Error('sent'); }), /only a finished result/);
 
   const w = registered();
   const github = fakeGitHub(w);
   github.repo = async () => { throw new Error('GitHub answered 502'); };
-  result = await runReleaseCheck({ github, registry: REGISTRY, baseRef: 'main', mod: 'edgemods-example', version: '1.0.0', scanner: fakeScanner });
+  result = await runReleaseCheck({ github, registry: fakeRegistry(w), mod: 'edgemods-example', version: '1.0.0', scanner: fakeScanner });
   assert.equal(result.incomplete, true);
   assert.match(failedAt(result).issues[0].message, /could not finish: GitHub answered 502/);
 
@@ -117,7 +127,7 @@ test('without a scan, for a PC: the downloads are listed and hashed, and say so'
   assert.equal(result.downloads[0].scan, undefined);
   assert.match(result.downloads[0].sha256, /^[0-9a-f]{64}$/);
   assert.ok(result.steps.at(-1).notes.some((n) => /Not scanned for malware/.test(n)));
-  assert.match(renderReport(result, { release: true }), /not scanned/);
+  assert.match(renderReport(result), /not scanned/);
 });
 
 test('sendReleaseCheck records passing and failing results, signed', async () => {

@@ -1,16 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHmac } from 'node:crypto';
-import { blocklistApi, entryPath, sendCheckResult, formatEntry, parseEntry, parseEntryPath, repoFromUrl } from '../dist/index.js';
+import { blocklistApi, isRegisteredMod, registryApi, registryOf, repoFromUrl, sendReleaseCheck } from '../dist/index.js';
 
-test('entry paths', () => {
-  assert.deepEqual(parseEntryPath('registry/octo-modder/better-car-radio.json'), { owner: 'octo-modder', id: 'better-car-radio' });
-  assert.equal(parseEntryPath('registry/octo-modder/Better.json'), undefined);
-  assert.equal(parseEntryPath('registry/octo-modder/nested/x-y.json'), undefined);
-  assert.equal(parseEntryPath('registry/-bad-/abc.json'), undefined);
-  assert.equal(parseEntryPath('registry/README.md'), undefined);
-  assert.equal(entryPath('octo-modder', 'abc'), 'registry/octo-modder/abc.json');
-});
+const MOD = { id: 'neon-rain', owner: 'kvane', entry: { schemaVersion: 1, repo: 'https://github.com/kvane/neon-rain', repoId: 1, ownerId: 10 } };
 
 test('repository addresses', () => {
   assert.equal(repoFromUrl('https://github.com/octo-modder/example-mod'), 'octo-modder/example-mod');
@@ -21,10 +14,34 @@ test('repository addresses', () => {
   assert.equal(repoFromUrl('https://github.com/a/..'), undefined);
 });
 
-test('entries round-trip', () => {
-  const entry = { schemaVersion: 1, repo: 'https://github.com/a/b', repoId: 1, ownerId: 2 };
-  assert.deepEqual(parseEntry(formatEntry(entry)), { entry, issues: [] });
-  assert.equal(parseEntry('{"schemaVersion":1}').issues.length, 3);
+test('registered mods: well-formed ones only, and an in-memory registry', async () => {
+  assert.equal(isRegisteredMod(MOD), true);
+  assert.equal(isRegisteredMod({ ...MOD, entry: { ...MOD.entry, repo: 'github.com/x/y' } }), false);
+  assert.equal(isRegisteredMod({ ...MOD, entry: { ...MOD.entry, repoId: 0 } }), false);
+  assert.equal(isRegisteredMod({ id: 'x' }), false);
+  const registry = registryOf([MOD]);
+  assert.deepEqual(await registry.find(['neon-rain', 'nope']), [MOD]);
+  assert.deepEqual(await registry.find([]), []);
+});
+
+test('the registry client asks the website, signed with the secret', async () => {
+  const seen = [];
+  const fetchFn = async (url, init) => {
+    seen.push({ url: String(url), body: init.body, sig: init.headers['X-EDGEmods-Signature'] });
+    return new Response(JSON.stringify({ mods: [MOD] }), { status: 200 });
+  };
+  const api = registryApi('https://edgemods.ai', 's3cret', fetchFn);
+  assert.deepEqual(await api.find(['neon-rain']), [MOD]);
+  assert.deepEqual(await api.all(), [MOD]);
+  assert.deepEqual(await api.find([]), [], 'nothing to ask');
+  assert.equal(seen.length, 2);
+  assert.equal(seen[0].url, 'https://edgemods.ai/api/v1/registry/lookup');
+  assert.deepEqual(JSON.parse(seen[0].body), { mods: ['neon-rain'] });
+  assert.deepEqual(JSON.parse(seen[1].body), { all: true });
+  assert.equal(seen[0].sig, `sha256=${createHmac('sha256', 's3cret').update(seen[0].body).digest('hex')}`);
+  const odd = async () => new Response(JSON.stringify({ mods: [{ id: 'x' }] }), { status: 200 });
+  await assert.rejects(registryApi('https://edgemods.ai', 's', odd).find(['x']), /unexpected registry answer/);
+  await assert.rejects(registryApi('https://edgemods.ai', 's', async () => new Response('', { status: 401 })).all(), /401/);
 });
 
 test('the blocklist client asks the website, signed with the secret', async () => {
@@ -44,18 +61,18 @@ test('the blocklist client asks the website, signed with the secret', async () =
   await assert.rejects(blocklistApi('https://edgemods.ai', 's', async () => new Response('', { status: 503 })).check({ ownerId: 1, login: 'a', repoId: 2 }), /503/);
 });
 
-test('a passing result goes to the website, signed; a failing one never does', async () => {
+test('a finished result goes to the website, signed; an unfinished one never does', async () => {
   let seen;
   const fetchFn = async (url, init) => {
     seen = { url: String(url), body: init.body, sig: init.headers['X-EDGEmods-Signature'] };
     return new Response(null, { status: 204 });
   };
-  const result = { ok: true, steps: [], downloads: [{ name: 'm.zip', size: 1, sha256: 'ab'.repeat(32), contents: {} }], mod: { id: 'm', name: 'M', version: '1.0.0', owner: 'a', repo: 'a/m', repoId: 2 } };
-  await sendCheckResult('https://edgemods.ai', 's3cret', result, fetchFn, new Date('2026-11-22T00:00:00Z'));
+  const result = { ok: false, steps: [], downloads: [], mod: { id: 'm', name: 'M', version: '1.0.0', owner: 'a', repo: 'a/m', repoId: 2 } };
+  await sendReleaseCheck('https://edgemods.ai', 's3cret', result, fetchFn, new Date('2026-11-22T00:00:00Z'));
   assert.equal(seen.url, 'https://edgemods.ai/api/v1/checks');
-  assert.deepEqual(JSON.parse(seen.body), { mod: 'm', version: '1.0.0', ok: true, checkedAt: '2026-11-22T00:00:00.000Z', downloads: result.downloads, steps: [] });
+  assert.deepEqual(JSON.parse(seen.body), { mod: 'm', version: '1.0.0', ok: false, checkedAt: '2026-11-22T00:00:00.000Z', downloads: [], steps: [] });
   assert.equal(seen.sig, `sha256=${createHmac('sha256', 's3cret').update(seen.body).digest('hex')}`);
   seen = undefined;
-  await assert.rejects(sendCheckResult('https://edgemods.ai', 's', { ...result, ok: false }, fetchFn), /only a passing result/);
+  await assert.rejects(sendReleaseCheck('https://edgemods.ai', 's', { ...result, incomplete: true }, fetchFn), /only a finished result/);
   assert.equal(seen, undefined);
 });

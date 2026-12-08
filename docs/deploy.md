@@ -78,7 +78,7 @@ The first run:
 3. builds the commit you have checked out in a temporary folder, as your account, and copies it to `/opt/edgemods/releases/<commit>`;
 4. copies the settings example to `/etc/edgemods.env`;
 5. installs the unit and the nginx snippet;
-6. builds the first `index.db` from the registry, reading the mods' repositories on GitHub;
+6. builds the first `index.db` from the registry in `site.db` (empty on a new server);
 7. starts the service and checks `http://127.0.0.1:8800/healthz`.
 
 Each line starting `ok` is a step done. `STOPPED` names what failed, and nothing after it ran.
@@ -145,34 +145,33 @@ It writes `/etc/litestream-edgemods.yml` and the `litestream-edgemods` unit. Bef
 
 ## 6. New indexes from GitHub
 
-The site rebuilds nothing by itself. `.github/workflows/index.yml` builds a fresh `index.db` on GitHub's runner, every hour, after each publish and when started by hand. It sends the index to `https://edgemods.ai/api/v1/admin/index`, signed with `EDGEMODS_INDEX_SECRET`. The site checks the index opens, is the right format, and has at least half the mods that show now. Then it swaps it in. Otherwise it keeps the old one and logs why.
+The site reads a mod at once when it is published on the website; everything else comes from the hourly rebuild. `.github/workflows/index.yml` builds a fresh `index.db` on GitHub's runner, every hour and when started by hand, from the website's registry (asked at `https://edgemods.ai/api/v1/registry/lookup`, signed with `EDGEMODS_CHECKS_SECRET`). It sends the index to `https://edgemods.ai/api/v1/admin/index`, signed with `EDGEMODS_INDEX_SECRET`. The site checks the index opens, is the right format, and has at least half the mods that show now. Then it swaps it in. Otherwise it keeps the old one and logs why.
 
 In the EDGEmods repository on GitHub, Settings, Secrets and variables, Actions (the owner):
 
 | Kind | Name | Value |
 |---|---|---|
 | Secret | `EDGEMODS_INDEX_SECRET` | The same value as in `/etc/edgemods.env` |
+| Secret | `EDGEMODS_CHECKS_SECRET` | The same value as in `/etc/edgemods.env` |
 | Variable | `EDGEMODS_SITE` | `https://edgemods.ai`. The workflow does nothing until this is set |
 | Variable, optional | `EDGEMODS_INDEX_RUNS_ON` | Leave unset: the rebuild runs on GitHub's runner (the owner, 2026-11-22). `["self-hosted","edgemods"]` would use a runner on the server, which is not set up |
+
+The registry starts empty on a new server. Put the two test mods on it (the server session, in the checkout):
+
+```sh
+sudo -u edgemods env EDGEMODS_DATA=/var/lib/edgemods node packages/server/bin/edgemods-registry.mjs add CyberbuildsAI/edgemods-test-mod
+sudo -u edgemods env EDGEMODS_DATA=/var/lib/edgemods node packages/server/bin/edgemods-registry.mjs add CyberbuildsAI/edgemods-test-rednode
+```
 
 **Check:** in Actions, run **Index rebuild** by hand. Its last step says `edgemods.ai took the index`, and `journalctl -u edgemods | grep Index` on the server shows the swap.
 
 An index can also be put in by hand: copy it to `/var/lib/edgemods/index.db.new`, run `sudo -u edgemods mv /var/lib/edgemods/index.db.new /var/lib/edgemods/index.db`, then `sudo systemctl reload edgemods`. Use `mv`: copying straight over the open file can break it.
 
-## 7. Connect the merge checks and the release check
+## 7. Connect the release check
 
-With the site live, the merge checks for each publish ask the site's private blocklist. Before the merge, they record the passing result on the site. A release shows on the website only once a passing result is recorded. New releases of listed mods get the release check ([the registry](registry.html#the-release-check)): after each index rebuild, the site names the releases it has no result for, and the rebuild starts **Release check** for each.
+A release shows on the website only once its release check passed ([the registry](registry.html#the-release-check)). The check asks the site's registry and private blocklist, and records its result there, passing or failing, with the same `EDGEMODS_CHECKS_SECRET` and `EDGEMODS_SITE` as step 6. After each index rebuild, the site names the releases it has no result for, and the rebuild starts **Release check** for each. The website starts it at once for a mod published on it when `/etc/edgemods.env` has `EDGEMODS_RELEASE_CHECK=github` and a token that may start workflows (`EDGEMODS_DISPATCH_TOKEN`, a fine-grained token for Edgemodders/EDGEmods with Actions: read and write).
 
-In the same Actions settings (the owner):
-
-| Kind | Name | Value |
-|---|---|---|
-| Secret | `EDGEMODS_CHECKS_SECRET` | The same value as in `/etc/edgemods.env` |
-| Variable | `EDGEMODS_SITE` | Already set in step 6 |
-
-From then on, if the site cannot be reached, the checks stop instead of merging without the blocklist.
-
-The test mods merged before this existed, so the site has no result for them. Run **Index rebuild** by hand once the secret is set: its last step starts a **Release check** for each of them, and each records its result.
+The test mods have no result on a new site. Run **Index rebuild** by hand once the secrets are set: its last step starts a **Release check** for each of them, and each records its result.
 
 **Check:** the **Release check** runs pass, `curl -s https://edgemods.ai/healthz` shows `"mods":2`, and the test mods have pages.
 
@@ -205,5 +204,5 @@ When `deploy/nginx/edgemods-downloads.conf` changes, the script installs it and 
 | What | Why it matters |
 |---|---|
 | The GitHub webhook (R3g) | New releases show at the next hourly index instead of at once |
-| Removing a mod through the EDGEmods App | Admins can hide or block a mod; taking its registry file out is a pull request by hand for now |
+| Removing a mod from the registry on the Admin page | Admins can hide or block a mod; taking it off the registry is `edgemods-registry remove` on the server for now |
 | A runner on the server (`deploy/runner/`) | The fallback if updates by the server session do not work out (the owner, 2026-11-22): it would deploy each commit. Not built |

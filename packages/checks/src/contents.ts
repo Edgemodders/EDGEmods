@@ -15,7 +15,7 @@ export type ContentKind =
   | 'rednode'
   | 'other';
 
-/** Shown on the mod page, and in the merge checks' report. */
+/** Shown on the mod page, and in the release check's report. */
 export const KIND_LABELS: Record<ContentKind, string> = {
   plugin: 'game plugins (.dll, .asi), which run inside the game',
   program: 'programs or scripts that run on Windows (.exe, .bat, .ps1 and similar)',

@@ -5,6 +5,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { REGISTRY_MIGRATION } from './registry.js';
 import { recomputeScore, REVIEW_REPORTS_MIGRATION, REVIEWS_MIGRATION } from './reviews.js';
 
 /** Each step brings the database from the version before it; PRAGMA user_version records how far it is. */
@@ -144,6 +145,8 @@ const MIGRATIONS = [
   REVIEWS_MIGRATION,
   // RV4: players' reports of reviews.
   REVIEW_REPORTS_MIGRATION,
+  // PW1: the registry, moved here from the EDGEmods repository (docs/design.md, "Publishing on the website").
+  REGISTRY_MIGRATION,
 ];
 
 export const REPORT_REASONS = {

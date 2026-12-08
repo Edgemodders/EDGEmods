@@ -24,12 +24,11 @@ The EDGEmods extension for VS Code (being built: phases R4 and R5; it signs in, 
 | Path | Contents |
 |---|---|
 | `packages/format` | The `edgemods.json` format: types, a validator that explains problems in plain words, folder and release checks, the generated JSON schema |
-| `packages/checks` | The registry's merge checks, run by `.github/workflows/registry.yml` on each publishing pull request |
-| `packages/indexer` | Builds the website's database (`index.db`) from the registry and the mods' repositories |
+| `packages/checks` | The release check, run by `.github/workflows/release-check.yml` on each release of a mod on EDGEmods |
+| `packages/indexer` | Builds the website's database (`index.db`) from the registry (kept in the website's own database) and the mods' repositories |
 | `packages/server` | The mod website: pages, search, mod pages, accounts, likes, downloads, admin, install plans (R3b to R3e) |
 | `extensions/edgemods` | The EDGEmods extension for VS Code and its MCP server: sign-in, browse, install through EDGEdeck (R4) |
 | `rednode/` | EDGEmods for REDnode, a REDnode app pack: browse REDnode mods in the game and install them while you play (RN4, not released) |
-| `registry/` | The registry: one small file per mod |
 | `examples/example-mod` | An example mod repository that passes the checks |
 | `docs/` | Developer documentation: the design, the format, the registry, the website prototype (`docs/prototype/`), research, dev setup |
 | `tools/brand/` | Renders the banner, icon and badges; `activity.svg` is the activity bar icon |

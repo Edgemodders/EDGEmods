@@ -45,6 +45,7 @@ How to keep it (the convention in every Edgemodders repo, 2026-10-19):
 - Page headers wear the EDGE banner's background: its grid and a yellow glow from the bottom left.
 - Scrollbars are thin yellow lines instead of the browser's own: the page's, the filters column's, and any box that scrolls.
 - The mod ids `recent` and `by` are kept for the website's own pages, so a mod cannot use them.
+- The list of mods on EDGEmods (the registry) lives in the website itself, not in the EDGEmods repository: a mod is no longer added by a pull request. Every release of a mod, its first included, gets the release check before its files are offered.
 
 ### Fixed
 

@@ -66,12 +66,12 @@ export function readFolder(dir, rel = '') {
 }
 
 export const MODDER = { login: 'octo-modder', id: 1001, type: 'User' };
-export const REGISTRY = 'Edgemodders/EDGEmods';
+
+const registered = (id, owner, repo, repoId, ownerId) => ({ id, owner, entry: { schemaVersion: 1, repo: `https://github.com/${repo}`, repoId, ownerId } });
 
 /**
- * A world where everything is right: octo-modder opens pull request 7, adding
- * registry/octo-modder/edgemods-example.json for octo-modder/example-mod, which has the example mod and a v1.0.0
- * release with its four files. Tests change one thing and expect one failure.
+ * A world where everything is right: edgemods-example is on the registry as octo-modder/example-mod, which has the
+ * example mod and a v1.0.0 release with its four files. Tests change one thing and expect one failure.
  */
 export function goodWorld() {
   const modFiles = readFolder(exampleDir);
@@ -89,16 +89,13 @@ export function goodWorld() {
   });
 
   return {
-    pr: { number: 7, state: 'open', author: { ...MODDER }, headSha: 'headsha', headRepo: 'octo-modder/EDGEmods' },
-    changed: [{ path: 'registry/octo-modder/edgemods-example.json', status: 'added' }],
-    prFiles: new Map([['registry/octo-modder/edgemods-example.json', Buffer.from(JSON.stringify(entry))]]),
-    registryFiles: new Map([
-      ['registry/README.md', Buffer.from('# registry')],
-      ['registry/someone-else/better-car-radio.json', Buffer.from(JSON.stringify({ schemaVersion: 1, repo: 'https://github.com/someone-else/radio', repoId: 77, ownerId: 2002 }))],
+    registry: [
+      { id: 'edgemods-example', owner: MODDER.login, entry },
+      registered('better-car-radio', 'someone-else', 'someone-else/radio', 77, 2002),
       // The example's requirements on EDGEmods: Core (1.2.0 or newer) for the whole mod, Body Kit (exactly 2.0.0) for Body B.
-      ['registry/core-dev/edgemods-example-core.json', Buffer.from(JSON.stringify({ schemaVersion: 1, repo: 'https://github.com/core-dev/core', repoId: 88, ownerId: 3003 }))],
-      ['registry/kit-dev/edgemods-example-body-kit.json', Buffer.from(JSON.stringify({ schemaVersion: 1, repo: 'https://github.com/kit-dev/body-kit', repoId: 99, ownerId: 4004 }))],
-    ]),
+      registered('edgemods-example-core', 'core-dev', 'core-dev/core', 88, 3003),
+      registered('edgemods-example-body-kit', 'kit-dev', 'kit-dev/body-kit', 99, 4004),
+    ],
     /** Other mods' repositories: full name -> their release tags. */
     others: new Map([['core-dev/core', ['v1.0.0', 'v1.2.0', 'v1.3.0']], ['kit-dev/body-kit', ['v2.0.0']]]),
     repo: {
@@ -110,26 +107,22 @@ export function goodWorld() {
   };
 }
 
+/** The registry of a world from goodWorld(). */
+export function fakeRegistry(w) {
+  return { async find(ids) { return w.registry.filter((m) => ids.includes(m.id)); } };
+}
+
 /** A GitHub over a world from goodWorld(). */
 export function fakeGitHub(w) {
   return {
-    async pullRequest(repo, number) {
-      if (repo !== REGISTRY || number !== w.pr.number) throw new Error('no such pull request');
-      return w.pr;
-    },
-    async changedFiles() {
-      return w.changed;
-    },
     async repo(fullName) {
       return w.repo && fullName.toLowerCase() === w.repo.fullName.toLowerCase() ? w.repo : undefined;
     },
     async file(fullName, ref, path) {
-      if (fullName === w.pr.headRepo && ref === w.pr.headSha) return w.prFiles.get(path);
-      if (fullName === REGISTRY) return w.registryFiles.get(path);
       return w.refs[ref]?.get(path);
     },
     async tree(fullName, ref) {
-      const files = fullName === REGISTRY ? w.registryFiles : w.refs[ref];
+      const files = w.refs[ref];
       return { files: [...(files ?? new Map())].map(([path, b]) => ({ path, size: b.length })), truncated: false };
     },
     async releaseByTag(fullName, tag) {

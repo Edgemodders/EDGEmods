@@ -13,7 +13,7 @@ The automated tests (`npm test` in each package) run against stand-ins for Auth0
 | [5. REDnode mods on the website](#5-rednode-mods-on-the-website) | RN1, RN2 | Passed by script (2026-12-04); not run by the owner |
 | [6. In the game: EDGEmods for REDnode](#6-in-the-game-edgemods-for-rednode) | RN3, RN4 | Not run |
 
-Two tests run on the server when it is installed, not on this PC: free-speed downloads through nginx ([deploy](deploy.html), step 4, "Also check") and the merge checks asking the site's blocklist ([deploy](deploy.html), step 7).
+Two tests run on the server when it is installed, not on this PC: free-speed downloads through nginx ([deploy](deploy.html), step 4, "Also check") and the release check asking the site's registry and blocklist ([deploy](deploy.html), step 7).
 
 ## The website on this PC
 
@@ -21,7 +21,7 @@ Every test starts here. It takes about 5 minutes the first time and costs nothin
 
 1. Bring the checkout up to date and build it: `git pull`, `npm ci`, `npm run build`.
 2. Once only: add a line `EDGEMODS_CHECKS_SECRET=<any random text>` to `.env` at the checkout's top. Any text works on a PC; it lets the release check record its results on the site.
-3. Build the index from the registry: `mkdir -p data`, then `GITHUB_TOKEN=$(gh auth token) node packages/indexer/bin/edgemods-index.mjs --registry registry --out data/index.db`.
+3. Build the index from the registry: `mkdir -p data`, then, once only, put the two test mods on this PC's registry: `GITHUB_TOKEN=$(gh auth token) node packages/server/bin/edgemods-registry.mjs add CyberbuildsAI/edgemods-test-mod` and the same with `CyberbuildsAI/edgemods-test-rednode` (`edgemods-registry list` shows them; on this PC they were imported on 2026-12-07). Then `GITHUB_TOKEN=$(gh auth token) node packages/indexer/bin/edgemods-index.mjs --site-db data/site.db --out data/index.db`.
 4. Start the site and leave the terminal open: `EDGEMODS_DATA=data EDGEMODS_SHOW_UNCHECKED=1 node packages/server/bin/edgemods-server.mjs`. It prints `Sign-in: on, with <tenant>`.
 5. In a second Git Bash window, record the release checks of the two test mods:
    ```bash
@@ -63,7 +63,7 @@ Everything this test changes is put back by its own steps. It changes only `data
 
 1. Your name at the top right › **Admin** (http://localhost:8800/admin). **Expect:** tabs Overview, Mods, Users, Reports (0), Blocklist (0), Log. Overview's tiles: Mods live 2, Downloads at least 1, Free speed "not applied: this server sends downloads to GitHub". Spot review lists the test mods' releases that no admin has marked reviewed yet (on a fresh `data/site.db`, both).
 2. In Spot review, **Reviewed** on EDGEmods Test Mod (skip this step if it is not listed). **Expect:** "Marked as reviewed." and its row leaves the list.
-3. **Mods** tab, EDGEmods Test Mod's row: action **Hide**, reason `hand test`, **Apply**. **Expect:** "The mod is hidden from the site. Its registry file stays." and Status Hidden. In the private window, http://localhost:8800/mods/edgemods-test-mod says "Nothing here", and the home page shows 1 mod.
+3. **Mods** tab, EDGEmods Test Mod's row: action **Hide**, reason `hand test`, **Apply**. **Expect:** "The mod is hidden from the site. Its registry entry stays." and Status Hidden. In the private window, http://localhost:8800/mods/edgemods-test-mod says "Nothing here", and the home page shows 1 mod.
 4. The same row: **Show again**, **Apply**. **Expect:** "The mod shows again (if nothing else hides it)." and Status Live; in the private window the page is back.
 5. On http://localhost:8800/mods/edgemods-test-mod, open **Report this mod**, pick **Does not work**, write `hand test`, **Send report**. **Expect:** "Thanks: your report went to the EDGEmods admins." On the Admin page the tab reads **Reports (1)**.
 6. **Reports (1)**: write `hand test, nothing wrong` and **Close**. **Expect:** "The report is closed." and the report moves under Closed.
@@ -106,7 +106,7 @@ Step 2 deploys into the game folder through EDGEdeck; EDGEdeck's undo takes it o
 
 ## 5. REDnode mods on the website
 
-**Phases:** RN1 (the type) and RN2 (packages found by the merge checks, mods that install from the game). **Time:** about 5 minutes.
+**Phases:** RN1 (the type) and RN2 (packages found by the release check, mods that install from the game). **Time:** about 5 minutes.
 
 **Needs:** the website on this PC, with step 5's release check records (the package list and `ingame=1` come from them). No sign-in.
 

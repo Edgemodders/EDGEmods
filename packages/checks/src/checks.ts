@@ -1,6 +1,10 @@
-// The merge checks for a publish pull request: a chain of steps, each passing or failing with reasons in plain
-// words. The pull request merges by itself only when every step passes. The steps never run anything from the
-// pull request or the mod's repository: they read files as data, measure, parse and hash them.
+// The release check: one release of a mod on the EDGEmods registry, as a chain of steps, each passing or failing
+// with reasons in plain words. The website shows a release only once it passed. The steps never run anything from
+// the mod's repository: they read files as data, measure, parse and hash them.
+//
+// Since 2026-12-07 the registry lives in the website's database (docs/design.md, "Publishing on the website"): the
+// mod, and the mods its requirements name, are looked up there through a RegistryLookup, never through anything the
+// release says about itself.
 
 import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -24,8 +28,8 @@ import {
 } from '@edgemodders/edgemods-format';
 import { ArchiveError, listArchive, readSmallFiles, sha256 } from './archive.js';
 import { rednodeContents, rednodeManifests, summarize, unsafePaths, withRednode, type ContentSummary } from './contents.js';
-import { entryPath, parseEntry, parseEntryPath, repoFromUrl, REGISTRY_DIR, type EntryPath, type RegistryEntry } from './entry.js';
-import type { GitHub, PullRequest, Release, Repo } from './github.js';
+import { repoFromUrl, type RegisteredMod, type RegistryEntry, type RegistryLookup } from './entry.js';
+import type { GitHub, Release, Repo } from './github.js';
 import { ScannerUnavailable, type Scanner } from './scan.js';
 
 export interface Blocklist {
@@ -33,13 +37,10 @@ export interface Blocklist {
   check(query: { ownerId: number; login: string; repoId: number }): Promise<{ blocked: boolean }>;
 }
 
-/** What the merge checks and the release check share. */
 export interface CheckContext {
   github: GitHub;
-  /** owner/name of the EDGEmods registry repository. */
-  registry: string;
-  /** The registry's main branch, where existing entries are read. */
-  baseRef: string;
+  /** The EDGEmods registry: the website's, or one made in memory for a check that only reports. */
+  registry: RegistryLookup;
   scanner?: Scanner;
   /**
    * Leave the malware scan out, for a check recorded on a PC's own website only (the release-check command allows it
@@ -53,14 +54,9 @@ export interface CheckContext {
   maxDownloadBytes?: number;
 }
 
-/** The merge checks: one publish pull request. */
-export interface CheckOptions extends CheckContext {
-  pullRequest: number;
-}
-
-/** The release check: one release of a mod already on the registry. */
+/** The release check: one release of a mod on the registry. */
 export interface ReleaseCheckOptions extends CheckContext {
-  /** The mod's id, as its registry file is named. */
+  /** The mod's id on EDGEmods. */
   mod: string;
   /** The release's version; its tag is v<version>. */
   version: string;
@@ -86,11 +82,11 @@ export interface DownloadReport {
 }
 
 export interface CheckResult {
-  /** Every step passed: the pull request may merge, or the release may show. */
+  /** Every step passed: the release may show. */
   ok: boolean;
   /**
-   * A step could not finish (GitHub or the scanner failed, not the mod), so the result says nothing about the mod. A
-   * release check sends no such result: it runs again later.
+   * A step could not finish (GitHub, the website or the scanner failed, not the mod), so the result says nothing
+   * about the mod. No such result is sent: the check runs again later.
    */
   incomplete?: true;
   steps: StepResult[];
@@ -99,15 +95,12 @@ export interface CheckResult {
 }
 
 interface State {
-  pr?: PullRequest;
-  where?: EntryPath;
+  registered?: RegisteredMod;
   entry?: RegistryEntry;
   repo?: Repo;
   manifest?: Manifest;
   release?: Release;
   downloads: DownloadReport[];
-  /** The registry's entries on its main branch, read by the repository step. */
-  existing?: EntryPath[];
   /** edgemods.json issues the metadata step reported, so the files step does not repeat them. */
   reported: Set<string>;
 }
@@ -135,35 +128,23 @@ class Step {
   }
 }
 
-type StepFn<O extends CheckContext = CheckContext> = (s: Step, state: State, o: O) => Promise<void>;
+type StepFn = (s: Step, state: State, o: ReleaseCheckOptions) => Promise<void>;
 
-const SHARED_STEPS: [string, string, StepFn][] = [
+const STEPS: [string, string, StepFn][] = [
+  ['registry', 'On the EDGEmods registry', checkRegistered],
+  ['repository', "The mod's repository", checkRegisteredRepository],
+  ['metadata', 'edgemods.json at the release', checkTaggedMetadata],
   ['requirements', 'Requirements on EDGEmods', checkRequirementsStep],
   ['release', 'The release', checkReleaseStep],
   ['files', 'The mod page and images', checkFiles],
   ['downloads', 'The downloads: contents and malware scan', checkDownloads],
 ];
 
-const STEPS: [string, string, StepFn<CheckOptions>][] = [
-  ['pull-request', 'The pull request', checkPullRequest],
-  ['repository', "The mod's repository", checkRepository],
-  ['metadata', 'edgemods.json', checkMetadata],
-  ...SHARED_STEPS,
-];
-
-/** The release check: the same steps after the pull request's, with the mod found through its registry file. */
-const RELEASE_STEPS: [string, string, StepFn<ReleaseCheckOptions>][] = [
-  ['registry', 'The registry file', checkRegistryEntry],
-  ['repository', "The mod's repository", checkRegisteredRepository],
-  ['metadata', 'edgemods.json at the release', checkTaggedMetadata],
-  ...SHARED_STEPS,
-];
-
-async function runSteps<O extends CheckContext>(list: [string, string, StepFn<O>][], state: State, options: O): Promise<{ steps: StepResult[]; incomplete: boolean }> {
+async function runSteps(state: State, options: ReleaseCheckOptions): Promise<{ steps: StepResult[]; incomplete: boolean }> {
   const steps: StepResult[] = [];
   let stopped = false;
   let incomplete = false;
-  for (const [id, title, fn] of list) {
+  for (const [id, title, fn] of STEPS) {
     if (stopped) {
       steps.push({ id, title, status: 'skip', issues: [], notes: ['Skipped until the problems above are fixed.'] });
       continue;
@@ -172,7 +153,7 @@ async function runSteps<O extends CheckContext>(list: [string, string, StepFn<O>
     try {
       await fn(step, state, options);
     } catch (err) {
-      step.cannotFinish(`The check could not finish: ${err instanceof Error ? err.message : String(err)}. Re-run the checks; if it happens again, an EDGEmods admin will look.`);
+      step.cannotFinish(`The check could not finish: ${err instanceof Error ? err.message : String(err)}. It runs again later; if it happens again, an EDGEmods admin will look.`);
     }
     steps.push({ id, title, status: step.failed ? 'fail' : 'pass', issues: step.issues, notes: step.notes });
     if (step.incomplete) incomplete = true;
@@ -181,167 +162,39 @@ async function runSteps<O extends CheckContext>(list: [string, string, StepFn<O>
   return { steps, incomplete };
 }
 
-export async function runChecks(options: CheckOptions): Promise<CheckResult> {
-  const state: State = { downloads: [], reported: new Set() };
-  const { steps, incomplete } = await runSteps(STEPS, state, options);
-  const ok = steps.every((s) => s.status === 'pass');
-  const { where, entry, repo, manifest } = state;
-  return {
-    ok,
-    ...(incomplete ? { incomplete: true as const } : {}),
-    steps,
-    downloads: state.downloads,
-    ...(where && entry && repo && manifest
-      ? { mod: { id: where.id, name: manifest.name, version: manifest.version, owner: repo.owner.login, repo: repo.htmlUrl, repoId: repo.id } }
-      : {}),
-  };
-}
-
 /**
- * Checks one release of a mod already on the registry, as the merge checks checked its first: for each new release,
- * and for releases from before the website recorded checks. The mod is found through its registry file on the
- * registry's main branch, never through anything the release says about itself. The result names the mod whenever
- * its registry file was read, so a failing release can be recorded too: the website then keeps showing the release
- * before it.
+ * Checks one release of a mod on the registry: its first when it is published, then each new one. The mod is found
+ * through the registry only, never through anything the release says about itself. The result names the mod whenever
+ * it was found, so a failing release can be recorded too: the website then keeps showing the release before it, or,
+ * for a new mod, takes its page down and tells the modder why.
  */
 export async function runReleaseCheck(options: ReleaseCheckOptions): Promise<CheckResult> {
   if (!ID_PATTERN.test(options.mod)) throw new Error(`"${options.mod}" is not a mod id.`);
   if (!isVersion(options.version)) throw new Error(`"${options.version}" is not a version such as 1.2.0.`);
   const state: State = { downloads: [], reported: new Set() };
-  const { steps, incomplete } = await runSteps(RELEASE_STEPS, state, options);
+  const { steps, incomplete } = await runSteps(state, options);
   const ok = steps.every((s) => s.status === 'pass');
-  const { where, entry, repo, manifest } = state;
+  const { registered, entry, repo, manifest } = state;
   return {
     ok,
     ...(incomplete ? { incomplete: true as const } : {}),
     steps,
     downloads: state.downloads,
-    ...(where && entry
-      ? { mod: { id: where.id, name: manifest?.name ?? where.id, version: options.version, owner: repo?.owner.login ?? where.owner, repo: repo?.htmlUrl ?? entry.repo, repoId: entry.repoId } }
+    ...(registered && entry
+      ? { mod: { id: registered.id, name: manifest?.name ?? registered.id, version: options.version, owner: repo?.owner.login ?? registered.owner, repo: repo?.htmlUrl ?? entry.repo, repoId: entry.repoId } }
       : {}),
   };
 }
 
-async function checkPullRequest(s: Step, state: State, o: CheckOptions): Promise<void> {
-  const pr = await o.github.pullRequest(o.registry, o.pullRequest);
-  state.pr = pr;
-  s.notes.push(`Opened by ${pr.author.login}.`);
-  if (pr.state !== 'open') return s.fail('The pull request is not open.');
-
-  const files = await o.github.changedFiles(o.registry, o.pullRequest);
-  if (files.length !== 1) {
-    return s.fail(`A publish pull request adds exactly one file, registry/<your GitHub login>/<mod id>.json. This one changes ${files.length} files.`);
-  }
-  const [file] = files;
-  if (file.status === 'removed') return s.fail('Removing a mod from the registry is done by EDGEmods admins, not by a publish pull request.');
-  if (file.status !== 'added') {
-    return s.fail('Registry files are not edited after publishing. New versions are picked up from the mod\'s releases by themselves.');
-  }
-  const where = parseEntryPath(file.path);
-  if (!where) {
-    return s.fail(`"${file.path}" is not a registry file. It must be ${REGISTRY_DIR}/<your GitHub login>/<mod id>.json, with the mod id in lowercase words joined by dashes.`);
-  }
-  state.where = where;
-  if (where.owner.toLowerCase() !== pr.author.login.toLowerCase()) {
-    return s.fail(`The registry file is in the folder "${where.owner}", but the pull request was opened by ${pr.author.login}. Modders publish only into their own folder.`);
-  }
-  if (pr.author.type !== 'User') return s.fail('Publish pull requests come from a person\'s GitHub account.');
-
-  const bytes = await o.github.file(pr.headRepo, pr.headSha, file.path);
-  if (!bytes) return s.fail('The registry file could not be read from the pull request.');
-  const { entry, issues } = parseEntry(new TextDecoder().decode(bytes));
-  for (const i of issues) s.fail(i.message, i.path);
-  if (!entry) return;
-  state.entry = entry;
-  if (entry.ownerId !== pr.author.id) {
-    s.fail(`The registry file's ownerId (${entry.ownerId}) is not ${pr.author.login}'s GitHub id (${pr.author.id}).`, 'ownerId');
-  }
+async function checkRegistered(s: Step, state: State, o: ReleaseCheckOptions): Promise<void> {
+  const [found] = await o.registry.find([o.mod]);
+  if (!found) return s.fail(`"${o.mod}" is not on the EDGEmods registry.`);
+  state.registered = found;
+  state.entry = found.entry;
+  s.notes.push(`Registered: ${found.entry.repo} (repository id ${found.entry.repoId}).`);
 }
 
-async function checkRepository(s: Step, state: State, o: CheckOptions): Promise<void> {
-  const { entry, where, pr } = state as Required<Pick<State, 'entry' | 'where' | 'pr'>>;
-  const fullName = repoFromUrl(entry.repo)!;
-  const repo = await o.github.repo(fullName);
-  if (!repo) return s.fail(`The repository ${entry.repo} was not found. It must exist and be public.`);
-  state.repo = repo;
-  s.notes.push(`Repository: ${repo.htmlUrl} (id ${repo.id}).`);
-
-  if (repo.id !== entry.repoId) s.fail(`The registry file's repoId (${entry.repoId}) is not ${repo.fullName}'s id (${repo.id}).`, 'repoId');
-  if (repo.owner.id !== pr.author.id) {
-    s.fail(`${repo.fullName} belongs to ${repo.owner.login}, not to ${pr.author.login}, who opened the pull request. Modders publish their own repositories.`);
-  }
-  if (repo.owner.type !== 'User') s.fail('For now, mods are published from a person\'s own GitHub account, not an organization.');
-  if (repo.private) s.fail(`${repo.fullName} is private. Mods on EDGEmods are public repositories.`);
-  if (repo.archived) s.fail(`${repo.fullName} is archived, so it cannot get updates. Unarchive it first.`);
-  if (repo.disabled) s.fail(`GitHub has disabled ${repo.fullName}.`);
-  if (repo.fork) s.warn(`${repo.fullName} is a fork of another repository. That is fine if the mod is your own work or you have permission.`);
-
-  if (o.blocklist) {
-    const { blocked } = await o.blocklist.check({ ownerId: repo.owner.id, login: repo.owner.login, repoId: repo.id });
-    if (blocked) s.fail('This account or repository cannot publish on EDGEmods. Contact the EDGEmods admins if you think this is a mistake.');
-  } else {
-    s.notes.push('Blocklist: not connected yet.');
-  }
-
-  // Ids are unique across EDGEmods: requirements point at them.
-  const { files } = await o.github.tree(o.registry, o.baseRef);
-  const existing = files.map((f) => parseEntryPath(f.path)).filter((e): e is EntryPath => Boolean(e));
-  state.existing = existing;
-  const taken = existing.find((e) => e.id === where.id);
-  if (taken) {
-    s.fail(taken.owner.toLowerCase() === where.owner.toLowerCase()
-      ? `You already have a mod with the id "${where.id}" on EDGEmods. Publish new versions as releases of its repository.`
-      : `The mod id "${where.id}" is already used on EDGEmods. Choose another id.`);
-  }
-  const similar = existing.filter((e) => e.id !== where.id && distance(e.id, where.id) <= 1).map((e) => e.id);
-  if (similar.length) s.warn(`The id "${where.id}" is very close to ${similar.map((x) => `"${x}"`).join(', ')}. EDGEmods admins may ask about it.`);
-
-  // The same repository must not be registered twice under different ids.
-  for (const e of existing.filter((x) => x.owner.toLowerCase() === where.owner.toLowerCase())) {
-    const bytes = await o.github.file(o.registry, o.baseRef, `${REGISTRY_DIR}/${e.owner}/${e.id}.json`);
-    const other = bytes ? parseEntry(new TextDecoder().decode(bytes)).entry : undefined;
-    if (other?.repoId === repo.id) s.fail(`${repo.fullName} is already on EDGEmods as "${e.id}". One repository is one mod.`);
-  }
-}
-
-async function checkMetadata(s: Step, state: State, o: CheckOptions): Promise<void> {
-  const { repo, where } = state as Required<Pick<State, 'repo' | 'where'>>;
-  const bytes = await o.github.file(repo.fullName, repo.defaultBranch, MANIFEST_FILE);
-  if (!bytes) return s.fail(`There is no ${MANIFEST_FILE} at the top of ${repo.fullName} on its ${repo.defaultBranch} branch. The EDGEmods publishing form writes it.`);
-  const parsed = parseManifest(new TextDecoder().decode(bytes));
-  for (const i of parsed.issues) {
-    (i.level === 'error' ? s.fail : s.warn).call(s, i.message, i.path);
-    state.reported.add(issueKey(i));
-  }
-  const m = parsed.manifest;
-  if (!m) return;
-  state.manifest = m;
-  s.notes.push(`${m.name} ${m.version}, ${m.type}.`);
-  if (m.id !== where.id) s.fail(`edgemods.json says the mod id is "${m.id}", but the registry file is named "${where.id}.json". They must match.`, 'id');
-  if (m.author.github.toLowerCase() !== repo.owner.login.toLowerCase()) {
-    s.fail(`edgemods.json names "${m.author.github}" as the author's GitHub login, but the repository belongs to ${repo.owner.login}.`, 'author.github');
-  }
-}
-
-// ---- the release check's own first steps ----
-
-async function checkRegistryEntry(s: Step, state: State, o: ReleaseCheckOptions): Promise<void> {
-  const { files } = await o.github.tree(o.registry, o.baseRef);
-  const existing = files.map((f) => parseEntryPath(f.path)).filter((e): e is EntryPath => Boolean(e));
-  state.existing = existing;
-  const where = existing.find((e) => e.id === o.mod);
-  if (!where) return s.fail(`"${o.mod}" is not on the EDGEmods registry.`);
-  state.where = where;
-  const path = entryPath(where.owner, where.id);
-  s.notes.push(`Registry file: ${path}.`);
-  const bytes = await o.github.file(o.registry, o.baseRef, path);
-  if (!bytes) return s.cannotFinish(`${path} could not be read from the registry.`);
-  const { entry, issues } = parseEntry(new TextDecoder().decode(bytes));
-  for (const i of issues) s.fail(i.message, i.path);
-  if (entry) state.entry = entry;
-}
-
-/** The repository must still be the one that was published, and still belong to the modder who published it. */
+/** The repository must still be the one that was published, and still belong to the account that owned it. */
 async function checkRegisteredRepository(s: Step, state: State, o: ReleaseCheckOptions): Promise<void> {
   const { entry } = state as Required<Pick<State, 'entry'>>;
   const repo = await o.github.repo(repoFromUrl(entry.repo)!);
@@ -351,7 +204,7 @@ async function checkRegisteredRepository(s: Step, state: State, o: ReleaseCheckO
   if (repo.id !== entry.repoId) {
     s.fail(`${repo.fullName} is not the repository that was published (GitHub id ${entry.repoId}). It was deleted and made again, or renamed over.`);
   }
-  if (repo.owner.id !== entry.ownerId) s.fail(`${repo.fullName} now belongs to ${repo.owner.login}, not to the modder who published it.`);
+  if (repo.owner.id !== entry.ownerId) s.fail(`${repo.fullName} now belongs to ${repo.owner.login}, not to the account that published it.`);
   if (repo.private) s.fail(`${repo.fullName} is private. Mods on EDGEmods are public repositories.`);
   if (repo.disabled) s.fail(`GitHub has disabled ${repo.fullName}.`);
   if (o.blocklist) {
@@ -364,7 +217,7 @@ async function checkRegisteredRepository(s: Step, state: State, o: ReleaseCheckO
 
 /** The release's own edgemods.json, at its tag, is what the release publishes. */
 async function checkTaggedMetadata(s: Step, state: State, o: ReleaseCheckOptions): Promise<void> {
-  const { repo, where } = state as Required<Pick<State, 'repo' | 'where'>>;
+  const { repo, registered } = state as Required<Pick<State, 'repo' | 'registered'>>;
   const tag = releaseTag(o.version);
   const bytes = await o.github.file(repo.fullName, tag, MANIFEST_FILE);
   if (!bytes) return s.fail(`${repo.fullName} has no ${MANIFEST_FILE} at the tag ${tag}, or no tag ${tag}.`);
@@ -377,7 +230,7 @@ async function checkTaggedMetadata(s: Step, state: State, o: ReleaseCheckOptions
   if (!m) return;
   state.manifest = m;
   s.notes.push(`${m.name} ${m.version}, ${m.type}.`);
-  if (m.id !== where.id) s.fail(`At ${tag}, edgemods.json says the mod id is "${m.id}", not "${where.id}".`, 'id');
+  if (m.id !== registered.id) s.fail(`At ${tag}, edgemods.json says the mod id is "${m.id}", not "${registered.id}".`, 'id');
   if (m.version !== o.version) s.fail(`At ${tag}, edgemods.json says the version is ${m.version}, not ${o.version}. Tag the commit that has the new version.`, 'version');
   if (m.author.github.toLowerCase() !== repo.owner.login.toLowerCase()) {
     s.fail(`At ${tag}, edgemods.json names "${m.author.github}" as the author's GitHub login, but the repository belongs to ${repo.owner.login}.`, 'author.github');
@@ -388,24 +241,23 @@ async function checkTaggedMetadata(s: Step, state: State, o: ReleaseCheckOptions
  * Each EDGEmods mod the release needs, for the whole mod or for one file, must be on EDGEmods and have the release
  * the modder picked, so installing can resolve the chain. Outside links are the modder's to keep right.
  */
-async function checkRequirementsStep(s: Step, state: State, o: CheckContext): Promise<void> {
-  const { manifest, existing } = state as Required<Pick<State, 'manifest' | 'existing'>>;
+async function checkRequirementsStep(s: Step, state: State, o: ReleaseCheckOptions): Promise<void> {
+  const { manifest } = state as Required<Pick<State, 'manifest'>>;
   const placed = allRequirements(manifest);
   const links = placed.filter((p) => !isModRequirement(p.requirement)).length;
   const mods = placed.filter((p): p is PlacedRequirement & { requirement: ModRequirement } => isModRequirement(p.requirement));
   if (!mods.length) s.notes.push('No requirements on EDGEmods.');
+  const known = mods.length ? new Map((await o.registry.find([...new Set(mods.map((m) => m.requirement.mod))])).map((r) => [r.id, r])) : new Map<string, RegisteredMod>();
 
   for (const { requirement: r, file } of mods) {
     const who = file ? `"${file}" needs` : 'The mod needs';
     const wanted = `${r.mod} ${r.exact ? `exactly ${r.version}` : `${r.version} or newer`}`;
-    const at = existing.find((e) => e.id === r.mod);
+    const at = known.get(r.mod);
     if (!at) {
       s.fail(`${who} "${r.mod}", but no mod with that id is on EDGEmods. Pick it from the search box in the publishing form, or link to it outside EDGEmods.`);
       continue;
     }
-    const bytes = await o.github.file(o.registry, o.baseRef, entryPath(at.owner, at.id));
-    const repo = bytes ? parseEntry(new TextDecoder().decode(bytes)).entry : undefined;
-    const fullName = repo && repoFromUrl(repo.repo);
+    const fullName = repoFromUrl(at.entry.repo);
     const tag = releaseTag(r.version);
     const release = fullName ? await o.github.releaseByTag(fullName, tag) : undefined;
     if (!release || release.draft) {
@@ -527,7 +379,8 @@ export function githubFiles(github: GitHub, fullName: string, ref: string): ModF
   };
 }
 
-function distance(a: string, b: string): number {
+/** How many letters apart two ids are (edit distance), for warning about a new id very close to an existing one. */
+export function idDistance(a: string, b: string): number {
   const row = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
     let prev = row[0];

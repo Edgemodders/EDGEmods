@@ -1,22 +1,19 @@
 # The index rebuild (goal 8; docs/design.md, "Runners"; docs/deploy.md, step 6): builds index.db from the registry
 # and the mods' repositories, and hands it to the website (POST /api/v1/admin/index), which checks it and swaps it in.
+# The registry is the website's own (docs/design.md, "Publishing on the website"); a mod published there is read by
+# the website at once, so this rebuild catches new releases and anything the website's own reads missed.
 #
-# Trusted events only: a push to main that changes the registry (an auto-merged publish), the hourly schedule (new
-# releases in the mods' repositories), or by hand. Never a pull request: a test fails if this workflow gets one
+# Trusted events only: the hourly schedule, or by hand. Never a pull request: a test fails if this workflow gets one
 # (packages/server/test/deploy.test.mjs).
 #
 # Off until the site is live: the job runs only once the repository variable EDGEMODS_SITE is set (the site's
-# address, https://edgemods.ai). It needs the secret EDGEMODS_INDEX_SECRET, the same value as on the server.
-# Where it runs: GitHub's runner, unless the variable EDGEMODS_INDEX_RUNS_ON names another as JSON, such as
-# ["self-hosted","edgemods"] for the owner's runner.
+# address, https://edgemods.ai). It needs the secrets EDGEMODS_INDEX_SECRET and EDGEMODS_CHECKS_SECRET, the same
+# values as on the server. Where it runs: GitHub's runner, unless the variable EDGEMODS_INDEX_RUNS_ON names another
+# as JSON, such as ["self-hosted","edgemods"] for the owner's runner.
 
 name: Index rebuild
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'registry/**'
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:
@@ -52,9 +49,12 @@ jobs:
 
       - name: Build index.db
         env:
-          # Reads public repositories only; the workflow's own token lifts GitHub's limit.
+          # Reads public repositories only; the workflow's own token lifts GitHub's limit. The registry is the
+          # website's, asked with the checks' secret.
           GITHUB_TOKEN: ${{ github.token }}
-        run: node packages/indexer/bin/edgemods-index.mjs --registry registry --out "$RUNNER_TEMP/index.db" --ref "$GITHUB_SHA"
+          EDGEMODS_SITE: ${{ vars.EDGEMODS_SITE }}
+          EDGEMODS_CHECKS_SECRET: ${{ secrets.EDGEMODS_CHECKS_SECRET }}
+        run: node packages/indexer/bin/edgemods-index.mjs --site "$EDGEMODS_SITE" --out "$RUNNER_TEMP/index.db"
 
       - name: Hand it to the website
         env:
