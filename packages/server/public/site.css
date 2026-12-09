@@ -453,7 +453,7 @@ td small { display: block; color: var(--dim); font-size: 13px; }
 .subbar a { color: var(--dim); text-decoration: none; }
 .subbar a:hover, .subbar a[aria-current="page"] { color: var(--green); }
 .subbar .rv-mark { color: var(--fg); font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: .04em; }
-.rv-mark b { margin-left: 6px; padding: 1px 7px; font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: .2em; color: #08090d; background: var(--green); }
+.rv-mark b { padding: 1px 7px; font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: .2em; color: #08090d; background: var(--green); }
 .rv-stats { margin-left: auto; color: var(--dim); }
 .rv-main > .crumbs:first-child { margin-top: 0; }
 .rv-pagehead h1 span { color: var(--green); }

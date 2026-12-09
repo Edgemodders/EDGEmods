@@ -120,7 +120,7 @@ function frame(ctx: PageContext, meta: ReturnType<typeof reviewsMeta>, at: { vie
       .map((x) => ({ ...x, label: BANDS[x.value as Band] })), c.score, (_, l) => l)
     : facetBox('band', 'Review score', BAND_KEYS.map((b) => ({ value: b, label: BANDS[b], count: at.side.bands?.[b] ?? 0 })), c.band, (_, l) => l);
   return page(ctx, meta, html`<nav class="subbar" aria-label="EDGEmod Reviews"><div class="wrap">
-    <a class="rv-mark" href="/reviews">EDGEmod <b>Reviews</b></a>
+    <a class="rv-mark" href="/reviews"><b>Reviews</b></a>
     ${links.map(([href, label, key]) => html`<a href="${href}"${key === at.view ? html` aria-current="page"` : ''}>${label}</a>`)}
     ${ctx.viewer ? html`<a href="/me?tab=reviews">My reviews</a>` : ''}
     <span class="rv-stats">${plural(s.reviews, 'review')} · ${String(s.rated)} rated · ${plural(s.reviewers, 'reviewer')}</span>
