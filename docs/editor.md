@@ -67,66 +67,70 @@ Then open `http://localhost:8800/editor` there. Chrome sends every `*.localhost`
 
 **Checked by script, 2026-12-09** (headless Chrome; the folder picker needs a person, so a stand-in mod folder in the browser's private file system was handed to the editor the way its Open Folder remembers one, in IndexedDB `vscode-web-db` / `vscode-filehandles-store`): the editor started with the HUD theme, EDGEkit's name and the banner; `?folder=` opened the stand-in CET mod (`init.lua`, `edgemods.json`, `data/`); Quick Open found `init.lua`; a line typed and saved with Ctrl+S was in the file when read back. Open VSX answered a search from the page (`rednode`: the HUD theme, EDGEkit's pack, REDcode). Left in the console: upstream's own messages (chat looking for `.claude` and `.copilot` folders, which a browser has none of; warnings when the page unloads). Tests: `packages/server/test/editor.test.mjs`.
 
-## EDGEkit server: every EDGE tool in the browser (Proposed)
+## Remote control: every EDGE tool from another device (Proposed)
 
-Asked by the owner on 2026-12-09, after trying the Editor from a laptop: the browser Editor has none of the EDGE tools, because they run Node and REDbridge, which a browser tab cannot. A companion browser extension cannot fix that (Chrome will not let an extension download or start a program, and the EDGE tools would each need rewriting for the browser). The owner's answer: an **EDGEkit server** installed on the player's PC, with a tray menu, and the browser as its window. Everything in this section is Proposed; the owner asked for it written up and tested ("Let's test this after").
+Asked by the owner on 2026-12-09, after trying the Editor from a laptop: the browser Editor has none of the EDGE tools, because they run Node and REDbridge, which a browser tab cannot. A companion browser extension cannot fix that (Chrome will not let an extension download or start a program). The owner's answer, shaped over the same afternoon: a **Remote control** mode in the EDGEkit desktop app, started from a menu item, with a tray icon, reachable through a Cloudflare tunnel and paired the way EDGEmobile pairs a phone. Everything here is Proposed and is **EDGEkit's to build**; EDGEmods asked for it in a `request` issue ([EDGEkit#10](https://github.com/Edgemodders/EDGEkit/issues/10), filed with the owner's yes on 2026-12-09), and asked EDGEmobile whether its tunnel and pairing can be shared ([EDGEmobile#3](https://github.com/Edgemodders/EDGEmobile/issues/3)). An earlier shape, a separate "EDGEkit server" install on `localhost:8810` with its own tray app, was replaced the same day.
 
-### What the player gets
+### What the player sees
 
-| | |
-|---|---|
-| Installed once | **EDGEkit server**: EDGEkit without its window, running in the background, with an icon in the tray |
-| The tray menu | Open EDGEkit (in the browser), Start with Windows (on by default), Updates, Stop, Quit |
-| In the browser | The whole of EDGEkit: REDcode with REDbridge, EDGEdeck deploying into the game, the studios, REDnode and the running game, a terminal, Git, Claude Code (unverified) |
-| On edgemods.ai | The Editor page offers **Open EDGEkit on this PC** when the server is installed, and **Get EDGEkit server** when it is not. The browser-only Editor stays for anyone with nothing installed |
+| Step | On the PC (EDGEkit) | On the other device |
+|---|---|---|
+| 1 | **Start remote control**. The first time, a short text says what it does and how it keeps others out | |
+| 2 | A tray icon; a QR code and a link with **Copy**, valid for a minute | |
+| 3 | | Scan the code or open the link. A pairing code shows, such as `482 913` |
+| 4 | "A device wants to control this PC: **482 913**", **Allow** and **Deny** | |
+| 5 | | EDGEkit in the browser, with the player's extensions and settings: REDcode with REDbridge, EDGEdeck, the studios, a terminal, Git |
+| Later | The tray: Open link, Show the QR code, Connected devices with **Disconnect**, **Stop remote control**. It keeps running when the window closes | A paired device scans again after the tunnel restarts and is in by its key, with no code and no Allow |
 
 ### How it works
 
+Built on EDGEmobile's design (EDGEmobile's `docs/design.md`, "Pairing and security", "The tunnel", "M2"), which has reached a player's PC from their phone this way since 2026-10-29:
+
 | Part | What |
 |---|---|
-| The server | Code - OSS's server (`reh-web`: the server and its browser window in one build) with EDGEkit's patches, name and built-in extensions, from EDGEkit's own build, beside the desktop app. Its own data folders (`.edgekit-server`, already in EDGEkit's `product.json`), so it does not share settings or extensions with the desktop app unless that is decided later |
-| The window | Served by the server itself at `http://localhost:8810`, never by the website: the window and the server must be the same build, and players update at their own pace. Port 8810: free on the dev PC, next to the website's 8800 (Proposed) |
-| The tray app | A small Windows program that starts and stops the server, opens the browser at its address with the key, checks for updates (EDGEkit's update manifest) and starts with Windows. Not Electron |
-| The Editor page | Links to `http://localhost:8810/`. Knowing whether the server runs would mean the website asking a program on the PC, which Chrome now puts behind a "local network access" prompt; a plain link with "or get EDGEkit server" needs no prompt (Proposed) |
-| Links | `edgemods:`, `nxm:` and `edgekit:` links go to an installed program, never to a browser tab. With only the server installed, the tray app takes them and hands them to the open EDGEkit tab (through the server). With the desktop app also installed, the desktop app keeps them |
+| The editor server | Code - OSS's server with its browser window (`reh-web`), built with EDGEkit's patches and shipped inside EDGEkit's install; a new connection key each start; `127.0.0.1` only; the desktop app's extensions |
+| The gatekeeper | A small server in front of it, also on `127.0.0.1`: pairing for anyone, everything else only for a paired device, then passed on to the editor server with its key. The editor server's own login is unchanged |
+| The tunnel | A Cloudflare quick tunnel (`cloudflared` at a pinned version and SHA-256; no Cloudflare account): a new `trycloudflare.com` address each start |
+| The loader | A fixed page on an Edgemodders domain of its own (for example `remote.edgemodders.ai`, as EDGEmobile has `mobile.edgemodders.ai`), which keeps the device's key |
+| Pairing | The QR link carries the tunnel's address and a one-time key after `#` (128 bits, once, about a minute); the same pairing code on both screens; Allow at the PC. A paired device signs a fresh challenge with a key its browser will not hand out; the PC keeps public keys only |
 
-### Safety
+### What is harder than in EDGEmobile
 
-The server runs programs on the PC for whoever talks to it, so it must talk only to its owner.
-
-| Rule | Why |
+| Point | Why |
 |---|---|
-| Listens on `localhost` only, by default | Nothing on the network reaches it |
-| A connection key, made at install and known only to the tray app; the first Open from the tray hands it to the browser, which keeps it in a cookie for `localhost:8810` (Code - OSS's own `--connection-token`) | Any website can send a browser to `localhost`; without the key it gets nothing |
-| The key's cookie `SameSite=Strict`, and the server refuses a WebSocket whose `Origin` is not its own | Another website open in the same browser cannot drive it |
-| Other devices (a laptop, a tablet): off by default. On: the tray turns on network access with https (a certificate the device trusts once) and the key, or the player forwards a port as the Editor's [From another computer](#from-another-computer) does now | The browser needs https or `localhost` for folder access and for the editor's own features |
-
-### Against installing EDGEkit itself
-
-| | EDGEkit (the desktop app) | EDGEkit server, in a browser |
-|---|---|---|
-| Keyboard shortcuts | All | The browser keeps some (Ctrl+W, Ctrl+T, Ctrl+N); Chrome's **Install page as app** gives most back |
-| File dialogs | Windows' own | The editor's simple dialog |
-| Other devices | No | Yes, with network access on |
-| Size | About the same: most of EDGEkit is the editor, not its window | |
-
-At the PC the desktop app stays the better choice. The server is for using another device, and for players who want the browser and nothing else on screen.
+| A paired device controls the whole PC | A terminal, every file, deploys; a phone in EDGEmobile can only do what its apps offer. Hence sessions that run out (proposed: 12 hours), a notice on the PC when a device connects, and Disconnect and Stop in the tray |
+| The editor in the loader's frame | The editor makes frames of its own; whether it works inside the loader's frame is unverified |
+| Cloudflare decrypts the traffic at its edge | Terminal keystrokes and files would pass through it readable; the first-time text says so |
+| Away from home | The address changes at each start; EDGEmobile's planned lookup service ("later") would serve both |
+| Two EDGEdecks | The browser tab and the desktop window could deploy to the same game folder at once; unverified whether EDGEdeck refuses a second deploy |
+| The server's settings | Paths to the PC (EDGEdeck's library, REDbridge, the game) must match the desktop app's. In S0 they did not at first, and EDGEdeck offered a deploy that would have taken the player's mods out |
 
 ### Slices
 
 | Slice | What | Whose |
 |---|---|---|
-| S0 | A test on the dev PC: Code - OSS 1.143.1's server built from the Editor's checkout, the EDGE extensions from Open VSX installed into it, started on `localhost` with a key; does REDcode start REDbridge and EDGEdeck see the game, from a browser tab, on the PC and from the laptop? | EDGEmods session (a stand-in, not EDGEkit's build) |
-| S1 | EDGEkit's build makes the server too, with its patches and built-in extensions | EDGEkit, through a `request` issue |
-| S2 | The tray app, the installer, updates, the links | EDGEkit |
-| S3 | The Editor page's **Open EDGEkit on this PC** | EDGEmods |
-| S4 | Other devices with https | EDGEkit |
+| S0 | A test on the dev PC, with no tunnel and no pairing (below) | EDGEmods session (a stand-in, not EDGEkit's build). **Run 2026-12-09** |
+| S1 | EDGEkit's build makes the server too, with its patches | EDGEkit |
+| S2 | Start remote control, the tray icon, the gatekeeper, the tunnel and pairing | EDGEkit, sharing or copying EDGEmobile's parts |
+| S3 | The Editor page says what Remote control is and links to EDGEkit | EDGEmods |
+| S4 | Reaching the PC away from home without a scan (the lookup service) | EDGEmobile and EDGEkit |
+
+### S0: the test on the dev PC (2026-12-09)
+
+Code - OSS 1.143.1's `reh-web`, built in `E:\Modding\EDGEmods-build` (`npm run gulp -- vscode-reh-web-win32-x64-min`, in the same checkout as the web build; the step after packaging, `prepareBuiltInCopilotRipgrepShim`, failed on a missing Copilot folder and does not matter here), the EDGE extensions from Open VSX installed into its own data folder (`server-data`: REDcode 0.10.13, EDGEdeck 0.34.2, EDGEmat, EDGEwave, EDGEfab, EDGEquest, EDGEhack, REDsave, the HUD theme), the PC's paths copied into `server-data\data\Machine\settings.json` (`edgedeck.libraryPath`, `redcode.bridgePath`, `redcode.gamePath`), started with `bin\code-server-oss.cmd --port 8800 --connection-token <key> --server-data-dir <server-data>`.
+
+| Checked | Result |
+|---|---|
+| Without the key | 403 |
+| On the PC, in headless Chrome | REDcode with REDbridge 0.23.0 (592,108 game files), EDGEdeck on the real library ("28 of 188 mods on"), the other extensions in the PC's extension host |
+| From the owner's Linux laptop, through `socat` to the PC's port | The extensions load (the owner, 2026-12-09) |
+| Missing | EDGEkit's name and patches (it says Code - OSS, with upstream's Chat panel); Redscript IDE (not on Open VSX at that version) |
 
 ## Later
 
 | Idea | What it needs |
 |---|---|
-| EDGEkit's own web build: its patches, its name in every message, its Welcome walkthrough | A `request` issue on EDGEkit, once the owner agrees the shape: EDGEkit's build makes `vscode-web` too, and EDGEmods serves its release. With the EDGEkit server (above), the same request covers both |
+| EDGEkit's own web build: its patches, its name in every message, its Welcome walkthrough | A `request` issue on EDGEkit, once the owner agrees the shape: EDGEkit's build makes `vscode-web` too, and EDGEmods serves its release. Not part of the Remote control request (above) |
 | Open a mod's repository from its page (**Edit in the browser**) | The EDGEmods GitHub App reads and commits through a file system provider, as Edit the page does now |
 | The EDGE tools in the browser | Each tool's own browser build (a web extension), where the tool can work without Node: `edgemods.json` checks, EDGEmods' browse panel |
-| Connect to EDGEkit on the PC | Became the [EDGEkit server](#edgekit-server-every-edge-tool-in-the-browser-proposed) (2026-12-09) |
+| Connect to EDGEkit on the PC | Became [Remote control](#remote-control-every-edge-tool-from-another-device-proposed) (2026-12-09) |
