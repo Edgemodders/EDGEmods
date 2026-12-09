@@ -67,11 +67,66 @@ Then open `http://localhost:8800/editor` there. Chrome sends every `*.localhost`
 
 **Checked by script, 2026-12-09** (headless Chrome; the folder picker needs a person, so a stand-in mod folder in the browser's private file system was handed to the editor the way its Open Folder remembers one, in IndexedDB `vscode-web-db` / `vscode-filehandles-store`): the editor started with the HUD theme, EDGEkit's name and the banner; `?folder=` opened the stand-in CET mod (`init.lua`, `edgemods.json`, `data/`); Quick Open found `init.lua`; a line typed and saved with Ctrl+S was in the file when read back. Open VSX answered a search from the page (`rednode`: the HUD theme, EDGEkit's pack, REDcode). Left in the console: upstream's own messages (chat looking for `.claude` and `.copilot` folders, which a browser has none of; warnings when the page unloads). Tests: `packages/server/test/editor.test.mjs`.
 
+## EDGEkit server: every EDGE tool in the browser (Proposed)
+
+Asked by the owner on 2026-12-09, after trying the Editor from a laptop: the browser Editor has none of the EDGE tools, because they run Node and REDbridge, which a browser tab cannot. A companion browser extension cannot fix that (Chrome will not let an extension download or start a program, and the EDGE tools would each need rewriting for the browser). The owner's answer: an **EDGEkit server** installed on the player's PC, with a tray menu, and the browser as its window. Everything in this section is Proposed; the owner asked for it written up and tested ("Let's test this after").
+
+### What the player gets
+
+| | |
+|---|---|
+| Installed once | **EDGEkit server**: EDGEkit without its window, running in the background, with an icon in the tray |
+| The tray menu | Open EDGEkit (in the browser), Start with Windows (on by default), Updates, Stop, Quit |
+| In the browser | The whole of EDGEkit: REDcode with REDbridge, EDGEdeck deploying into the game, the studios, REDnode and the running game, a terminal, Git, Claude Code (unverified) |
+| On edgemods.ai | The Editor page offers **Open EDGEkit on this PC** when the server is installed, and **Get EDGEkit server** when it is not. The browser-only Editor stays for anyone with nothing installed |
+
+### How it works
+
+| Part | What |
+|---|---|
+| The server | Code - OSS's server (`reh-web`: the server and its browser window in one build) with EDGEkit's patches, name and built-in extensions, from EDGEkit's own build, beside the desktop app. Its own data folders (`.edgekit-server`, already in EDGEkit's `product.json`), so it does not share settings or extensions with the desktop app unless that is decided later |
+| The window | Served by the server itself at `http://localhost:8810`, never by the website: the window and the server must be the same build, and players update at their own pace. Port 8810: free on the dev PC, next to the website's 8800 (Proposed) |
+| The tray app | A small Windows program that starts and stops the server, opens the browser at its address with the key, checks for updates (EDGEkit's update manifest) and starts with Windows. Not Electron |
+| The Editor page | Links to `http://localhost:8810/`. Knowing whether the server runs would mean the website asking a program on the PC, which Chrome now puts behind a "local network access" prompt; a plain link with "or get EDGEkit server" needs no prompt (Proposed) |
+| Links | `edgemods:`, `nxm:` and `edgekit:` links go to an installed program, never to a browser tab. With only the server installed, the tray app takes them and hands them to the open EDGEkit tab (through the server). With the desktop app also installed, the desktop app keeps them |
+
+### Safety
+
+The server runs programs on the PC for whoever talks to it, so it must talk only to its owner.
+
+| Rule | Why |
+|---|---|
+| Listens on `localhost` only, by default | Nothing on the network reaches it |
+| A connection key, made at install and known only to the tray app; the first Open from the tray hands it to the browser, which keeps it in a cookie for `localhost:8810` (Code - OSS's own `--connection-token`) | Any website can send a browser to `localhost`; without the key it gets nothing |
+| The key's cookie `SameSite=Strict`, and the server refuses a WebSocket whose `Origin` is not its own | Another website open in the same browser cannot drive it |
+| Other devices (a laptop, a tablet): off by default. On: the tray turns on network access with https (a certificate the device trusts once) and the key, or the player forwards a port as the Editor's [From another computer](#from-another-computer) does now | The browser needs https or `localhost` for folder access and for the editor's own features |
+
+### Against installing EDGEkit itself
+
+| | EDGEkit (the desktop app) | EDGEkit server, in a browser |
+|---|---|---|
+| Keyboard shortcuts | All | The browser keeps some (Ctrl+W, Ctrl+T, Ctrl+N); Chrome's **Install page as app** gives most back |
+| File dialogs | Windows' own | The editor's simple dialog |
+| Other devices | No | Yes, with network access on |
+| Size | About the same: most of EDGEkit is the editor, not its window | |
+
+At the PC the desktop app stays the better choice. The server is for using another device, and for players who want the browser and nothing else on screen.
+
+### Slices
+
+| Slice | What | Whose |
+|---|---|---|
+| S0 | A test on the dev PC: Code - OSS 1.143.1's server built from the Editor's checkout, the EDGE extensions from Open VSX installed into it, started on `localhost` with a key; does REDcode start REDbridge and EDGEdeck see the game, from a browser tab, on the PC and from the laptop? | EDGEmods session (a stand-in, not EDGEkit's build) |
+| S1 | EDGEkit's build makes the server too, with its patches and built-in extensions | EDGEkit, through a `request` issue |
+| S2 | The tray app, the installer, updates, the links | EDGEkit |
+| S3 | The Editor page's **Open EDGEkit on this PC** | EDGEmods |
+| S4 | Other devices with https | EDGEkit |
+
 ## Later
 
 | Idea | What it needs |
 |---|---|
-| EDGEkit's own web build: its patches, its name in every message, its Welcome walkthrough | A `request` issue on EDGEkit, once the owner agrees the shape: EDGEkit's build makes `vscode-web` too, and EDGEmods serves its release |
+| EDGEkit's own web build: its patches, its name in every message, its Welcome walkthrough | A `request` issue on EDGEkit, once the owner agrees the shape: EDGEkit's build makes `vscode-web` too, and EDGEmods serves its release. With the EDGEkit server (above), the same request covers both |
 | Open a mod's repository from its page (**Edit in the browser**) | The EDGEmods GitHub App reads and commits through a file system provider, as Edit the page does now |
 | The EDGE tools in the browser | Each tool's own browser build (a web extension), where the tool can work without Node: `edgemods.json` checks, EDGEmods' browse panel |
-| Connect to EDGEkit on the PC | Code - OSS's server (`serve-web`) on the PC, so the browser tab gets REDcode and the rest: a tab instead of a window, so little gain on the same PC |
+| Connect to EDGEkit on the PC | Became the [EDGEkit server](#edgekit-server-every-edge-tool-in-the-browser-proposed) (2026-12-09) |
