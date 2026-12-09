@@ -1,34 +1,55 @@
-// Browser Deck: where each file of a mod's zip goes in the game folder. EDGEdeck's placement rules
-// (EDGEdeck src/classifier.ts, read 2026-12-08), written again for the browser: the same rules over a list of
-// paths in a zip instead of a folder on disk. No code is shared with EDGEdeck (docs/browser-deck.md, "What it
-// reuses"); test/deck.test.mjs holds the cases, so the two can be compared. Compared rule by rule with EDGEdeck
-// 4912f35 on 2026-12-08 (by EDGEweb's session): the same, but for naming REDnode apps, which the deck leaves out.
+// Where each file of a mod's zip goes in the game folder. EDGEdeck's placement rules (EDGEdeck
+// src/classifier.ts, read 2026-12-08), written again over a list of paths in a zip instead of a folder on disk.
+// Browser Deck runs them in the browser (packages/server/deck/entry.js bundles this file), and the release check
+// runs them to record whether Browser Deck can install a download (browserContents). No code is shared with
+// EDGEdeck (docs/browser-deck.md, "What it reuses"); packages/server/test/deck.test.mjs holds the cases, so the two
+// can be compared. Compared rule by rule with EDGEdeck 4912f35 on 2026-12-08 (by EDGEweb's session): the same, but
+// for naming REDnode apps, which the deck leaves out. Nothing here may use Node: the browser runs it.
+
+export interface Placement {
+  /** The path in the zip, with forward slashes. */
+  from: string;
+  /** The path in the game folder. */
+  to: string;
+  kind: string;
+}
+
+export interface PlaceResult {
+  placements: Placement[];
+  kinds: string[];
+  /** Files no rule places. */
+  unplaced: string[];
+  /** Readmes, pictures and the like, which are not installed. */
+  ignored: string[];
+  /** Top folders that are alternatives to choose from; set, the mod places nothing until one is chosen. */
+  options?: string[];
+}
 
 const IGNORED = new Set(['.txt', '.md', '.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.url', '.html', '.htm', '.nfo', '.rtf', '.docx']);
 const KNOWN_TOP = new Set(['archive', 'r6', 'red4ext', 'bin', 'mods', 'engine']);
 const FRAMEWORK_FILES = new Set(['red4ext.dll', 'winmm.dll', 'version.dll', 'cyber_engine_tweaks.asi', 'scc.exe', 'redscript.toml']);
 const FRAMEWORK_PLUGINS = new Set(['archivexl', 'tweakxl', 'codeware', 'audioware', 'input_loader', 'mod_settings', 'red4ext.sdk', 'rednode']);
 
-const lower = (s) => s.toLowerCase();
-const extOf = (name) => {
+const lower = (s: string): string => s.toLowerCase();
+const extOf = (name: string): string => {
   const i = name.lastIndexOf('.');
   return i > 0 ? name.slice(i) : '';
 };
-const dirOf = (p) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
-const baseOf = (p) => p.slice(p.lastIndexOf('/') + 1);
+const dirOf = (p: string): string => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
+const baseOf = (p: string): string => p.slice(p.lastIndexOf('/') + 1);
 
 /** A safe folder name for a mod inside r6/scripts and friends. */
-export function folderName(name) {
+export function folderName(name: unknown): string {
   return String(name).replace(/[<>:"/\\|?*]+/g, '').trim() || 'Mod';
 }
 
 /** A path whose segments hold a known game folder, mapped to its game path. */
-function knownPath(segments) {
+function knownPath(segments: string[]): { to: string; kind: string } | undefined {
   for (let i = 0; i < segments.length - 1; i++) {
     const seg = lower(segments[i]);
     if (!KNOWN_TOP.has(seg)) continue;
     const next = lower(segments[i + 1] ?? '');
-    const at = (n) => lower(segments[i + n] ?? '');
+    const at = (n: number): string => lower(segments[i + n] ?? '');
     const rest = segments.slice(i).join('/');
     const file = lower(segments[segments.length - 1]);
     switch (seg) {
@@ -68,7 +89,7 @@ function knownPath(segments) {
 }
 
 /** Any other file in a folder under r6 goes where its path says; not the game's own r6/cache and r6/logs. */
-function r6Path(segments) {
+function r6Path(segments: string[]): string | undefined {
   for (let i = 0; i < segments.length - 2; i++) {
     if (lower(segments[i]) !== 'r6') continue;
     const next = lower(segments[i + 1]);
@@ -79,31 +100,30 @@ function r6Path(segments) {
 
 /**
  * Maps a mod's files to game paths.
- * @param {string[]} paths The zip's entries; folder entries (ending in /) count only for a REDmod package's folders.
+ * @param paths The zip's entries; folder entries (ending in /) count only for a REDmod package's folders.
  *   Backslashes are read as forward slashes, and `from` is always the forward-slash form.
- * @param {string} modName Names the mod's own folder for loose files.
- * @param {(path: string) => string | undefined} [readText] A file's text, for a REDnode package's id.
- * @returns {{ placements: { from: string, to: string, kind: string }[], kinds: string[], unplaced: string[], ignored: string[], options?: string[] }}
+ * @param modName Names the mod's own folder for loose files.
+ * @param readText A file's text, for a REDnode package's id.
  */
-export function place(paths, modName, readText = () => undefined) {
+export function place(paths: string[], modName: string, readText: (path: string) => string | undefined = () => undefined): PlaceResult {
   const safeName = folderName(modName);
   const all = paths.filter(Boolean).map((p) => p.replace(/\\/g, '/'));
   const files = all.filter((p) => !p.endsWith('/'));
-  const placements = [];
-  const unplaced = [];
-  const ignored = [];
-  const known = (p) => knownPath(p.split('/'));
+  const placements: Placement[] = [];
+  const unplaced: string[] = [];
+  const ignored: string[] = [];
+  const known = (p: string) => knownPath(p.split('/'));
   // A folder counts as there whatever its capitals and even when empty, as EDGEdeck's look on disk sees it on Windows.
   const allLower = all.map(lower);
-  const hasUnder = (dir, name) => {
+  const hasUnder = (dir: string, name: string): boolean => {
     const prefix = lower(`${dir ? `${dir}/` : ''}${name}/`);
     return allLower.some((p) => p.startsWith(prefix));
   };
 
   // Folder rules first: CET mods, REDmod packages and REDnode packages carry whole folders.
-  const cet = new Map();
-  const redmod = new Map();
-  const rednode = new Map();
+  const cet = new Map<string, string>();
+  const redmod = new Map<string, string>();
+  const rednode = new Map<string, string>();
   for (const f of files) {
     const dir = dirOf(f);
     const base = lower(baseOf(f));
@@ -111,7 +131,7 @@ export function place(paths, modName, readText = () => undefined) {
     if (base === 'init.lua') cet.set(dir, dir ? baseOf(dir) : safeName);
     if (base === 'info.json' && ['archives', 'scripts', 'tweaks', 'customsounds'].some((d) => hasUnder(dir, d))) redmod.set(dir, dir ? baseOf(dir) : safeName);
     if (base === 'rednode-app.json') {
-      let id;
+      let id: string | undefined;
       try {
         const m = JSON.parse(readText(f) ?? '');
         if (typeof m?.id === 'string' && /^[a-z0-9_-]+$/i.test(m.id)) id = m.id;
@@ -119,7 +139,7 @@ export function place(paths, modName, readText = () => undefined) {
       rednode.set(dir, id ?? folderName(dir ? baseOf(dir) : safeName));
     }
   }
-  const under = (f, dirs) => {
+  const under = (f: string, dirs: Map<string, string>): [string, string] | undefined => {
     for (const [dir, name] of dirs) {
       if (!dir) return [name, f];
       if (f.startsWith(`${dir}/`)) return [name, f.slice(dir.length + 1)];
@@ -172,13 +192,13 @@ export function place(paths, modName, readText = () => undefined) {
   }
 
   // Options: several top folders that each place files of the same kinds are alternatives to pick from.
-  const byTop = new Map();
+  const byTop = new Map<string, Set<string>>();
   for (const p of placements) {
     if (!p.from.includes('/')) continue;
     const top = p.from.split('/')[0];
     if (KNOWN_TOP.has(lower(top))) continue;
     if (!byTop.has(top)) byTop.set(top, new Set());
-    byTop.get(top).add(p.kind);
+    byTop.get(top)!.add(p.kind);
   }
   const tops = [...byTop.entries()];
   const sameKinds = tops.length >= 2 && tops.every(([, kinds]) => [...kinds].some((k) => tops[0][1].has(k)));
@@ -190,12 +210,38 @@ export function place(paths, modName, readText = () => undefined) {
 }
 
 /** True for a file the browser cannot write: Chrome refuses .dll names (docs/browser-deck.md, the spike). */
-export const browserCannotWrite = (to) => lower(to).endsWith('.dll');
+export const browserCannotWrite = (to: string): boolean => lower(to).endsWith('.dll');
 
 /** Why the deck leaves a mod to EDGEdeck, in plain words, or undefined when the deck can deploy it. */
-export function needsEdgedeck(result) {
+export function needsEdgedeck(result: PlaceResult): string | undefined {
   if (result.options?.length) return `it has options to choose from (${result.options.join(', ')})`;
   if (result.kinds.includes('redmod')) return 'it is a REDmod mod, which needs the game launcher\'s mod tools';
   if (!result.placements.some((p) => !browserCannotWrite(p.to))) return 'it has no files the browser can write';
   return undefined;
+}
+
+/** What the release check records about a download for Browser Deck (docs/browser-deck.md, BD3). */
+export interface BrowserContents {
+  /** Browser Deck can put it in the game folder. */
+  deploys: boolean;
+  /** Why it needs EDGEdeck instead, in plain words (needsEdgedeck), when it cannot. */
+  needs?: string;
+  /** Files the browser cannot write (.dll), which the deck leaves out and offers as a zip to unzip by hand. */
+  plugins: number;
+}
+
+/**
+ * Runs the placement rules over one download's paths, as the deck will, and says whether the deck can deploy it.
+ * The deck places a mod's downloads together, so a mod of several downloads can still differ; the deck's own look
+ * at deploy time has the last word.
+ */
+export function browserContents(name: string, paths: string[]): BrowserContents {
+  if (!/\.zip$/i.test(name)) {
+    const ext = /\.([A-Za-z0-9]+)$/.exec(name)?.[1].toLowerCase();
+    return { deploys: false, needs: `it is ${ext ? `a .${ext} file` : 'not a zip'}, and Browser Deck unpacks zips only`, plugins: 0 };
+  }
+  const result = place(paths, 'Mod');
+  const needs = needsEdgedeck(result);
+  const plugins = result.placements.filter((p) => browserCannotWrite(p.to)).length;
+  return needs ? { deploys: false, needs, plugins } : { deploys: true, plugins };
 }

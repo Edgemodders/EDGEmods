@@ -85,8 +85,15 @@ export async function start({ showUnchecked = false, uncheckedNew = false, viewe
       const runsCode = m.id === 'core-lib' ? ['red4ext/plugins/core/core.dll'] : [];
       // pinned-hud's file is a REDnode package only, so the in-game browser could install it (though core-lib is not).
       const rednode = m.id === 'pinned-hud' ? { only: true, problems: [], packages: [{ id: 'pinned-hud', name: 'Pinned HUD', version: v, folder: 'pinned-hud', window: false, hud: true, node: false, service: false, permissions: [] }] } : undefined;
+      // Browser Deck (BD3): core-lib installs with a plugin left to unzip, pinned-hud installs, street-cred needs
+      // EDGEdeck; core-lib 1.0.0's and spicy's checks are older than the question.
+      const browser = {
+        'core-lib': v === '1.0.0' ? undefined : { deploys: true, plugins: 1 },
+        'pinned-hud': { deploys: true, plugins: 0 },
+        'street-cred': { deploys: false, needs: 'it has options to choose from (Option A, Option B)', plugins: 0 },
+      }[m.id];
       site.recordCheck({ mod: m.id, version: v, ok, checkedAt: '2026-10-20T00:00:00Z', report: [],
-        downloads: [{ name: `${m.id}-${v}.zip`, size: 1000, sha256: 'ab'.repeat(32), contents: { files: 2, size: 5000, kinds: { archive: 1, plugin: runsCode.length }, runsCode, ...(rednode ? { rednode } : {}) }, scan: { scanner: 'ClamAV', clean: true, findings: [] } }] });
+        downloads: [{ name: `${m.id}-${v}.zip`, size: 1000, sha256: 'ab'.repeat(32), contents: { files: 2, size: 5000, kinds: { archive: 1, plugin: runsCode.length }, runsCode, ...(rednode ? { rednode } : {}), ...(browser ? { browser } : {}) }, scan: { scanner: 'ClamAV', clean: true, findings: [] } }] });
     }
   }
   const catalog = new Catalog(indexPath, site.path, { showUnchecked });

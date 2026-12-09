@@ -19,6 +19,7 @@ What changed in each release of the EDGEmods extension for VS Code. The Marketpl
 - A mod with a choice of files asks which one you want, and offers its optional files.
 - REDnode mods have their own type in the side panel and for assistants (`mods_search` with type `rednode`).
 - EDGEmod Reviews scores: on the side panel's cards, and a Highest rated list. Assistants get the score in `mods_search` and `mods_info`, and a new tool, `mods_reviews`, reads a mod's score and its reviews. No tool writes a review: that stays yours, on the website.
+- `mods_info` says whether Browser Deck, the website's mod manager in the browser, can install the mod, and why not when it needs EDGEdeck.
 - A new mod whose files EDGEmods is still checking says so on its card.
 - A mod's tab shows what EDGEdeck has of it (the version, and whether it is in the game) and offers an update when a newer version is out.
 - Without EDGEdeck, installing offers to get it or to save the files instead.

@@ -1,8 +1,8 @@
-// Browser Deck: where files go (deck/place.mjs), the deploy and its undo (deck/deploy.mjs) on a folder in memory,
+// Browser Deck: where files go (packages/checks/src/place.ts), the deploy and its undo (deck/deploy.mjs) on a folder in memory,
 // and the site's side: the /deck page, Add to Browser Deck, and a download the page fetches itself.
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { browserCannotWrite, needsEdgedeck, place } from '../deck/place.mjs';
+import { browserCannotWrite, browserContents, needsEdgedeck, place } from '@edgemodders/edgemods-checks/dist/place.js';
 import { BACKUPS, deploy, MANIFEST, readManifest, resolve, undo } from '../deck/deploy.mjs';
 import { fakeTenant, signIn, start } from './helpers.mjs';
 
@@ -229,6 +229,33 @@ describe('Browser Deck on the site', () => {
     const { cookie } = await signIn(t, tenant, { sub: 'google-oauth2|70', name: 'P', email: 'p70@example.com', email_verified: true }, { method: 'google', username: 'player70' });
     const page = await (await t.get('/mods/street-cred', { headers: { cookie } })).text();
     assert.match(page, /<a class="btn" href="\/deck\?add=street-cred"[^>]*>.*Add to Browser Deck<\/a>/s);
+  });
+
+  test('before a download, the site says whether Browser Deck can install a mod (BD3)', async () => {
+    const { cookie } = await signIn(t, tenant, { sub: 'google-oauth2|72', name: 'P', email: 'p72@example.com', email_verified: true }, { method: 'google', username: 'player72' });
+    const pageOf = async (id) => (await t.get(`/mods/${id}`, { headers: { cookie } })).text();
+    assert.match(await pageOf('pinned-hud'), /<p class="gate deck-verdict ok">Browser Deck can install this\.<\/p>/);
+    assert.match(await pageOf('core-lib'), /Browser Deck can install this\. Its game plugin \(a \.dll file\) comes as a zip/);
+    assert.match(await pageOf('street-cred'), /<p class="gate deck-verdict no">Browser Deck cannot install this one: it has options to choose from \(Option A, Option B\)\. Use EDGEdeck\./);
+
+    // The cards: true, false, or null when the shown release's check is older than the question.
+    const cards = (await t.json('/api/v1/mods')).cards;
+    const card = (id) => cards.find((c) => c.id === id).browser;
+    assert.deepEqual(['core-lib', 'pinned-hud', 'street-cred'].map(card), [true, true, false]);
+    // A mod's details, for visitors too (the MCP tools read them).
+    assert.deepEqual((await t.json('/api/v1/mods/street-cred')).browser, { deploys: false, needs: 'it has options to choose from (Option A, Option B)', plugins: 0 });
+    assert.deepEqual((await t.json('/api/v1/mods/core-lib')).browser, { deploys: true, plugins: 1 });
+
+    // The plan: each file and each mod, so the deck knows when a mod is added.
+    const plan = await t.json('/api/v1/mods/street-cred/install-plan');
+    assert.deepEqual(plan.mods.map((m) => [m.id, m.browser]), [
+      ['core-lib', { deploys: true, plugins: 1 }],
+      ['street-cred', { deploys: false, needs: 'it has options to choose from (Option A, Option B)', plugins: 0 }],
+    ]);
+    assert.deepEqual(plan.mods[0].files[0].browser, { deploys: true, plugins: 1 });
+    const old = await t.json('/api/v1/mods/core-lib/install-plan?version=1.0.0');
+    assert.equal(old.mods[0].browser, undefined, 'a check older than the question says nothing');
+    assert.equal(old.mods[0].files[0].browser, undefined);
   });
 
   test('a download the page fetches itself comes from this site; a click still goes to GitHub', async () => {

@@ -2,6 +2,7 @@
 // to install. Nothing here fails a mod for having a plugin: plugins are normal, and the page says so.
 
 import type { ArchiveEntry } from './archive.js';
+import type { BrowserContents } from './place.js';
 
 export type ContentKind =
   | 'plugin'
@@ -57,6 +58,8 @@ export interface ContentSummary {
   runsCode: string[];
   /** The REDnode packages in it, when it has any. */
   rednode?: RednodeContents;
+  /** Whether Browser Deck can install it (place.ts). Missing from checks recorded before 2026-12-09. */
+  browser?: BrowserContents;
 }
 
 /** A REDnode package found in a download: a folder with a rednode-app.json (REDnode's docs/overlay-apps.md). */

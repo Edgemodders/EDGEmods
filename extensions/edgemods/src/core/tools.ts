@@ -37,6 +37,15 @@ interface ModDetails {
   credits: { name: string; for?: string }[];
   shown: Release;
   releases: Release[];
+  /** Whether Browser Deck (the website's /deck) can install the shown release; null or missing when not known. */
+  browser?: { deploys: boolean; needs?: string; plugins: number } | null;
+}
+
+/** Browser Deck's answer in words, or undefined when the site does not know. */
+export function browserWords(b: ModDetails['browser']): string | undefined {
+  if (!b) return undefined;
+  if (!b.deploys) return `Browser Deck (the website's mod manager in the browser) cannot install it${b.needs ? `: ${b.needs}` : ''}; it needs EDGEdeck.`;
+  return `Browser Deck (the website's mod manager in the browser) can install it${b.plugins ? `, except ${b.plugins === 1 ? 'one game plugin (.dll)' : `${b.plugins} game plugins (.dll)`}, which it hands the player as a zip to unzip into the game folder` : ''}.`;
 }
 
 interface Release {
@@ -122,6 +131,7 @@ export async function modInfo(api: Api, id: string): Promise<ToolResult> {
     ...(m.checking ? ['It is new on EDGEmods and its files are still being checked: nothing can be downloaded or installed until the check passes.'] : []),
     m.runsCode ? 'It contains a game plugin, a program or a REDnode Node mod: code that runs with the player\'s permissions. Normal for frameworks; install it only from authors the player trusts.' : 'It contains no game plugins, programs or REDnode Node mods.',
     r.check ? `EDGEmods checked this release on ${day(r.check.checkedAt)}${r.check.ok ? '' : ' and it did not pass'}.` : 'EDGEmods has not checked this release yet.',
+    ...(browserWords(m.browser) ? [browserWords(m.browser)!] : []),
     '',
     `Files of ${r.version}:`,
     ...r.files.map((f) => `- ${f.title ?? f.name} (${f.name}, ${bytes(f.size)}): ${f.role === 'choose-one' ? `choose one of "${f.group}"` : f.role}${f.note ? `. ${f.note}` : ''}`),
@@ -141,6 +151,7 @@ export async function modInfo(api: Api, id: string): Promise<ToolResult> {
     data: {
       id: m.id, name: m.name, author: m.author, summary: m.summary, type: m.type, tags: m.tags, license: m.license, adult: m.adult, runsCode: m.runsCode,
       likes: m.likes, downloads: m.downloads, score: m.score ?? null, band: m.band ?? null, reviews: m.reviews ?? 0, checking: Boolean(m.checking),
+      browser: m.browser ?? null,
       firstPublished: m.firstPublished, links: m.links, credits: m.credits, page: api.page(`/mods/${encodeURIComponent(m.id)}`),
       releases: m.releases.map((x) => ({ version: x.version, prerelease: x.prerelease, publishedAt: x.publishedAt, gameVersion: x.gameVersion, size: x.size, files: x.files, requirements: x.requirements, checked: x.check ? x.check.ok : null })),
     },

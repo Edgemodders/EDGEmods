@@ -2,7 +2,7 @@
 // release-check.test.mjs covers finding the mod, its repository and its edgemods.json.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { renderReport, runReleaseCheck } from '../dist/index.js';
+import { browserContents, renderReport, runReleaseCheck } from '../dist/index.js';
 import { fakeGitHub, fakeRegistry, fakeScanner, goodWorld, makeZip } from './helpers.mjs';
 
 function run(world, extra = {}) {
@@ -110,6 +110,33 @@ test('a game plugin passes, and the report says it runs code', async () => {
   assert.match(report, /passed the EDGEmods release check/);
   assert.match(report, /game plugins/);
   assert.match(report, /run code with the player's permissions/);
+  // Browser Deck installs the script and leaves the plugin for the player to unzip.
+  assert.deepEqual(result.downloads[0].contents.browser, { deploys: true, plugins: 1 });
+});
+
+test('whether Browser Deck can install each download is recorded, with the reason when it cannot', async () => {
+  const ok = await run(goodWorld());
+  assert.deepEqual(ok.downloads[0].contents.browser, { deploys: true, plugins: 0 });
+  assert.match(ok.steps.find((s) => s.id === 'downloads').notes.join('\n'), /Browser Deck can install it\./);
+  const cases = [
+    [[{ path: 'mods/MyMod/info.json', data: '{}' }, { path: 'mods/MyMod/archives/a.archive', data: 'x' }], /REDmod/],
+    [[{ path: 'Option A/archive/pc/mod/a.archive', data: 'x' }, { path: 'Option B/archive/pc/mod/b.archive', data: 'x' }], /options to choose from \(Option A, Option B\)/],
+    [[{ path: 'red4ext/plugins/mymod/mymod.dll', data: 'MZ' }], /no files the browser can write/],
+  ];
+  for (const [entries, reason] of cases) {
+    const w = goodWorld();
+    const bytes = makeZip(entries);
+    Object.assign(w.release.assets[0], { bytes, size: bytes.length });
+    const result = await run(w);
+    const browser = result.downloads[0].contents.browser;
+    assert.equal(browser.deploys, false);
+    assert.match(browser.needs, reason);
+    assert.match(result.steps.find((s) => s.id === 'downloads').notes.join('\n'), /needs EDGEdeck, as /);
+  }
+  // The deck unpacks zips only.
+  assert.deepEqual(browserContents('mod-1.0.0.7z', ['archive/pc/mod/a.archive']),
+    { deploys: false, needs: 'it is a .7z file, and Browser Deck unpacks zips only', plugins: 0 });
+  assert.equal(browserContents('mod-1.0.0.ZIP', ['archive/pc/mod/a.archive']).deploys, true);
 });
 
 test('a REDnode mod: its packages are recorded; the type needs one', async () => {

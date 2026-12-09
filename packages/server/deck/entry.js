@@ -1,7 +1,8 @@
 // Browser Deck, the page at /deck (docs/browser-deck.md). Bundled by build-editor.mjs into public/deck.js.
 // Everything from the site (mod names, summaries) is drawn with textContent, never as HTML.
 import { strFromU8, unzipSync, zipSync } from 'fflate';
-import { browserCannotWrite, needsEdgedeck, place } from './place.mjs';
+// The placement rules live in the checks package, which runs them in the release check too (BD3).
+import { browserCannotWrite, needsEdgedeck, place } from '@edgemodders/edgemods-checks/dist/place.js';
 import { deploy, KEEP, readManifest, resolve, sha256, undo } from './deploy.mjs';
 
 const root = document.getElementById('deck');
@@ -19,7 +20,7 @@ function start(root) {
     frameworks: $('deck-frameworks'), cache: $('deck-cache'), dialog: $('deck-dialog'),
   };
 
-  /** @type {{ mods: { id: string, name: string, version: string, on: boolean, requires: string[], links: { name: string, url: string }[], size: number, needs?: string, latest?: string }[] }} */
+  /** @type {{ mods: { id: string, name: string, version: string, on: boolean, requires: string[], links: { name: string, url: string }[], size: number, needs?: string, plugins?: number, latest?: string }[] }} */
   let deck = loadDeck();
   let me = { signedIn: false };
   /** @type {{ handle: FileSystemDirectoryHandle, granted: boolean, game?: boolean, others?: string[] } | undefined} */
@@ -196,6 +197,7 @@ function start(root) {
       requires: plan.mods.filter((r) => r.neededBy.includes(m.id)).map((r) => r.id),
       links: m.id === id ? plan.links.map((l) => ({ name: l.name, url: l.url })) : [],
       size: m.files.reduce((n, f) => n + f.size, 0),
+      ...verdictOf(m),
     });
     deck.mods.unshift(entryOf(picked));
     const missing = plan.mods.filter((m) => m.id !== id && !deck.mods.some((d) => d.id === m.id));
@@ -208,6 +210,16 @@ function start(root) {
     }
     say(`${picked.name} is in your deck, off. Turn it on, then Deploy.`);
     render();
+  }
+
+  /**
+   * What the release check says about a plan's mod (BD3), before anything downloads: why it needs EDGEdeck, and how
+   * many game plugins it leaves to unzip. A check older than the question says nothing; the deploy finds out then.
+   */
+  function verdictOf(pm) {
+    const b = pm?.browser;
+    if (!b) return { needs: undefined, plugins: undefined };
+    return b.deploys ? { needs: undefined, plugins: b.plugins || undefined } : { needs: b.needs || 'the release check found nothing the browser can install', plugins: undefined };
   }
 
   async function checkUpdates() {
@@ -264,7 +276,7 @@ function start(root) {
         addMod(c.id);
       });
       els.results.append(el('li', {},
-        el('div', {}, el('b', {}, c.name), el('span', { class: 'dim' }, ` v${c.version} · ${c.author}`), el('p', {}, c.summary)),
+        el('div', {}, el('b', {}, c.name), el('span', { class: 'dim' }, ` v${c.version} · ${c.author}${c.browser === false ? ' · needs EDGEdeck' : ''}`), el('p', {}, c.summary)),
         c.checking ? el('span', { class: 'dim' }, 'Being checked') : add));
     }
     els.results.hidden = false;
@@ -539,10 +551,14 @@ function start(root) {
       let update;
       if (m.latest) {
         update = el('button', { type: 'button', class: 'btn sm' }, `Update to ${m.latest}`);
-        update.addEventListener('click', () => {
+        update.addEventListener('click', async () => {
           m.version = m.latest;
           m.latest = undefined;
-          m.needs = undefined;
+          Object.assign(m, { needs: undefined, plugins: undefined });
+          try {
+            const plan = await getJSON(`/api/v1/mods/${encodeURIComponent(m.id)}/install-plan?version=${encodeURIComponent(m.version)}`);
+            Object.assign(m, verdictOf(plan.mods.find((x) => x.id === m.id)));
+          } catch { /* the deploy finds out */ }
           saveDeck();
           render();
         });
@@ -554,7 +570,9 @@ function start(root) {
         el('div', { class: 'what' },
           el('a', { href: `/mods/${encodeURIComponent(m.id)}` }, m.name),
           el('span', { class: 'meta mono' }, `v${m.version} · ${size(m.size)}${needs.length ? ` · needs ${needs.join(', ')}` : ''}`),
-          ...m.links.map((l) => el('span', { class: 'meta' }, 'Also needs ', el('a', { href: l.url, rel: 'noopener', target: '_blank' }, l.name), ' (not on EDGEmods)'))),
+          ...m.links.map((l) => el('span', { class: 'meta' }, 'Also needs ', el('a', { href: l.url, rel: 'noopener', target: '_blank' }, l.name), ' (not on EDGEmods)')),
+          ...(m.needs ? [el('span', { class: 'meta' }, `Needs EDGEdeck: ${m.needs}.`)] : []),
+          ...(m.plugins ? [el('span', { class: 'meta' }, `${m.plugins === 1 ? 'A game plugin (.dll)' : `${m.plugins} game plugins (.dll)`} to unzip by hand after deploying: Chrome will not write them.`)] : [])),
         el('div', { class: `dst ${kind}`, ...(why ? { title: why } : {}) }, status, update),
         el('div', { class: 'moves' }, up, down, out)));
     });

@@ -6,6 +6,7 @@ export {
   kindOf, summarize, unsafePaths, rednodeContents, rednodeManifests, withRednode, KIND_LABELS, RUNS_CODE,
   type ContentKind, type ContentSummary, type RednodeContents, type RednodePackage,
 } from './contents.js';
+export { place, needsEdgedeck, browserCannotWrite, browserContents, folderName, type BrowserContents, type PlaceResult, type Placement } from './place.js';
 export { clamav, ScannerUnavailable, type Scanner, type ScanResult } from './scan.js';
 export { renderReport } from './report.js';
 export { blocklistApi, registryApi, sendReleaseCheck } from './site.js';

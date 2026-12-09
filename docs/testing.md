@@ -194,6 +194,8 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
 
 **Scripted run, 2026-12-08** (the EDGEmods session, headless Chrome through the DevTools protocol, a throwaway account removed afterwards; not the owner's run). The folder picker cannot be pressed by a script, so a stand-in game folder in the browser's private file system was given to the page. Steps 3 and 5 and step 9's Undo deploy as expected with the real test mod from GitHub: the dialog read "1 mod in, 0 out, 1 KB to download.", then "Deployed: 2 files written, 0 removed.", the stand-in folder's other files untouched, and "Undone: 2 files taken out." leaving it as it was. A search for `test` listed both test mods (step 4's list). A second run the same evening added steps 8 and 9 in full: "0 mods in, 1 out, nothing to download.", then "Deployed: 0 files written, 2 removed." and **Off**, the test mod's folder gone; ticked again, "1 mod in, 0 out, nothing to download." and **In the game**; Undo deploy left the stand-in folder as it was. Steps 1, 2, 6, 7 and 10 need a person.
 
+**The owner's look, 2026-12-09** (their answer on EDGEweb's Overnight Results page, relayed by EDGEweb's session): "I looked at browser deck and it looks good. Please continue." Step 10 passed. The answer does not say whether steps 1, 2, 6 and 7 were run with a real game folder, or what step 7 showed, so those stay open.
+
 ## 9. Editor
 
 **Phase:** ED1 ([Editor](editor.html)). **Shows:** EDGEkit in a browser tab edits a mod's files on your PC, with nothing installed. **Time:** about 10 minutes.

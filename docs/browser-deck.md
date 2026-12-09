@@ -2,7 +2,7 @@
 
 A mod manager that runs in the browser, for players who do not want a mod manager program at all: pick mods on EDGEmods, press one button, and the browser puts them in the game folder. Nothing else is installed on the PC. **The name is Browser Deck (Decided, the owner, 2026-12-08).**
 
-**Status: a first version built (draft 0.3, 2026-12-08).** Asked for by the owner on 2026-12-05 and shaped in chat over two days. The owner's decisions are marked Decided; the rest is Proposed. Draft 0.2 recorded the owner's answers of 2026-12-08 to open questions 2, 3 and 4. The same day the owner answered question 1 ("page first") and said "let's build it and see how it looks", so BD1 and BD2 were built at `/deck` by the website's session ([Built 2026-12-08](#built-2026-12-08-bd1-and-bd2)). The owner gives feedback from using it; [hand test 8](testing.html#8-browser-deck) is theirs.
+**Status: a first version built (draft 0.4, 2026-12-09: BD3's flag).** Asked for by the owner on 2026-12-05 and shaped in chat over two days. The owner's decisions are marked Decided; the rest is Proposed. Draft 0.2 recorded the owner's answers of 2026-12-08 to open questions 2, 3 and 4. The same day the owner answered question 1 ("page first") and said "let's build it and see how it looks", so BD1 and BD2 were built at `/deck` by the website's session ([Built 2026-12-08](#built-2026-12-08-bd1-and-bd2)). The owner gives feedback from using it; [hand test 8](testing.html#8-browser-deck) is theirs.
 
 ## Who it is for
 
@@ -140,7 +140,7 @@ The placement rules exist twice then, in EDGEdeck and here. Proposed: a table of
 | BD0 | The spike: the test page above | Run by the owner, 2026-12-06 |
 | BD1 | Pick the game folder, remember it, find other managers; unpack one EDGEmods zip and deploy it as copies with the manifest; Undo deploy | The test mod `edgemods-test-mod` in a copy of a game folder. **Built 2026-12-08**; hand test 8 not run |
 | BD2 | The deck page: search and add, off by default, requirements offered, on/off, Deploy with the difference, the cache | Two mods with a requirement between them. **Built 2026-12-08**; hand test 8 not run |
-| BD3 | The server's "installs from the browser" flag, and the deck saved with the account | Automated, plus the deck on a second browser profile |
+| BD3 | The server's "installs from the browser" flag, and the deck saved with the account | Automated, plus the deck on a second browser profile. **The flag built 2026-12-09**; the deck with the account not yet |
 | BD4 | The frameworks bundle, and the zip of a mod's `.dll` files | A game folder with no frameworks, then a mod that needs ArchiveXL, in the game |
 | BD5 | The extension wrapper, if the owner wants it | The same tests from the extension |
 
@@ -152,7 +152,7 @@ A first version of both slices, at `/deck` on the website, to see how it looks a
 |---|---|---|
 | The page | `packages/server/src/pages/deck.ts`, `public/site.css` ("Browser Deck") | The frame; the script draws the rest |
 | The script | `packages/server/deck/entry.js`, bundled with fflate 0.8.3 into `public/deck.js` by `build-editor.mjs` | Pick or reconnect the game folder (its handle kept in the browser's IndexedDB), Cyberpunk2077.exe looked for, EDGEdeck's and Vortex's manifests noticed, search and Add, requirements offered, on/off (turning a mod on turns on what it needs), order, Update to a newer version, Deploy with the sentence, the frameworks seen by their folders, the downloads kept in the browser's cache with Clear |
-| Where files go | `packages/server/deck/place.mjs` | EDGEdeck's placement rules (its `src/classifier.ts`, read that day) over a zip's list of paths. Options folders, REDmod mods, and mods with nothing but `.dll` files need EDGEdeck |
+| Where files go | `packages/server/deck/place.mjs` (moved to `packages/checks/src/place.ts` in BD3) | EDGEdeck's placement rules (its `src/classifier.ts`, read that day) over a zip's list of paths. Options folders, REDmod mods, and mods with nothing but `.dll` files need EDGEdeck |
 | Deploy and undo | `packages/server/deck/deploy.mjs` | As part 3: the difference with the manifest `edgemods.deployment.json`, backups in `edgemods-deck/backups`, only files the deck wrote and that still match are removed, the manifest written even when a step fails, Undo deploy |
 | A mod's `.dll` files | `entry.js` | Left out of the deploy and offered as one zip, "Download the game plugins", to unzip by hand |
 | Downloads | `/download/...` with the header `X-Browser-Deck: 1` | The page may fetch only from the site. On the live server nginx serves the file from the site already; on a PC (`EDGEMODS_DOWNLOADS=redirect`) the site now fetches the file from GitHub and passes it on, keeping nothing (`fetchFromGitHub` in `src/downloads.ts`, GitHub's hosts only). Counted like any download |
@@ -160,7 +160,36 @@ A first version of both slices, at `/deck` on the website, to see how it looks a
 
 Checked the same day in headless Chrome against the PC's site: a stand-in game folder in the browser's private file system, the real test mod added, turned on and deployed from its GitHub download (2 files and the manifest written, the other files untouched), then Undo deploy (back as it was). The folder picker itself needs a person: hand test 8.
 
-Left for later, as the slices say: the server's "installs from the browser" flag (BD3; until then the deck learns that a mod needs EDGEdeck when it first downloads it), the deck saved with the account (BD3), the frameworks bundle (BD4), the extension wrapper (BD5). Not done yet either: the test cases shared with EDGEdeck (a `request` issue once this design is agreed).
+The owner looked at it on 2026-12-09: "I looked at browser deck and it looks good. Please continue." So BD3 started that day ([BD3](#bd3-the-installs-from-the-browser-flag)).
+
+## BD3: the "installs from the browser" flag
+
+Built 2026-12-09. Before anything downloads, the site says whether Browser Deck can install a mod. The release check works it out once per download, with the same placement rules the deck runs, and records it with the download's contents.
+
+| Part | Where | What it does |
+|---|---|---|
+| The rules, in one place | `packages/checks/src/place.ts` | `place.mjs` moved into the checks package and typed. The deck's script imports it from there (`@edgemodders/edgemods-checks/dist/place.js`, bundled by esbuild); nothing in it uses Node |
+| The verdict | `browserContents(name, paths)` in `place.ts` | `{ deploys, needs?, plugins }`: whether the deck can deploy the download; why it needs EDGEdeck when it cannot (options to choose from, a REDmod mod, no files the browser can write, not a zip); how many `.dll` files it leaves for the player to unzip |
+| The release check | `packages/checks/src/checks.ts` | Records it as `contents.browser` per download, with a line in the report ("Browser Deck can install it", or "needs EDGEdeck, as ...") |
+| The plan | `src/plan.ts` | `browser` on each file and each mod: a mod deploys when each of its files does; otherwise the first file's reason, named when there are several |
+| A release as it comes | `releaseBrowser()` in `src/plan.ts` | The files it installs by default (the required ones, the first of each choose-one group) |
+| Cards and details | `src/catalog.ts`, `app.ts` | `browser` on every card (`true` when a file of the shown release deploys, `false` when none does, `null` when not known) and on `GET /api/v1/mods/<id>` |
+| The mod page | `src/pages/mod.ts` | A line under **Add to Browser Deck**: "Browser Deck can install this.", the same with the game plugins it leaves as a zip, or "Browser Deck cannot install this one: <why>. Use EDGEdeck." |
+| The deck | `deck/entry.js` | A mod added to the deck shows **Needs EDGEdeck** at once, with the reason under its name, and its game plugins to unzip by hand; the search list marks "needs EDGEdeck"; Update to a newer version asks again |
+| The MCP tool | `mods_info` in `extensions/edgemods/src/core/tools.ts` | One sentence on whether Browser Deck can install it, and `browser` in its data |
+
+| Detail | Settled |
+|---|---|
+| A check older than the question | Says nothing: no line on the page, `null` on the card, nothing in the plan. The deck finds out when it downloads the files, as before BD3 |
+| Release checks already recorded | Not redone: the next release of each mod gets the flag. On a PC, `release-check.mjs --no-scan` against the PC's site records a mod again ([testing](testing.html), "The website on this PC", step 5) |
+| One download at a time | The check judges each download alone; the deck places a mod's downloads together. For a mod of several downloads they can differ, and the deck's own look at deploy time has the last word |
+| Empty folders | The check sees files only; the deck also sees a zip's folder entries. Only a REDmod package made of an empty folder could differ, and both then say it needs EDGEdeck |
+
+Tests: `packages/checks/test/checks.test.mjs` (the verdict recorded for each case, `.7z` downloads), `packages/server/test/deck.test.mjs` (the page's line, cards, details and the plan; a check older than the question), `extensions/edgemods/test/mcp.test.mjs` (`mods_info`'s sentence).
+
+Still to do in BD3: the deck saved with the account.
+
+Left for later, as the slices say: the server's "installs from the browser" flag (BD3, built 2026-12-09; until then the deck learned that a mod needs EDGEdeck when it first downloaded it), the deck saved with the account (BD3), the frameworks bundle (BD4), the extension wrapper (BD5). Not done yet either: the test cases shared with EDGEdeck (a `request` issue once this design is agreed).
 
 ## Open questions for the owner
 

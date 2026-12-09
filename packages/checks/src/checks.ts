@@ -28,6 +28,7 @@ import {
 } from '@edgemodders/edgemods-format';
 import { ArchiveError, listArchive, readSmallFiles, sha256 } from './archive.js';
 import { rednodeContents, rednodeManifests, summarize, unsafePaths, withRednode, type ContentSummary } from './contents.js';
+import { browserContents } from './place.js';
 import { repoFromUrl, type RegisteredMod, type RegistryEntry, type RegistryLookup } from './entry.js';
 import type { GitHub, Release, Repo } from './github.js';
 import { ScannerUnavailable, type Scanner } from './scan.js';
@@ -337,6 +338,10 @@ async function checkDownloads(s: Step, state: State, o: CheckContext): Promise<v
         const rednode = rednodeContents(entries, manifests);
         for (const problem of rednode?.problems ?? []) s.fail(`"${asset.name}": ${problem} REDnode would not load that package.`);
         const contents = withRednode(summarize(entries), entries, rednode);
+        contents.browser = browserContents(asset.name, entries.map((e) => e.path));
+        s.notes.push(contents.browser.deploys
+          ? `${asset.name}: Browser Deck can install it${contents.browser.plugins ? `, leaving ${contents.browser.plugins} game plugin file(s) for the player to unzip` : ''}.`
+          : `${asset.name}: needs EDGEdeck, as ${contents.browser.needs}.`);
         if (rednode?.packages.length) {
           s.notes.push(`${asset.name}: REDnode package(s) ${rednode.packages.map((k) => k.id).join(', ')}${rednode.only ? ', REDnode only, so it can install from the game' : ''}.`);
         }

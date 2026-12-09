@@ -4,9 +4,8 @@
 
 import { isModRequirement, type Requirement } from '@edgemodders/edgemods-format';
 import { REPORT_REASONS } from '../site-store.js';
-import type { Catalog, ModView, RednodePackage, ReleaseFile, ReleaseView } from '../catalog.js';
-import { html, raw, type Html } from '../html.js';
-import { resolvePlan } from '../plan.js';
+import type { BrowserVerdict, Catalog, ModView, RednodePackage, ReleaseFile, ReleaseView } from '../catalog.js';import { html, raw, type Html } from '../html.js';
+import { releaseBrowser, resolvePlan } from '../plan.js';
 import { ago, bytes, date, KIND_LABELS, needsWords, plural, typeLabel } from '../words.js';
 import { imageUrl } from './browse.js';
 import { ICON, likeButton, page, signInHref, type PageContext } from './layout.js';
@@ -60,7 +59,8 @@ export function modPage(ctx: PageContext, catalog: Catalog, m: ModView, tab: Mod
               ? html`<a class="btn go" href="${managerLink(m.id, shown.version)}" title="Installs it with its requirements through EDGEdeck">${ICON.box} Install</a>`
               : html`<a class="btn go" href="${managerLink(m.id, shown.version)}" title="Opens your mod manager: EDGEdeck, or another that supports EDGEmods links">${ICON.box} Mod manager</a>`}
                  <a class="btn" href="${manualHref(m, shown)}">${ICON.down} Manual download</a>
-                 ${ctx.embed ? '' : html`<a class="btn" href="/deck?add=${encodeURIComponent(m.id)}" title="Browser Deck puts mods in your game folder from this browser, with nothing to install">${ICON.box} Add to Browser Deck</a>`}
+                 ${ctx.embed ? '' : html`<a class="btn" href="/deck?add=${encodeURIComponent(m.id)}" title="Browser Deck puts mods in your game folder from this browser, with nothing to install">${ICON.box} Add to Browser Deck</a>
+                 ${deckLine(releaseBrowser(shown))}`}
                  <p class="gate">${ctx.embed ? 'Install brings its requirements along and puts them all in your EDGEdeck library.' : 'Mod manager installs it with its requirements in EDGEdeck, or another mod manager that supports EDGEmods links. Nothing opens? Use Manual download. No mod manager? Browser Deck installs from this browser.'}</p>
                  ${likeButton(ctx, m.id, m.likes, ' wide')}`
           : html`<a class="btn go" href="${signInHref(ctx)}">${ICON.lock} Sign in to download</a>
@@ -101,6 +101,14 @@ export function managerLink(id: string, version: string): string {
 function manualHref(m: ModView, r: ReleaseView): string {
   const only = r.files.length === 1 ? r.files[0] : undefined;
   return only ? `/download/${encodeURIComponent(m.id)}/${encodeURIComponent(r.version)}/${encodeURIComponent(only.name)}` : '?tab=files#tabs';
+}
+
+/** Whether Browser Deck can install it (releaseBrowser), under Add to Browser Deck; nothing when not known. */
+function deckLine(v: BrowserVerdict | undefined): Html {
+  if (!v) return html``;
+  if (!v.deploys) return html`<p class="gate deck-verdict no">Browser Deck cannot install this one${v.needs ? html`: ${v.needs}` : ''}. Use EDGEdeck. You can still add it to your deck as a reminder.</p>`;
+  if (v.plugins) return html`<p class="gate deck-verdict">Browser Deck can install this. Its ${v.plugins === 1 ? 'game plugin (a .dll file)' : `${v.plugins} game plugins (.dll files)`} come${v.plugins === 1 ? 's' : ''} as a zip for you to unzip into the game folder: Chrome will not write .dll files.</p>`;
+  return html`<p class="gate deck-verdict ok">Browser Deck can install this.</p>`;
 }
 
 /** Report this mod to the admins: signed-in players only, a form inside a <details>, so it works without JavaScript. */

@@ -37,8 +37,17 @@ export interface DownloadCheck {
     files: number; size: number; kinds: Record<string, number>; runsCode: string[];
     /** From the release check (packages/checks, RednodeContents). */
     rednode?: { only: boolean; packages: RednodePackage[] };
+    /** Whether Browser Deck can install it (packages/checks, BrowserContents). Missing from checks before 2026-12-09. */
+    browser?: BrowserVerdict;
   };
   scan?: { scanner: string; clean: boolean; findings: string[] };
+}
+
+/** Browser Deck can put the download in the game folder, or why it needs EDGEdeck; plugins are .dll files it leaves out. */
+export interface BrowserVerdict {
+  deploys: boolean;
+  needs?: string;
+  plugins: number;
 }
 
 /** A REDnode package in a download, as the release check reads it from its rednode-app.json. */
@@ -85,6 +94,11 @@ export interface Card {
   runsCode: boolean;
   /** The shown release has a file that is REDnode packages only, so REDnode's in-game browser can install it. */
   inGame: boolean;
+  /**
+   * Browser Deck can install a file of the shown release (true), none of them (false: it needs EDGEdeck), or the
+   * release check that recorded it is older than the question (null).
+   */
+  browser: boolean | null;
   /** A new mod whose release is still being checked: it shows, and nothing downloads yet. */
   checking: boolean;
   card: string;
@@ -350,6 +364,8 @@ export class Catalog {
                   WHERE c.mod_id = m.id AND c.version = v.version AND json_array_length(d.value, '$.contents.runsCode') > 0) AS runs_code,
           EXISTS (SELECT 1 FROM site.release_checks c, json_each(c.downloads) d
                   WHERE c.mod_id = m.id AND c.version = v.version AND json_extract(d.value, '$.contents.rednode.only') = 1) AS in_game,
+          (SELECT max(json_extract(d.value, '$.contents.browser.deploys')) FROM site.release_checks c, json_each(c.downloads) d
+                  WHERE c.mod_id = m.id AND c.version = v.version) AS in_browser,
           (SELECT count(*) FROM site.likes l WHERE l.mod_id = m.id) AS likes,
           (SELECT count(*) FROM site.downloads d WHERE d.mod_id = m.id) AS downloads,
           coalesce((SELECT o.adult FROM site.mod_overrides o WHERE o.mod_id = m.id), m.adult) AS adult_now,
@@ -667,6 +683,7 @@ function toCard(r: Row): Card {
     adult: Boolean(r.adult_now ?? r.adult),
     runsCode: Boolean(r.runs_code),
     inGame: Boolean(r.in_game),
+    browser: r.in_browser === null || r.in_browser === undefined ? null : Boolean(r.in_browser),
     checking: Boolean(r.checking),
     card: r.card,
     likes: r.likes ?? 0,

@@ -593,6 +593,9 @@ td small.why { display: block; max-width: 420px; margin-top: 4px; color: var(--s
 }
 
 /* Browser Deck (/deck): drawn by deck.js */
+.gate.deck-verdict { font-size: 15px; }
+.gate.deck-verdict.ok { color: var(--green); }
+.gate.deck-verdict.no { color: var(--soft); border-left: 2px solid var(--red); padding-left: 8px; }
 .deck [hidden] { display: none !important; }
 .deck .pagehead { margin-bottom: 18px; }
 .deck-folder { margin-bottom: 14px; }

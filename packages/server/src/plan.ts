@@ -7,7 +7,7 @@
 // in that release's own requirements, so the choice is repeated until it settles.
 
 import { compareVersions, isModRequirement, isPrerelease, satisfies, type Requirement } from '@edgemodders/edgemods-format';
-import type { RednodePackage, ReleaseFile, ReleaseView } from './catalog.js';
+import type { BrowserVerdict, RednodePackage, ReleaseFile, ReleaseView } from './catalog.js';
 
 export const MAX_DEPTH = 20;
 
@@ -32,6 +32,8 @@ export interface PlanFile {
   download?: string;
   /** The REDnode packages in the file, from its release check; `only` when the file is nothing else. */
   rednode?: { only: boolean; packages: RednodePackage[] };
+  /** Whether Browser Deck can install the file, from its release check; missing when the check is older than that. */
+  browser?: BrowserVerdict;
 }
 
 export interface PlanMod {
@@ -51,6 +53,12 @@ export interface PlanMod {
   wants: { version: string; exact?: boolean; by: string }[];
   /** Every file to install is REDnode packages only, so REDnode's in-game browser can install this mod. */
   inGame: boolean;
+  /**
+   * Whether Browser Deck can install the files to install: deploys when every one can, else the first one's reason
+   * (named, when there are several). Missing when a file's release check is older than that, so the deck finds out
+   * when it downloads them.
+   */
+  browser?: BrowserVerdict;
 }
 
 export interface PlanLink {
@@ -126,15 +134,18 @@ export function resolvePlan(source: PlanSource, request: PlanRequest, download?:
     const release = choice.get(id)!;
     const selected = walk.files.get(id) ?? [];
     const asPlanFile = (f: ReleaseFile): PlanFile => planFile(f, release, id, download);
+    const files = selected.map(asPlanFile);
+    const browser = browserOf(files);
     return {
       id,
       name: nameOf(id),
       version: release.version,
-      files: selected.map(asPlanFile),
+      files,
       offered: release.files.filter((f) => !selected.includes(f)).map(asPlanFile),
       neededBy: [...(walk.neededBy.get(id) ?? [])],
       wants: (walk.constraints.get(id) ?? []).map((c) => ({ version: c.version, ...(c.exact ? { exact: true } : {}), by: c.by })),
-      inGame: selected.length > 0 && selected.every((f) => asPlanFile(f).rednode?.only === true),
+      inGame: files.length > 0 && files.every((f) => f.rednode?.only === true),
+      ...(browser ? { browser } : {}),
     };
   });
   return {
@@ -236,6 +247,7 @@ function planFile(f: ReleaseFile, release: ReleaseView, mod: string, download?: 
   const check = release.check?.downloads.find((d) => d.name === f.name);
   const sha256 = check?.sha256;
   const rednode = check?.contents.rednode;
+  const browser = check?.contents.browser;
   return {
     name: f.name,
     role: f.role,
@@ -244,8 +256,27 @@ function planFile(f: ReleaseFile, release: ReleaseView, mod: string, download?: 
     size: f.size,
     ...(sha256 ? { sha256 } : {}),
     ...(rednode?.packages?.length ? { rednode: { only: Boolean(rednode.only), packages: rednode.packages } } : {}),
+    ...(browser ? { browser: { deploys: Boolean(browser.deploys), ...(browser.needs ? { needs: browser.needs } : {}), plugins: browser.plugins ?? 0 } } : {}),
     ...(download ? { download: download(mod, release.version, f.name) } : {}),
   };
+}
+
+/**
+ * Whether Browser Deck can install a release as it comes, before anything downloads (docs/browser-deck.md, BD3): the
+ * files it installs by default (every required file, the first of each choose-one group). Undefined when a file's
+ * release check is older than the question; the deck then finds out when it downloads the files.
+ */
+export function releaseBrowser(release: ReleaseView): BrowserVerdict | undefined {
+  return browserOf(selectFiles(release.files).map((f) => planFile(f, release, '')));
+}
+
+/** A mod's verdict from its files' (PlanMod.browser), or undefined when any file has none. */
+function browserOf(files: PlanFile[]): BrowserVerdict | undefined {
+  if (!files.length || files.some((f) => !f.browser)) return undefined;
+  const plugins = files.reduce((n, f) => n + f.browser!.plugins, 0);
+  const stuck = files.find((f) => !f.browser!.deploys);
+  if (!stuck) return { deploys: true, plugins };
+  return { deploys: false, needs: files.length > 1 ? `${stuck.name}: ${stuck.browser!.needs}` : stuck.browser!.needs, plugins };
 }
 
 function wanted(c: { version: string; exact?: boolean }): string {

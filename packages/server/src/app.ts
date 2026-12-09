@@ -31,7 +31,7 @@ import { MOD_TABS, modPage, type ModTab } from './pages/mod.js';
 import { publishRoutes } from './publish-routes.js';
 import type { Publishing } from './publish.js';
 import { privacyPage, termsPage } from './pages/legal.js';
-import { resolvePlan } from './plan.js';
+import { releaseBrowser, resolvePlan } from './plan.js';
 import { Registry, toRegistered } from './registry.js';
 import { HIDDEN_WORDS, isReviewReportReason, PROBLEMS, Reviews, type Band, type ModRef, type Problem, type RecentQuery } from './reviews.js';
 import {
@@ -850,7 +850,8 @@ export function createApp(deps: AppDeps): express.Express {
       res.status(404).json({ error: 'not-found' });
       return;
     }
-    res.set('Cache-Control', 'no-cache').json(viewer ? m : forVisitors(m));
+    // browser: whether Browser Deck can install the shown release, null when its check is older than the question.
+    res.set('Cache-Control', 'no-cache').json({ ...(viewer ? m : forVisitors(m)), browser: releaseBrowser(m.shown) ?? null });
   });
 
   // A mod's page for the extension's editor tab: the website's own page without its frame, for the person signed in.
