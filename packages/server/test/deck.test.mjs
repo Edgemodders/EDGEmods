@@ -1,0 +1,191 @@
+// Browser Deck: where files go (deck/place.mjs), the deploy and its undo (deck/deploy.mjs) on a folder in memory,
+// and the site's side: the /deck page, Add to Browser Deck, and a download the page fetches itself.
+import assert from 'node:assert/strict';
+import { after, before, describe, test } from 'node:test';
+import { browserCannotWrite, needsEdgedeck, place } from '../deck/place.mjs';
+import { BACKUPS, deploy, MANIFEST, readManifest, resolve, undo } from '../deck/deploy.mjs';
+import { fakeTenant, signIn, start } from './helpers.mjs';
+
+const to = (paths, name = 'Street Cred', read) => Object.fromEntries(place(paths, name, read).placements.map((p) => [p.from, p.to]));
+
+describe('where files go', () => {
+  test('paths laid out as the game folder stay as they are', () => {
+    assert.deepEqual(to(['archive/pc/mod/a.archive', 'r6/scripts/Street Cred/a.reds', 'r6/tweaks/sc/a.yaml', 'red4ext/plugins/sc/sc.dll', 'Wrapper/archive/pc/mod/b.archive.xl']), {
+      'archive/pc/mod/a.archive': 'archive/pc/mod/a.archive',
+      'r6/scripts/Street Cred/a.reds': 'r6/scripts/Street Cred/a.reds',
+      'r6/tweaks/sc/a.yaml': 'r6/tweaks/sc/a.yaml',
+      'red4ext/plugins/sc/sc.dll': 'red4ext/plugins/sc/sc.dll',
+      'Wrapper/archive/pc/mod/b.archive.xl': 'archive/pc/mod/b.archive.xl',
+    });
+  });
+
+  test('loose files go by their kind, in a folder named for the mod or the folder they came in', () => {
+    assert.deepEqual(to(['a.archive', 'b.archive.xl', 'c.reds', 'Extra/d.reds', 'e.yaml', 'f.asi', 'g.dll']), {
+      'a.archive': 'archive/pc/mod/a.archive',
+      'b.archive.xl': 'archive/pc/mod/b.archive.xl',
+      'c.reds': 'r6/scripts/Street Cred/c.reds',
+      'Extra/d.reds': 'r6/scripts/Extra/d.reds',
+      'e.yaml': 'r6/tweaks/Street Cred/e.yaml',
+      'f.asi': 'bin/x64/plugins/f.asi',
+      'g.dll': 'red4ext/plugins/Street Cred/g.dll',
+    });
+  });
+
+  test('a CET mod and a REDnode package keep their whole folder', () => {
+    assert.deepEqual(to(['MyCet/init.lua', 'MyCet/data/x.json']), {
+      'MyCet/init.lua': 'bin/x64/plugins/cyber_engine_tweaks/mods/MyCet/init.lua',
+      'MyCet/data/x.json': 'bin/x64/plugins/cyber_engine_tweaks/mods/MyCet/data/x.json',
+    });
+    const read = (p) => (p.endsWith('rednode-app.json') ? JSON.stringify({ id: 'test-hud' }) : undefined);
+    assert.deepEqual(to(['pkg/rednode-app.json', 'pkg/index.html'], 'HUD', read), {
+      'pkg/rednode-app.json': 'red4ext/plugins/REDnode/apps/test-hud/rednode-app.json',
+      'pkg/index.html': 'red4ext/plugins/REDnode/apps/test-hud/index.html',
+    });
+  });
+
+  test('readmes are left out; unknown files are listed', () => {
+    const r = place(['readme.txt', 'shot.png', 'thing.bin', 'a.archive'], 'X');
+    assert.deepEqual(r.ignored, ['readme.txt', 'shot.png']);
+    assert.deepEqual(r.unplaced, ['thing.bin']);
+  });
+
+  test('folders of alternatives are a choice, which Browser Deck leaves to EDGEdeck', () => {
+    const r = place(['Option A/a.archive', 'Option B/a.archive'], 'X');
+    assert.deepEqual(r.options, ['Option A', 'Option B']);
+    assert.match(needsEdgedeck(r), /options to choose from/);
+  });
+
+  test('REDmod mods and mods of .dll files only need EDGEdeck; .dll files are the browser\'s limit', () => {
+    assert.match(needsEdgedeck(place(['mods/MyMod/info.json', 'mods/MyMod/archives/a.archive'], 'X')), /REDmod/);
+    assert.match(needsEdgedeck(place(['red4ext/plugins/x/x.dll'], 'X')), /no files the browser can write/);
+    assert.equal(needsEdgedeck(place(['a.archive', 'red4ext/plugins/x/x.dll'], 'X')), undefined);
+    assert.equal(browserCannotWrite('red4ext/plugins/x/X.DLL'), true);
+    assert.equal(browserCannotWrite('bin/x64/plugins/f.asi'), false);
+  });
+});
+
+/** A folder in memory, as the deploy sees the game folder. */
+function memoryFolder(files = {}) {
+  const map = new Map(Object.entries(files).map(([k, v]) => [k, typeof v === 'string' ? new TextEncoder().encode(v) : v]));
+  return {
+    map,
+    async read(p) { return map.get(p); },
+    async write(p, bytes) { map.set(p, bytes); },
+    async remove(p) { map.delete(p); },
+    async exists(p) { return map.has(p); },
+    text(p) { return map.has(p) ? new TextDecoder().decode(map.get(p)) : undefined; },
+  };
+}
+const bytes = (s) => new TextEncoder().encode(s);
+const mod = (id, files) => ({ id, name: id, version: '1.0.0', files: Object.entries(files).map(([t, s]) => ({ to: t, bytes: bytes(s) })) });
+
+describe('deploy and undo', () => {
+  test('writes the files, keeps what was there as a backup, and puts it back on undo', async () => {
+    const folder = memoryFolder({ 'archive/pc/mod/a.archive': 'the player\'s own', 'bin/x64/Cyberpunk2077.exe': 'game' });
+    const mods = [mod('a', { 'archive/pc/mod/a.archive': 'A1', 'r6/scripts/a/a.reds': 'A2' })];
+    const r = await deploy(folder, resolve(mods).files, { mods });
+    assert.equal(r.written, 2);
+    assert.equal(folder.text('archive/pc/mod/a.archive'), 'A1');
+    assert.equal(folder.text(`${BACKUPS}/archive/pc/mod/a.archive`), 'the player\'s own');
+    const m = await readManifest(folder);
+    assert.equal(m.manager, 'Browser Deck');
+    assert.deepEqual(m.files.map((f) => f.path), ['archive/pc/mod/a.archive', 'r6/scripts/a/a.reds']);
+    assert.deepEqual(m.mods, [{ id: 'a', version: '1.0.0', name: 'a' }]);
+
+    const again = await deploy(folder, resolve(mods).files, { mods });
+    assert.deepEqual([again.written, again.removed, again.same], [0, 0, 2], 'nothing to do the second time');
+
+    await undo(folder);
+    assert.equal(folder.text('archive/pc/mod/a.archive'), 'the player\'s own');
+    assert.equal(folder.text('r6/scripts/a/a.reds'), undefined);
+    assert.equal(folder.text(MANIFEST), undefined);
+    assert.equal(folder.text(`${BACKUPS}/archive/pc/mod/a.archive`), undefined);
+    assert.equal(folder.text('bin/x64/Cyberpunk2077.exe'), 'game', 'never touches what it did not write');
+  });
+
+  test('a mod turned off comes out; a file changed since is left in place', async () => {
+    const folder = memoryFolder();
+    const a = mod('a', { 'r6/scripts/a/a.reds': 'A' });
+    const b = mod('b', { 'r6/scripts/b/b.reds': 'B', 'r6/scripts/b/c.reds': 'C' });
+    await deploy(folder, resolve([a, b]).files, { mods: [a, b] });
+    folder.map.set('r6/scripts/b/c.reds', bytes('edited by the player'));
+    const r = await deploy(folder, resolve([a]).files, { mods: [a] });
+    assert.equal(r.removed, 2);
+    assert.equal(folder.text('r6/scripts/b/b.reds'), undefined);
+    assert.equal(folder.text('r6/scripts/b/c.reds'), 'edited by the player');
+    assert.match(r.problems[0], /changed since it was deployed/);
+    assert.deepEqual((await readManifest(folder)).mods.map((m) => m.id), ['a']);
+  });
+
+  test('the higher mod wins a file both ship', () => {
+    const { files, conflicts } = resolve([mod('top', { 'archive/pc/mod/x.archive': 'T' }), mod('low', { 'Archive/PC/mod/x.archive': 'L', 'archive/pc/mod/y.archive': 'Y' })]);
+    assert.deepEqual(files.map((f) => [f.path, f.mod]), [['archive/pc/mod/x.archive', 'top'], ['archive/pc/mod/y.archive', 'low']]);
+    assert.deepEqual(conflicts, [{ path: 'Archive/PC/mod/x.archive', winner: 'top', loser: 'low' }]);
+  });
+
+  test('a write that fails stops the deploy, and the manifest says what got in', async () => {
+    const folder = memoryFolder();
+    const write = folder.write;
+    folder.write = async (p, b) => {
+      if (p.endsWith('b.reds')) throw new Error('the game is running');
+      return write(p, b);
+    };
+    const m = mod('a', { 'r6/scripts/a/a.reds': 'A', 'r6/scripts/a/b.reds': 'B' });
+    await assert.rejects(deploy(folder, resolve([m]).files, { mods: [m] }), /Could not write r6\/scripts\/a\/b\.reds: the game is running/);
+    assert.deepEqual((await readManifest(folder)).files.map((f) => f.path), ['r6/scripts/a/a.reds']);
+  });
+
+  test('a manifest that is not Browser Deck\'s is refused', async () => {
+    await assert.rejects(readManifest(memoryFolder({ [MANIFEST]: '{"files":[]}' })), /not Browser Deck's/);
+  });
+});
+
+describe('Browser Deck on the site', () => {
+  let t;
+  let tenant;
+  let served = { url: 'https://release-assets.githubusercontent.com/x', body: 'zip bytes' };
+  const asked = [];
+  before(async () => {
+    tenant = fakeTenant();
+    t = await start({
+      tenant,
+      githubFetch: async (url, init) => {
+        asked.push({ url, redirect: init?.redirect });
+        return { ok: true, status: 200, url: served.url, headers: new Headers({ 'content-length': String(served.body.length) }), body: new Response(served.body).body };
+      },
+    });
+  });
+  after(() => t.close());
+
+  test('/deck is a page of the site, in the main menu, with its script', async () => {
+    const page = await t.text('/deck');
+    assert.match(page, /<title>Browser Deck · EDGEmods<\/title>/);
+    assert.match(page, /<a href="\/deck" aria-current="page">Browser Deck<\/a>/);
+    assert.match(page, /<script src="\/assets\/deck\.js\?v=[0-9a-f]+" defer><\/script>/);
+    assert.match(page, /<h1>Browser <span>Deck<\/span><\/h1>/);
+    assert.match(page, /id="deck-folder"/);
+    assert.doesNotMatch(page, /<script>/, 'no inline script');
+    assert.equal((await t.get('/assets/deck.js')).status, 200);
+  });
+
+  test('a mod page offers Add to Browser Deck to people signed in', async () => {
+    const { cookie } = await signIn(t, tenant, { sub: 'google-oauth2|70', name: 'P', email: 'p70@example.com', email_verified: true }, { method: 'google', username: 'player70' });
+    const page = await (await t.get('/mods/street-cred', { headers: { cookie } })).text();
+    assert.match(page, /<a class="btn" href="\/deck\?add=street-cred"[^>]*>.*Add to Browser Deck<\/a>/s);
+  });
+
+  test('a download the page fetches itself comes from this site; a click still goes to GitHub', async () => {
+    const { cookie } = await signIn(t, tenant, { sub: 'google-oauth2|71', name: 'P', email: 'p71@example.com', email_verified: true }, { method: 'google', username: 'player71' });
+    const path = '/download/street-cred/1.0.0/street-cred-1.0.0.zip';
+    const fetched = await t.get(path, { headers: { cookie, 'x-browser-deck': '1' } });
+    assert.equal(fetched.status, 200);
+    assert.equal(await fetched.text(), 'zip bytes');
+    assert.deepEqual(asked.at(-1), { url: 'https://github.com/bob/street-cred/releases/download/v1.0.0/street-cred-1.0.0.zip', redirect: 'follow' });
+    const clicked = await t.get(path, { headers: { cookie } });
+    assert.equal(clicked.status, 302);
+
+    served = { url: 'https://evil.test/x', body: 'no' };
+    const refused = await t.get(path, { headers: { cookie, 'x-browser-deck': '1' } });
+    assert.equal(refused.status, 502);
+  });
+});

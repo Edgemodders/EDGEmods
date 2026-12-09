@@ -1,5 +1,5 @@
-// How a download is served (docs/design.md, "Subscriptions and download speed"). The service never handles a file's
-// bytes. On a PC, and later for subscribers, the browser is sent to the file on GitHub. On the live server, the
+// How a download is served (docs/design.md, "Subscriptions and download speed"). The service does not handle a
+// file's bytes, except for Browser Deck on a PC (fetchFromGitHub). On a PC, and later for subscribers, the browser is sent to the file on GitHub. On the live server, the
 // service asks GitHub for the file's short-lived signed address and hands it to nginx with X-Accel-Redirect; nginx
 // fetches it and passes it on at the free speed (deploy/nginx/edgemods-downloads.conf). nginx does not follow
 // redirects, which is why the service asks for the signed address first.
@@ -27,6 +27,20 @@ export type Serve =
 /** GitHub's own download address for a release file. */
 export function githubUrl(f: DownloadFile): string {
   return f.url ?? `https://github.com/${f.repo}/releases/download/${encodeURIComponent(f.tag)}/${encodeURIComponent(f.name)}`;
+}
+
+/**
+ * Browser Deck (docs/browser-deck.md) fetches a file from its page, and the page may fetch from this site only
+ * (connect-src 'self'), so a redirect to GitHub cannot reach it. In redirect mode (a PC) the service fetches the
+ * file from GitHub and passes it on, keeping nothing; on the live server nginx already serves it from this site.
+ * Only GitHub's hosts are followed.
+ */
+export async function fetchFromGitHub(location: string, fetchFn: Fetch = fetch): Promise<Response> {
+  const res = await fetchFn(location, { headers: { 'user-agent': 'EDGEmods' }, redirect: 'follow', signal: AbortSignal.timeout(15 * 60_000) });
+  const host = res.url ? new URL(res.url).hostname : 'github.com';
+  if (host !== 'github.com' && !FILE_HOSTS.includes(host)) throw new Error(`GitHub sent the file from an unexpected host: ${host}`);
+  if (!res.ok || !res.body) throw new Error(`GitHub answered ${res.status}`);
+  return res;
 }
 
 export async function serveDownload(config: DownloadConfig, f: DownloadFile, fetchFn: Fetch = fetch): Promise<Serve> {

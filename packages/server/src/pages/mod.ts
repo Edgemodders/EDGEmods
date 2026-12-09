@@ -60,7 +60,8 @@ export function modPage(ctx: PageContext, catalog: Catalog, m: ModView, tab: Mod
               ? html`<a class="btn go" href="${managerLink(m.id, shown.version)}" title="Installs it with its requirements through EDGEdeck">${ICON.box} Install</a>`
               : html`<a class="btn go" href="${managerLink(m.id, shown.version)}" title="Opens your mod manager: EDGEdeck, or another that supports EDGEmods links">${ICON.box} Mod manager</a>`}
                  <a class="btn" href="${manualHref(m, shown)}">${ICON.down} Manual download</a>
-                 <p class="gate">${ctx.embed ? 'Install brings its requirements along and puts them all in your EDGEdeck library.' : 'Mod manager installs it with its requirements in EDGEdeck, or another mod manager that supports EDGEmods links. Nothing opens? Use Manual download.'}</p>
+                 ${ctx.embed ? '' : html`<a class="btn" href="/deck?add=${encodeURIComponent(m.id)}" title="Browser Deck puts mods in your game folder from this browser, with nothing to install">${ICON.box} Add to Browser Deck</a>`}
+                 <p class="gate">${ctx.embed ? 'Install brings its requirements along and puts them all in your EDGEdeck library.' : 'Mod manager installs it with its requirements in EDGEdeck, or another mod manager that supports EDGEmods links. Nothing opens? Use Manual download. No mod manager? Browser Deck installs from this browser.'}</p>
                  ${likeButton(ctx, m.id, m.likes, ' wide')}`
           : html`<a class="btn go" href="${signInHref(ctx)}">${ICON.lock} Sign in to download</a>
                  ${likeButton(ctx, m.id, m.likes, ' wide')}

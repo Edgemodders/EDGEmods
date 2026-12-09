@@ -2,16 +2,17 @@
 // engines and link previews read them as they are); a little JavaScript in /assets/site.js improves them.
 
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { createWriteStream, readFileSync, rmSync } from 'node:fs';
+import { createWriteStream, existsSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
+import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { isVersion } from '@edgemodders/edgemods-format';
 import { Accounts, methodOf, safeReturn, sameOrigin, signedInFrom } from './accounts.js';
 import { CONNECTIONS, type Fetch, type Method } from './auth0.js';
-import { serveDownload } from './downloads.js';
+import { fetchFromGitHub, serveDownload } from './downloads.js';
 import { ADMIN_NOTES, ADMIN_TABS, adminPage, type AdminNote, type AdminTab } from './pages/admin.js';
 import { githubRepo, githubUser } from './github-lookup.js';
 import { REPORT_REASONS, type ReportReason, type User } from './site-store.js';
@@ -22,6 +23,7 @@ import { html, type Html } from './html.js';
 import type { ImageCache } from './images.js';
 import { ACCOUNT_TABS, accountPage, deletedPage, NOTES, signInPage, welcomePage, type AccountTab, type Note } from './pages/account.js';
 import { browsePage, defaultSort, homePage } from './pages/browse.js';
+import { deckPage } from './pages/deck.js';
 import { message, type PageContext, type Viewer } from './pages/layout.js';
 import { MOD_TABS, modPage, type ModTab } from './pages/mod.js';
 import { publishRoutes } from './publish-routes.js';
@@ -87,6 +89,8 @@ export function createApp(deps: AppDeps): express.Express {
     .update(readFileSync(join(PUBLIC, 'site.css')))
     .update(readFileSync(join(PUBLIC, 'site.js')))
     .update(readFileSync(join(PUBLIC, 'publish.js')))
+    // Built by build-editor.mjs; missing only before the first build.
+    .update(existsSync(join(PUBLIC, 'deck.js')) ? readFileSync(join(PUBLIC, 'deck.js')) : '')
     .digest('hex')
     .slice(0, 10);
 
@@ -170,6 +174,7 @@ export function createApp(deps: AppDeps): express.Express {
     send(res, browsePage(ctxOf(req, query.q), query, catalog.search(query)));
   });
 
+  app.get('/deck', (req, res) => send(res, deckPage(ctxOf(req))));
   app.get('/privacy', (req, res) => send(res, privacyPage(ctxOf(req))));
   app.get('/terms', (req, res) => send(res, termsPage(ctxOf(req))));
 
@@ -739,6 +744,21 @@ export function createApp(deps: AppDeps): express.Express {
     // HEAD asks about the file without fetching it, so it does not count.
     if (req.method === 'GET') site.recordDownload(user.id, m.id, release.version, file.name);
     if (served.kind === 'redirect') {
+      // Browser Deck's page fetches the file itself and may only fetch from this site: pass it on (downloads.ts).
+      // It says so with its own header, which another site's page cannot send here (no CORS for it).
+      if (!accounts.viaToken(req) && req.get('x-browser-deck') === '1') {
+        try {
+          const up = await fetchFromGitHub(served.location, deps.githubFetch);
+          const length = up.headers.get('content-length');
+          res.set({ 'Content-Type': 'application/octet-stream', ...(length ? { 'Content-Length': length } : {}) });
+          await pipeline(Readable.fromWeb(up.body as import('node:stream/web').ReadableStream), res);
+        } catch (err) {
+          console.error(`download ${m.id} ${release.version} ${file.name} for Browser Deck: ${err instanceof Error ? err.message : err}`);
+          if (res.headersSent) res.destroy();
+          else res.status(502).json({ error: 'github' });
+        }
+        return;
+      }
       res.redirect(302, served.location);
       return;
     }

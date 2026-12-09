@@ -1,0 +1,613 @@
+// Browser Deck, the page at /deck (docs/browser-deck.md). Bundled by build-editor.mjs into public/deck.js.
+// Everything from the site (mod names, summaries) is drawn with textContent, never as HTML.
+import { strFromU8, unzipSync, zipSync } from 'fflate';
+import { browserCannotWrite, needsEdgedeck, place } from './place.mjs';
+import { deploy, KEEP, readManifest, resolve, sha256, undo } from './deploy.mjs';
+
+const root = document.getElementById('deck');
+if (root) start(root);
+
+function start(root) {
+  const KEY = 'edgemods.deck.v1';
+  const CACHE = 'browser-deck-v1';
+  const keep = new Set([...KEEP].map((s) => s.toLowerCase()));
+  const can = 'showDirectoryPicker' in window;
+  const $ = (id) => document.getElementById(id);
+  const els = {
+    support: $('deck-support'), folder: $('deck-folder'), q: $('deck-q'), results: $('deck-results'), deploy: $('deck-deploy'),
+    undo: $('deck-undo'), progress: $('deck-progress'), note: $('deck-note'), list: $('deck-list'), empty: $('deck-empty'),
+    frameworks: $('deck-frameworks'), cache: $('deck-cache'), dialog: $('deck-dialog'),
+  };
+
+  /** @type {{ mods: { id: string, name: string, version: string, on: boolean, requires: string[], links: { name: string, url: string }[], size: number, needs?: string, latest?: string }[] }} */
+  let deck = loadDeck();
+  let me = { signedIn: false };
+  /** @type {{ handle: FileSystemDirectoryHandle, granted: boolean, game?: boolean, others?: string[] } | undefined} */
+  let folder;
+  let manifest;
+  let busy = false;
+
+  // ---- storage ----
+  function loadDeck() {
+    try {
+      const d = JSON.parse(localStorage.getItem(KEY) ?? '');
+      if (d && Array.isArray(d.mods)) return d;
+    } catch { /* none yet, or storage is off */ }
+    return { mods: [] };
+  }
+  function saveDeck() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(deck));
+    } catch { /* storage off: the deck lasts this visit */ }
+  }
+  function idb() {
+    return new Promise((resolve, reject) => {
+      const r = indexedDB.open('browser-deck', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    });
+  }
+  async function kv(key, value) {
+    const db = await idb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('kv', value === undefined ? 'readonly' : 'readwrite');
+      const r = value === undefined ? tx.objectStore('kv').get(key) : tx.objectStore('kv').put(value, key);
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    });
+  }
+
+  // ---- the game folder ----
+  function wrap(dir) {
+    const base = (p) => p.slice(p.lastIndexOf('/') + 1);
+    const parentOf = async (path, create) => {
+      let d = dir;
+      for (const part of path.split('/').slice(0, -1)) d = await d.getDirectoryHandle(part, { create });
+      return d;
+    };
+    return {
+      async read(path) {
+        try {
+          const file = await (await (await parentOf(path, false)).getFileHandle(base(path))).getFile();
+          return new Uint8Array(await file.arrayBuffer());
+        } catch (err) {
+          if (err?.name === 'NotFoundError' || err?.name === 'TypeMismatchError') return undefined;
+          throw err;
+        }
+      },
+      async write(path, bytes) {
+        const handle = await (await parentOf(path, true)).getFileHandle(base(path), { create: true });
+        const w = await handle.createWritable();
+        await w.write(bytes);
+        await w.close();
+      },
+      async remove(path) {
+        const parts = path.split('/');
+        const name = parts.pop();
+        const dirs = [dir];
+        for (const p of parts) dirs.push(await dirs[dirs.length - 1].getDirectoryHandle(p));
+        await dirs[dirs.length - 1].removeEntry(name);
+        // Folders the deck emptied go too, not the game's own. A folder holding a hidden .dll refuses, and stays.
+        for (let i = parts.length; i > 0; i--) {
+          if (keep.has(parts.slice(0, i).join('/').toLowerCase())) break;
+          try {
+            await dirs[i - 1].removeEntry(parts[i - 1]);
+          } catch {
+            break;
+          }
+        }
+      },
+      async exists(path) {
+        try {
+          await (await parentOf(path, false)).getFileHandle(base(path));
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      async isDir(path) {
+        try {
+          let d = dir;
+          for (const part of path.split('/')) d = await d.getDirectoryHandle(part);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+    };
+  }
+
+  async function connect(handle) {
+    const granted = (await handle.queryPermission({ mode: 'readwrite' })) === 'granted';
+    folder = { handle, granted };
+    if (granted) await look();
+    render();
+  }
+  async function look() {
+    const f = wrap(folder.handle);
+    folder.game = await f.exists('bin/x64/Cyberpunk2077.exe');
+    folder.others = [];
+    if (await f.exists('edgedeck.deployment.json')) folder.others.push('EDGEdeck');
+    if ((await f.exists('vortex.deployment.json')) || (await f.exists('archive/pc/mod/vortex.deployment.json'))) folder.others.push('Vortex');
+    try {
+      manifest = await readManifest(f);
+    } catch (err) {
+      manifest = undefined;
+      say(`${err.message}. Browser Deck will not touch this folder's files until that file is moved away.`, 'warn');
+    }
+    folder.frameworks = [];
+    for (const [name, path, kind] of FRAMEWORKS) folder.frameworks.push({ name, found: kind === 'dir' ? await f.isDir(path) : await f.exists(path) });
+  }
+  const FRAMEWORKS = [
+    ['RED4ext', 'red4ext', 'dir'],
+    ['Cyber Engine Tweaks', 'bin/x64/plugins/cyber_engine_tweaks', 'dir'],
+    ['redscript', 'engine/tools/scc.exe', 'file'],
+    ['ArchiveXL', 'red4ext/plugins/ArchiveXL', 'dir'],
+    ['TweakXL', 'red4ext/plugins/TweakXL', 'dir'],
+    ['Codeware', 'red4ext/plugins/Codeware', 'dir'],
+  ];
+
+  async function pick() {
+    try {
+      const handle = await window.showDirectoryPicker({ id: 'cyberpunk', mode: 'readwrite' });
+      await kv('folder', handle).catch(() => {});
+      manifest = undefined;
+      await connect(handle);
+    } catch (err) {
+      if (err?.name !== 'AbortError') say(`Chrome would not open that folder: ${err?.message ?? err}. Folders under Program Files need EDGEdeck.`, 'warn');
+    }
+  }
+  async function reconnect() {
+    if ((await folder.handle.requestPermission({ mode: 'readwrite' })) === 'granted') {
+      folder.granted = true;
+      await look();
+    }
+    render();
+  }
+
+  // ---- the site ----
+  async function getJSON(url) {
+    const res = await fetch(url, { headers: { accept: 'application/json' }, credentials: 'same-origin' });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok && !(body && body.mods)) throw new Error(body?.error === 'not-found' ? 'EDGEmods has no such mod' : `The site answered ${res.status}`);
+    return body;
+  }
+
+  async function addMod(id) {
+    if (deck.mods.some((m) => m.id === id)) {
+      say('That mod is already in your deck.');
+      return;
+    }
+    let plan;
+    try {
+      plan = await getJSON(`/api/v1/mods/${encodeURIComponent(id)}/install-plan`);
+    } catch (err) {
+      say(`Could not add it: ${err.message}.`, 'warn');
+      return;
+    }
+    const picked = plan.mods.find((m) => m.id === id);
+    if (!picked) {
+      say(`Could not add it: ${plan.problems?.[0] ?? 'EDGEmods has no release of it to add'}.`, 'warn');
+      return;
+    }
+    const entryOf = (m) => ({
+      id: m.id, name: m.name, version: m.version, on: false,
+      requires: plan.mods.filter((r) => r.neededBy.includes(m.id)).map((r) => r.id),
+      links: m.id === id ? plan.links.map((l) => ({ name: l.name, url: l.url })) : [],
+      size: m.files.reduce((n, f) => n + f.size, 0),
+    });
+    deck.mods.unshift(entryOf(picked));
+    const missing = plan.mods.filter((m) => m.id !== id && !deck.mods.some((d) => d.id === m.id));
+    saveDeck();
+    render();
+    if (missing.length && await ask(`${picked.name} needs ${missing.length === 1 ? 'another mod' : `${missing.length} more mods`}`,
+      [`${missing.map((m) => m.name).join(', ')}. Add ${missing.length === 1 ? 'it' : 'them'} to your deck too?`, 'Added mods start off. Turning a mod on turns on what it needs.'], 'Add them')) {
+      deck.mods.splice(1, 0, ...missing.map(entryOf));
+      saveDeck();
+    }
+    say(`${picked.name} is in your deck, off. Turn it on, then Deploy.`);
+    render();
+  }
+
+  async function checkUpdates() {
+    for (const m of deck.mods) {
+      try {
+        const mod = await getJSON(`/api/v1/mods/${encodeURIComponent(m.id)}`);
+        m.latest = mod.version && mod.version !== m.version ? mod.version : undefined;
+      } catch { /* gone from EDGEmods, or the network: leave it */ }
+    }
+    saveDeck();
+    render();
+  }
+
+  // ---- search ----
+  let searchTimer;
+  let searchFor = '';
+  els.q.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(search, 200);
+  });
+  els.q.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') hideResults();
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      els.results.querySelector('button:not([disabled])')?.click();
+    }
+  });
+  document.addEventListener('click', (e) => {
+    if (!els.results.contains(e.target) && e.target !== els.q) hideResults();
+  });
+  function hideResults() {
+    els.results.hidden = true;
+  }
+  async function search() {
+    const q = els.q.value.trim();
+    searchFor = q;
+    if (!q) return hideResults();
+    let found;
+    try {
+      found = await getJSON(`/api/v1/mods?q=${encodeURIComponent(q)}`);
+    } catch {
+      return;
+    }
+    if (searchFor !== q) return;
+    els.results.replaceChildren();
+    const cards = (found.cards ?? []).slice(0, 8);
+    if (!cards.length) els.results.append(el('li', { class: 'none' }, 'No mods match.'));
+    for (const c of cards) {
+      const inDeck = deck.mods.some((m) => m.id === c.id);
+      const add = el('button', { type: 'button', class: 'btn sm', ...(inDeck ? { disabled: '' } : {}) }, inDeck ? 'In your deck' : 'Add');
+      add.addEventListener('click', () => {
+        hideResults();
+        els.q.value = '';
+        addMod(c.id);
+      });
+      els.results.append(el('li', {},
+        el('div', {}, el('b', {}, c.name), el('span', { class: 'dim' }, ` v${c.version} · ${c.author}`), el('p', {}, c.summary)),
+        c.checking ? el('span', { class: 'dim' }, 'Being checked') : add));
+    }
+    els.results.hidden = false;
+  }
+
+  // ---- deploy ----
+  async function downloadFile(file) {
+    const key = `/__browser-deck/${file.sha256 ?? encodeURIComponent(file.download)}`;
+    const cache = await caches.open(CACHE).catch(() => undefined);
+    const hit = await cache?.match(key);
+    if (hit) return new Uint8Array(await hit.arrayBuffer());
+    // The site's own address, whatever host the plan names: the page fetches only from its own site.
+    const res = await fetch(new URL(file.download).pathname, { credentials: 'same-origin', headers: { 'x-browser-deck': '1' } });
+    if (!res.ok) throw new Error(`${file.name} did not download (the site answered ${res.status})`);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (file.sha256 && (await sha256(bytes)) !== file.sha256) throw new Error(`${file.name} is not the file EDGEmods checked, so it was not used`);
+    await cache?.put(key, new Response(bytes, { headers: { 'x-size': String(bytes.byteLength) } })).catch(() => {});
+    return bytes;
+  }
+  async function isCached(file) {
+    const cache = await caches.open(CACHE).catch(() => undefined);
+    return Boolean(await cache?.match(`/__browser-deck/${file.sha256 ?? encodeURIComponent(file.download)}`));
+  }
+
+  /** A mod's files from its downloads: where each goes, what the browser cannot write, or why it needs EDGEdeck. */
+  function prepare(m, downloads) {
+    const entries = {};
+    for (const { file, bytes } of downloads) {
+      if (/\.zip$/i.test(file.name)) {
+        for (const [path, data] of Object.entries(unzipSync(bytes))) if (!path.endsWith('/')) entries[path.replace(/\\/g, '/')] = data;
+      } else if (/\.(7z|rar)$/i.test(file.name)) {
+        return { needs: `${file.name} is not a zip, and Browser Deck unpacks zips only` };
+      } else {
+        entries[file.name] = bytes;
+      }
+    }
+    const result = place(Object.keys(entries), m.name, (p) => strFromU8(entries[p]));
+    const needs = needsEdgedeck(result);
+    if (needs) return { needs };
+    const files = [];
+    const leftovers = [];
+    for (const p of result.placements) (browserCannotWrite(p.to) ? leftovers : files).push({ to: p.to, bytes: entries[p.from] });
+    return { files, leftovers, unplaced: result.unplaced };
+  }
+
+  async function runDeploy() {
+    if (busy || !folder?.granted || !manifest) return;
+    if (!me.signedIn) {
+      await ask('Sign in to deploy', ['Downloads need an EDGEmods account, like every download on the site.'], 'Sign in', '/signin?return=%2Fdeck');
+      return;
+    }
+    const on = deck.mods.filter((m) => m.on && !m.needs);
+    const deployed = new Map(manifest.mods.map((m) => [m.id, m.version]));
+    const coming = on.filter((m) => deployed.get(m.id) !== m.version);
+    const going = manifest.mods.filter((d) => !on.some((m) => m.id === d.id));
+    busy = true;
+    render();
+    try {
+      progress('Asking EDGEmods for the files…');
+      const plans = [];
+      for (const m of on) {
+        const plan = await getJSON(`/api/v1/mods/${encodeURIComponent(m.id)}/install-plan?version=${encodeURIComponent(m.version)}`);
+        const pm = plan.mods.find((x) => x.id === m.id);
+        if (!pm || pm.files.some((f) => !f.download)) throw new Error(`${m.name} ${m.version} has nothing to download yet${plan.problems?.length ? `: ${plan.problems[0]}` : ''}`);
+        plans.push({ m, files: pm.files });
+      }
+      let toDownload = 0;
+      for (const p of plans) for (const f of p.files) if (!(await isCached(f))) toDownload += f.size;
+      progress();
+      const lines = [];
+      const sentence = [`${coming.length} ${coming.length === 1 ? 'mod' : 'mods'} in`, `${going.length} out`, toDownload ? `${size(toDownload)} to download` : 'nothing to download'].join(', ');
+      lines.push(`${sentence}.`);
+      if (!coming.length && !going.length) lines.push('Every mod that is on is in the game already; Deploy checks its files again.');
+      if (!manifest.files.length && folder.others?.length) lines.push(`${folder.others.join(' and ')} also ${folder.others.length > 1 ? 'manage' : 'manages'} mods in this folder. Two managers in one folder can undo each other's work.`);
+      if (!(await ask('Deploy', lines, 'Deploy'))) return;
+
+      const prepared = [];
+      const leftovers = [];
+      const notes = [];
+      let i = 0;
+      for (const { m, files } of plans) {
+        const downloads = [];
+        for (const file of files) {
+          progress(`Downloading ${m.name}: ${file.name} (${size(file.size)})`, ++i / (plans.length * 2));
+          downloads.push({ file, bytes: await downloadFile(file) });
+        }
+        const p = prepare(m, downloads);
+        if (p.needs) {
+          m.needs = p.needs;
+          notes.push(`${m.name} needs EDGEdeck: ${p.needs}. It stays in your deck and is not deployed.`);
+          continue;
+        }
+        if (p.leftovers.length) leftovers.push({ m, files: p.leftovers });
+        if (p.unplaced.length) notes.push(`${m.name}: ${p.unplaced.length} ${p.unplaced.length === 1 ? 'file has' : 'files have'} no place in the game and ${p.unplaced.length === 1 ? 'was' : 'were'} left out.`);
+        prepared.push({ id: m.id, name: m.name, version: m.version, files: p.files });
+      }
+      saveDeck();
+      const { files, conflicts } = resolve(prepared);
+      const result = await deploy(wrap(folder.handle), files, {
+        mods: prepared,
+        onStep: (done, total, path) => progress(`Writing ${path}`, 0.5 + (done / Math.max(total, 1)) / 2),
+      });
+      manifest = result.manifest;
+      const lost = new Map();
+      for (const c of conflicts) lost.set(`${c.winner}>${c.loser}`, (lost.get(`${c.winner}>${c.loser}`) ?? 0) + 1);
+      for (const [pair, n] of lost) {
+        const [w, l] = pair.split('>').map((id) => deck.mods.find((m) => m.id === id)?.name ?? id);
+        notes.push(`${w} wins over ${l} for ${n} ${n === 1 ? 'file' : 'files'}: it is higher in the list.`);
+      }
+      progress();
+      say(`Deployed: ${result.written} ${result.written === 1 ? 'file' : 'files'} written, ${result.removed} removed${result.same ? `, ${result.same} already in place` : ''}.`, 'ok', [...notes, ...result.problems]);
+      if (leftovers.length) offerLeftovers(leftovers);
+    } catch (err) {
+      progress();
+      if (err.manifest) manifest = err.manifest;
+      say(`Deploy stopped: ${err.message}. The manifest says what is in the game now.`, 'warn', err.problems ?? []);
+    } finally {
+      busy = false;
+      await look().catch(() => {});
+      render();
+    }
+  }
+
+  function offerLeftovers(leftovers) {
+    const zipped = zipSync(Object.fromEntries(leftovers.flatMap(({ files }) => files.map((f) => [f.to, f.bytes]))));
+    const a = el('a', { class: 'btn sm', download: 'game-plugins.zip', href: URL.createObjectURL(new Blob([zipped], { type: 'application/zip' })) }, 'Download the game plugins (zip)');
+    const names = leftovers.map(({ m }) => m.name).join(', ');
+    els.note.append(el('div', { class: 'deck-left' },
+      el('p', {}, `Chrome will not write .dll files, so ${names} ${leftovers.length === 1 ? 'has' : 'have'} game plugins left for you. Unzip this into the game folder. Browser Deck cannot remove them later: delete them by hand, or use EDGEdeck.`),
+      a));
+  }
+
+  async function runUndo() {
+    if (busy || !folder?.granted || !manifest?.files.length) return;
+    if (!(await ask('Undo deploy', [`Takes out every file Browser Deck put in the game (${manifest.files.length}) and puts back what it replaced. Your deck stays as it is.`], 'Undo deploy'))) return;
+    busy = true;
+    render();
+    try {
+      const result = await undo(wrap(folder.handle), { onStep: (done, total, path) => progress(`Removing ${path}`, done / total) });
+      say(`Undone: ${result.removed} ${result.removed === 1 ? 'file' : 'files'} taken out.`, 'ok', result.problems);
+    } catch (err) {
+      say(`Undo stopped: ${err.message}.`, 'warn');
+    } finally {
+      busy = false;
+      progress();
+      await look().catch(() => {});
+      render();
+    }
+  }
+
+  // ---- drawing ----
+  function el(tag, attrs = {}, ...children) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    for (const c of children) if (c !== undefined && c !== null && c !== false) e.append(c);
+    return e;
+  }
+  function size(n) {
+    if (n >= 1024 * 1024 * 1024) return `${(n / 1024 / 1024 / 1024).toFixed(1)} GB`;
+    if (n >= 1024 * 1024) return `${(n / 1024 / 1024).toFixed(n >= 100 * 1024 * 1024 ? 0 : 1)} MB`;
+    return `${Math.max(1, Math.round(n / 1024))} KB`;
+  }
+  function say(text, kind = '', lines = []) {
+    els.note.replaceChildren(el('p', { class: kind }, text), ...(lines.length ? [el('ul', {}, ...lines.map((l) => el('li', {}, l)))] : []));
+    els.note.hidden = false;
+  }
+  function progress(text, part) {
+    els.progress.hidden = !text;
+    if (!text) return;
+    els.progress.replaceChildren(el('span', {}, text), el('progress', part === undefined ? {} : { max: '1', value: String(part) }));
+  }
+  function ask(title, lines, ok, href) {
+    const d = els.dialog;
+    d.replaceChildren(el('form', { method: 'dialog' },
+      el('h2', {}, title), ...lines.map((l) => el('p', {}, l)),
+      el('div', { class: 'actions' },
+        href ? el('a', { class: 'btn go', href }, ok) : el('button', { class: 'btn go', value: 'ok' }, ok),
+        el('button', { class: 'btn', value: 'cancel' }, 'Cancel'))));
+    d.showModal();
+    return new Promise((resolve) => d.addEventListener('close', () => resolve(d.returnValue === 'ok'), { once: true }));
+  }
+
+  function statusOf(m) {
+    const deployed = manifest?.mods.find((d) => d.id === m.id);
+    if (m.needs) return ['Needs EDGEdeck', 'warn', m.needs];
+    if (!m.on) return deployed ? ['Comes out at the next deploy', 'soon'] : ['Off', 'off'];
+    if (!deployed) return ['Not deployed yet', 'soon'];
+    if (deployed.version !== m.version) return [`${deployed.version} in the game, ${m.version} at the next deploy`, 'soon'];
+    return ['In the game', 'ok'];
+  }
+
+  function turn(m, on) {
+    m.on = on;
+    const added = [];
+    const absent = [];
+    if (on) {
+      const walk = (x) => {
+        for (const id of x.requires) {
+          const r = deck.mods.find((d) => d.id === id);
+          if (!r) absent.push(id);
+          else if (!r.on) {
+            r.on = true;
+            added.push(r.name);
+            walk(r);
+          }
+        }
+      };
+      walk(m);
+    }
+    saveDeck();
+    if (added.length) say(`${m.name} needs ${added.join(', ')}, so ${added.length === 1 ? 'it is' : 'they are'} on too.`);
+    if (absent.length) say(`${m.name} needs ${absent.join(', ')}, which ${absent.length === 1 ? 'is' : 'are'} not in your deck.`, 'warn');
+    render();
+  }
+
+  function render() {
+    // The folder
+    els.folder.replaceChildren();
+    if (!can) {
+      els.folder.append(el('p', {}, window.isSecureContext
+        ? 'Browser Deck writes to your game folder with a feature only Chrome and Edge have on a computer. You can build your deck here; open this page in Chrome or Edge to deploy it.'
+        : 'Browser Deck can write to your game folder only from a secure address: https, or http://localhost on this PC. You can build your deck here.'));
+    } else if (!folder) {
+      const b = el('button', { type: 'button', class: 'btn go' }, 'Pick your game folder');
+      b.addEventListener('click', pick);
+      els.folder.append(el('div', { class: 'deck-folder-row' }, b,
+        el('p', {}, 'The folder with bin, archive and r6 in it, such as Steam\'s …\\steamapps\\common\\Cyberpunk 2077. Chrome asks whether EDGEmods may edit it. Folders under Program Files cannot be used: EDGEdeck can.')));
+    } else if (!folder.granted) {
+      const b = el('button', { type: 'button', class: 'btn go' }, `Reconnect ${folder.handle.name}`);
+      b.addEventListener('click', reconnect);
+      const other = el('button', { type: 'button', class: 'btn' }, 'Pick another folder');
+      other.addEventListener('click', pick);
+      els.folder.append(el('div', { class: 'deck-folder-row' }, b, other, el('p', {}, 'Chrome asks again at each visit before the page may change your game folder.')));
+    } else {
+      const change = el('button', { type: 'button', class: 'btn sm' }, 'Change');
+      change.addEventListener('click', pick);
+      els.folder.append(el('div', { class: 'deck-folder-row' },
+        el('span', { class: 'label' }, 'Game folder'), el('b', {}, folder.handle.name),
+        el('span', { class: folder.game ? 'ok' : 'warn' }, folder.game ? 'Cyberpunk 2077 found' : 'No Cyberpunk2077.exe in bin\\x64: is this the game folder?'),
+        change));
+      if (folder.others?.length) els.folder.append(el('p', { class: 'warn' }, `${folder.others.join(' and ')} also manage${folder.others.length > 1 ? '' : 's'} mods in this folder. Browser Deck only ever removes files it wrote itself.`));
+    }
+    els.folder.classList.toggle('connected', Boolean(folder?.granted && folder.game));
+
+    // The list
+    els.list.replaceChildren();
+    els.empty.hidden = deck.mods.length > 0;
+    deck.mods.forEach((m, i) => {
+      const box = el('input', { type: 'checkbox', 'aria-label': `${m.name} on` });
+      box.checked = m.on;
+      box.disabled = busy;
+      box.addEventListener('change', () => turn(m, box.checked));
+      const [status, kind, why] = statusOf(m);
+      const up = el('button', { type: 'button', class: 'ico', title: 'Higher: wins when two mods ship the same file', 'aria-label': `Move ${m.name} up` }, '▲');
+      const down = el('button', { type: 'button', class: 'ico', title: 'Lower', 'aria-label': `Move ${m.name} down` }, '▼');
+      const out = el('button', { type: 'button', class: 'ico', title: 'Take out of the deck', 'aria-label': `Take ${m.name} out of the deck` }, '✕');
+      up.disabled = busy || i === 0;
+      down.disabled = busy || i === deck.mods.length - 1;
+      out.disabled = busy;
+      up.addEventListener('click', () => move(i, -1));
+      down.addEventListener('click', () => move(i, 1));
+      out.addEventListener('click', () => {
+        deck.mods.splice(i, 1);
+        saveDeck();
+        render();
+      });
+      let update;
+      if (m.latest) {
+        update = el('button', { type: 'button', class: 'btn sm' }, `Update to ${m.latest}`);
+        update.addEventListener('click', () => {
+          m.version = m.latest;
+          m.latest = undefined;
+          m.needs = undefined;
+          saveDeck();
+          render();
+        });
+      }
+      const needs = m.requires.map((id) => deck.mods.find((d) => d.id === id)?.name ?? id);
+      els.list.append(el('li', { class: `deck-row${m.on ? ' on' : ''}` },
+        el('span', { class: 'n mono' }, String(i + 1).padStart(2, '0')),
+        box,
+        el('div', { class: 'what' },
+          el('a', { href: `/mods/${encodeURIComponent(m.id)}` }, m.name),
+          el('span', { class: 'meta mono' }, `v${m.version} · ${size(m.size)}${needs.length ? ` · needs ${needs.join(', ')}` : ''}`),
+          ...m.links.map((l) => el('span', { class: 'meta' }, 'Also needs ', el('a', { href: l.url, rel: 'noopener', target: '_blank' }, l.name), ' (not on EDGEmods)'))),
+        el('div', { class: `dst ${kind}`, ...(why ? { title: why } : {}) }, status, update),
+        el('div', { class: 'moves' }, up, down, out)));
+    });
+
+    // Buttons
+    const ready = Boolean(folder?.granted && manifest);
+    els.deploy.disabled = busy || !ready;
+    els.undo.disabled = busy || !ready || !manifest?.files.length;
+    els.deploy.title = !can ? 'Needs Chrome or Edge' : !ready ? 'Pick your game folder first' : '';
+
+    // Frameworks and the cache
+    els.frameworks.replaceChildren(el('span', { class: 'label' }, 'Frameworks in this game'));
+    if (!folder?.granted) els.frameworks.append(el('p', { class: 'dim' }, 'Shown once the game folder is connected.'));
+    else {
+      els.frameworks.append(el('ul', {}, ...folder.frameworks.map((f) => el('li', { class: f.found ? 'ok' : 'warn' }, `${f.found ? '✓' : '✕'} ${f.name}`))),
+        el('p', { class: 'dim' }, 'Seen by their folders: Chrome hides .dll files. Most mods need these. Browser Deck cannot install them; get them with EDGEdeck or from their pages until the frameworks bundle comes.'));
+    }
+    drawCache();
+  }
+
+  async function drawCache() {
+    let total = 0;
+    try {
+      const cache = await caches.open(CACHE);
+      for (const req of await cache.keys()) total += Number((await cache.match(req))?.headers.get('x-size') ?? 0);
+    } catch { /* no cache in this browser */ }
+    const clear = el('button', { type: 'button', class: 'btn sm' }, 'Clear');
+    clear.disabled = !total;
+    clear.addEventListener('click', async () => {
+      await caches.delete(CACHE).catch(() => {});
+      drawCache();
+    });
+    els.cache.replaceChildren(el('span', { class: 'label' }, 'Downloads kept'),
+      el('p', {}, total ? `${size(total)} in this browser, so a mod turned off and on again does not download twice.` : 'Nothing yet. Downloads are kept in this browser, not in the game folder.'), clear);
+  }
+
+  function move(i, by) {
+    const [m] = deck.mods.splice(i, 1);
+    deck.mods.splice(i + by, 0, m);
+    saveDeck();
+    render();
+  }
+
+  els.deploy.addEventListener('click', runDeploy);
+  els.undo.addEventListener('click', runUndo);
+
+  (async () => {
+    render();
+    me = await getJSON('/api/v1/me').catch(() => ({ signedIn: false }));
+    if (can) {
+      const handle = await kv('folder').catch(() => undefined);
+      if (handle) await connect(handle);
+    }
+    const add = new URLSearchParams(location.search).get('add');
+    if (add) {
+      history.replaceState(null, '', '/deck');
+      await addMod(add);
+    }
+    checkUpdates();
+  })();
+}

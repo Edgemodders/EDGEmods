@@ -2,7 +2,7 @@
 
 A mod manager that runs in the browser, for players who do not want a mod manager program at all: pick mods on EDGEmods, press one button, and the browser puts them in the game folder. Nothing else is installed on the PC. **The name is Browser Deck (Decided, the owner, 2026-12-08).**
 
-**Status: proposed (draft 0.2, 2026-12-08).** Asked for by the owner on 2026-12-05 and shaped in chat over two days. Nothing is built. The owner's decisions so far are marked Decided; the rest is Proposed and waits for their review. It is worked on by its own session, apart from the session that builds the website. Draft 0.2 records the owner's answers of 2026-12-08 to open questions 2, 3 and 4.
+**Status: a first version built (draft 0.3, 2026-12-08).** Asked for by the owner on 2026-12-05 and shaped in chat over two days. The owner's decisions are marked Decided; the rest is Proposed. Draft 0.2 recorded the owner's answers of 2026-12-08 to open questions 2, 3 and 4. The same day the owner answered question 1 ("page first") and said "let's build it and see how it looks", so BD1 and BD2 were built at `/deck` by the website's session ([Built 2026-12-08](#built-2026-12-08-bd1-and-bd2)). The owner gives feedback from using it; [hand test 8](testing.html#8-browser-deck) is theirs.
 
 ## Who it is for
 
@@ -121,7 +121,7 @@ The folder access is the same from a page on edgemods.ai and from an extension's
 | Always at hand | A bookmark | A toolbar button or side panel |
 | Updates | With the website | Through the store's review |
 
-**Proposed: one code base, the page first.** The extension is then the same page in a wrapper, added when there is a reason. **Open.** The owner asked on 2026-12-08 whether a page can write to the PC at all, thinking an extension was needed. It can: the folder picker (`showDirectoryPicker`) is a web page feature, and BD0 ran as a page. A Chrome extension gets no wider access to the PC's files (the old `chrome.fileSystem` was for Chrome Apps, which are gone). Either way it needs Chrome, Edge or another Chromium browser on a desktop; Firefox and Safari do not have the folder picker. Waits on the owner's word on page first.
+**Decided (the owner, 2026-12-08): the page first.** The extension is then the same page in a wrapper, added when there is a reason (BD5). The owner asked on 2026-12-08 whether a page can write to the PC at all, thinking an extension was needed. It can: the folder picker (`showDirectoryPicker`) is a web page feature, and BD0 ran as a page. A Chrome extension gets no wider access to the PC's files (the old `chrome.fileSystem` was for Chrome Apps, which are gone). Either way it needs Chrome, Edge or another Chromium browser on a desktop; Firefox and Safari do not have the folder picker. The page also needs a secure address: https, or `http://localhost` on the PC itself (so not `http://192.168.1.232:8800` from another computer).
 
 ## What it reuses
 
@@ -138,15 +138,33 @@ The placement rules exist twice then, in EDGEdeck and here. Proposed: a table of
 | Slice | What | Its test |
 |---|---|---|
 | BD0 | The spike: the test page above | Run by the owner, 2026-12-06 |
-| BD1 | Pick the game folder, remember it, find other managers; unpack one EDGEmods zip and deploy it as copies with the manifest; Undo deploy | The test mod `edgemods-test-mod` in a copy of a game folder |
-| BD2 | The deck page: search and add, off by default, requirements offered, on/off, Deploy with the difference, the cache | Two mods with a requirement between them |
+| BD1 | Pick the game folder, remember it, find other managers; unpack one EDGEmods zip and deploy it as copies with the manifest; Undo deploy | The test mod `edgemods-test-mod` in a copy of a game folder. **Built 2026-12-08**; hand test 8 not run |
+| BD2 | The deck page: search and add, off by default, requirements offered, on/off, Deploy with the difference, the cache | Two mods with a requirement between them. **Built 2026-12-08**; hand test 8 not run |
 | BD3 | The server's "installs from the browser" flag, and the deck saved with the account | Automated, plus the deck on a second browser profile |
 | BD4 | The frameworks bundle, and the zip of a mod's `.dll` files | A game folder with no frameworks, then a mod that needs ArchiveXL, in the game |
 | BD5 | The extension wrapper, if the owner wants it | The same tests from the extension |
 
+## Built 2026-12-08: BD1 and BD2
+
+A first version of both slices, at `/deck` on the website, to see how it looks and works. **Browser Deck** is in the main menu, and a mod's page has **Add to Browser Deck** next to Manual download.
+
+| Part | Where | What it does |
+|---|---|---|
+| The page | `packages/server/src/pages/deck.ts`, `public/site.css` ("Browser Deck") | The frame; the script draws the rest |
+| The script | `packages/server/deck/entry.js`, bundled with fflate 0.8.3 into `public/deck.js` by `build-editor.mjs` | Pick or reconnect the game folder (its handle kept in the browser's IndexedDB), Cyberpunk2077.exe looked for, EDGEdeck's and Vortex's manifests noticed, search and Add, requirements offered, on/off (turning a mod on turns on what it needs), order, Update to a newer version, Deploy with the sentence, the frameworks seen by their folders, the downloads kept in the browser's cache with Clear |
+| Where files go | `packages/server/deck/place.mjs` | EDGEdeck's placement rules (its `src/classifier.ts`, read that day) over a zip's list of paths. Options folders, REDmod mods, and mods with nothing but `.dll` files need EDGEdeck |
+| Deploy and undo | `packages/server/deck/deploy.mjs` | As part 3: the difference with the manifest `edgemods.deployment.json`, backups in `edgemods-deck/backups`, only files the deck wrote and that still match are removed, the manifest written even when a step fails, Undo deploy |
+| A mod's `.dll` files | `entry.js` | Left out of the deploy and offered as one zip, "Download the game plugins", to unzip by hand |
+| Downloads | `/download/...` with the header `X-Browser-Deck: 1` | The page may fetch only from the site. On the live server nginx serves the file from the site already; on a PC (`EDGEMODS_DOWNLOADS=redirect`) the site now fetches the file from GitHub and passes it on, keeping nothing (`fetchFromGitHub` in `src/downloads.ts`, GitHub's hosts only). Counted like any download |
+| Tests | `packages/server/test/deck.test.mjs` | Where files go, deploy and undo on a folder in memory, the page, the button, the download passed on |
+
+Checked the same day in headless Chrome against the PC's site: a stand-in game folder in the browser's private file system, the real test mod added, turned on and deployed from its GitHub download (2 files and the manifest written, the other files untouched), then Undo deploy (back as it was). The folder picker itself needs a person: hand test 8.
+
+Left for later, as the slices say: the server's "installs from the browser" flag (BD3; until then the deck learns that a mod needs EDGEdeck when it first downloads it), the deck saved with the account (BD3), the frameworks bundle (BD4), the extension wrapper (BD5). Not done yet either: the test cases shared with EDGEdeck (a `request` issue once this design is agreed).
+
 ## Open questions for the owner
 
-1. Page first, or extension first (part 6)? Open: a page can do it (part 6); waits on the owner's word.
+1. Page first, or extension first (part 6)? **Decided (the owner, 2026-12-08): page first.**
 2. The name. **Decided (the owner, 2026-12-08): Browser Deck.**
 3. Should a mod that needs EDGEdeck be addable to the deck at all (shown, but never deployed), or kept out with a note on its page? **Decided (the owner, 2026-12-08): addable.** It shows in the deck with the status "needs EDGEdeck" and is never deployed.
 4. Is the deck saved with the account from the start (BD3), or only in the browser at first? **Decided (the owner, 2026-12-08): in the browser at first**, if saving it with the account is a big lift. It is a small one on the server: a table in `site.db` and two calls (read and save) on the sign-in the site already has. But nothing in BD1 and BD2 needs it, so the deck lives in the browser through BD2 and moves to the account in BD3, as the slices already say.

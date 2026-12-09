@@ -14,6 +14,7 @@ How to keep it (the convention in every Edgemodders repo, 2026-10-19):
 
 ### New
 
+- Browser Deck, at /deck and in the main menu: a mod manager in the browser, for players who want nothing to install. In Chrome or Edge on a computer, pick your game folder once, add mods (or press Add to Browser Deck on a mod's page), turn them on and press Deploy; the browser puts their files in the game, and Undo deploy takes them out again. A mod's .dll files, which Chrome will not write, come as a zip to unzip by hand. A first version, for feedback.
 - Add a mod, on the website: connect GitHub through the EDGEmods GitHub App (on the repositories you choose), pick a repository you administer, yours or an organisation's, fill in a short form, upload a card picture and your zips, write the mod page in an editor, and press Publish. EDGEmods commits `edgemods.json` and the page, makes the release, and lists the mod at once.
 - The mod page you write on EDGEmods is its own file, `edgemods/page.md`, separate from your README; or pick Use my README.
 - Edit the page: on your mod's page, open its page in the editor; saving commits it to your repository and the website shows it at once. A mod's page now comes from its repository's default branch, so a page you push shows without a new release.

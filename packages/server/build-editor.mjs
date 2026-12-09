@@ -1,5 +1,6 @@
-// Bundles the mod page editor (editor/entry.js) into public/editor.js, and copies its stylesheets beside it. The
-// output is built, not committed (.gitignore). Runs with the server's build.
+// Bundles the mod page editor (editor/entry.js) into public/editor.js, and copies its stylesheets beside it; and
+// Browser Deck (deck/entry.js) into public/deck.js. The output is built, not committed (.gitignore). Runs with the
+// server's build.
 import { copyFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -24,3 +25,15 @@ await build({
 });
 copyFileSync(css, join(here, 'public', 'editor.css'));
 copyFileSync(dark, join(here, 'public', 'editor-dark.css'));
+
+// Browser Deck (deck/entry.js, with fflate to unpack zips) into public/deck.js.
+await build({
+  entryPoints: [join(here, 'deck', 'entry.js')],
+  outfile: join(here, 'public', 'deck.js'),
+  bundle: true,
+  format: 'iife',
+  minify: true,
+  legalComments: 'eof',
+  target: ['es2022'],
+  logLevel: 'warning',
+});

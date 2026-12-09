@@ -26,3 +26,5 @@ extensions/edgemods/images/
 packages/server/public/editor.js
 packages/server/public/editor.css
 packages/server/public/editor-dark.css
+# Browser Deck, bundled by the same script
+packages/server/public/deck.js

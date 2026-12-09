@@ -13,6 +13,7 @@ The automated tests (`npm test` in each package) run against stand-ins for Auth0
 | [5. REDnode mods on the website](#5-rednode-mods-on-the-website) | RN1, RN2 | Passed by script (2026-12-04); not run by the owner |
 | [6. In the game: EDGEmods for REDnode](#6-in-the-game-edgemods-for-rednode) | RN3, RN4 | Not run |
 | [7. Add a mod on the website](#7-add-a-mod-on-the-website) | PW1 to PW5 | Not run |
+| [8. Browser Deck](#8-browser-deck) | BD1, BD2 | Not run (a scripted run in headless Chrome on 2026-12-08, below) |
 
 Two tests run on the server when it is installed, not on this PC: free-speed downloads through nginx ([deploy](deploy.html), step 4, "Also check") and the release check asking the site's registry and blocklist ([deploy](deploy.html), step 7).
 
@@ -170,3 +171,24 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
 **After:** to take the test mod off this PC's registry: `node packages/server/bin/edgemods-registry.mjs remove <id>`, then rebuild the index. The commit and the release stay in your repository; delete them on GitHub if you like.
 
 **Report:** the step that went otherwise, the website's terminal lines, and a screenshot.
+
+## 8. Browser Deck
+
+**Phases:** BD1, BD2 ([Browser Deck](browser-deck.html#built-2026-12-08-bd1-and-bd2)). **Shows:** a mod goes from EDGEmods into the game folder from the browser, with nothing installed, and comes out again. **Time:** about 10 minutes, 15 with the game.
+
+**Needs:** the website on this PC, opened as `http://localhost:8800` in Chrome or Edge (the folder picker works only on a secure address, and `localhost` counts); any account. The game folder may be your real one: Browser Deck only removes files it wrote itself. If EDGEdeck manages that folder, the page says so; that is expected.
+
+1. Sign in, then **Browser Deck** in the menu. **Expect:** the page, an empty deck, and **Pick your game folder**.
+2. **Pick your game folder**, choose the Cyberpunk 2077 folder (the one with `bin`, `archive` and `r6`), and let EDGEmods edit it. **Expect:** "Game folder <name>", **Cyberpunk 2077 found**, a note if EDGEdeck manages it too, and Frameworks in this game with a tick or a cross for each of the six.
+3. Open http://localhost:8800/mods/edgemods-test-mod and press **Add to Browser Deck**. **Expect:** back on Browser Deck, a row for EDGEmods Test Mod, **Off**, "Also needs Cyber Engine Tweaks (not on EDGEmods)".
+4. Type `hud` in **Add a mod**. **Expect:** EDGEmods Test HUD in the list, with **Add**. You need not add it.
+5. Tick EDGEmods Test Mod, then **Deploy**. **Expect:** "1 mod in, 0 out, 1 KB to download." Press **Deploy**. **Expect:** "Deployed: 2 files written, 0 removed.", the row says **In the game**, Downloads kept says 1 KB; in the game folder, `bin\x64\plugins\cyber_engine_tweaks\mods\edgemods-test-mod\init.lua` and `edgemods.deployment.json` at the top.
+6. Optional, with Cyber Engine Tweaks: start the game and open the CET console. **Expect:** the test mod's line.
+7. Reload the page. **Expect:** either the folder connected at once, or **Reconnect <name>**, which asks Chrome again; after it, the row still says **In the game**. Note which you got.
+8. Untick the mod, then **Deploy**. **Expect:** "0 mods in, 1 out, nothing to download"; after it, the row says **Off** and the test mod's folder is gone from the game.
+9. Tick it, **Deploy** again. **Expect:** "nothing to download" (kept in the browser). Then **Undo deploy**. **Expect:** "Undone: 2 files taken out."; the test mod's files and `edgemods.deployment.json` are gone; every other file is as it was.
+10. Look at the page as a whole, on a narrow window too. **Look:** whether it reads as part of EDGEmods, and what you would change.
+
+**Report:** the step that went otherwise with a screenshot, step 7's answer, and step 10's thoughts.
+
+**Scripted run, 2026-12-08** (the EDGEmods session, headless Chrome through the DevTools protocol, a throwaway account removed afterwards; not the owner's run). The folder picker cannot be pressed by a script, so a stand-in game folder in the browser's private file system was given to the page. Steps 3 and 5 and step 9's Undo deploy as expected with the real test mod from GitHub: the dialog read "1 mod in, 0 out, 1 KB to download.", then "Deployed: 2 files written, 0 removed.", the stand-in folder's other files untouched, and "Undone: 2 files taken out." leaving it as it was. A search for `test` listed both test mods (step 4's list). Step 8 was not run; steps 1, 2, 6, 7 and 10 need a person.
