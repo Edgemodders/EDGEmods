@@ -24,6 +24,8 @@ import type { ImageCache } from './images.js';
 import { ACCOUNT_TABS, accountPage, deletedPage, NOTES, signInPage, welcomePage, type AccountTab, type Note } from './pages/account.js';
 import { browsePage, defaultSort, homePage } from './pages/browse.js';
 import { deckPage } from './pages/deck.js';
+import { editorRoutes, editorState } from './editor.js';
+import { editorPage } from './pages/editor.js';
 import { message, type PageContext, type Viewer } from './pages/layout.js';
 import { MOD_TABS, modPage, type ModTab } from './pages/mod.js';
 import { publishRoutes } from './publish-routes.js';
@@ -89,6 +91,7 @@ export function createApp(deps: AppDeps): express.Express {
     .update(readFileSync(join(PUBLIC, 'site.css')))
     .update(readFileSync(join(PUBLIC, 'site.js')))
     .update(readFileSync(join(PUBLIC, 'publish.js')))
+    .update(readFileSync(join(PUBLIC, 'edgekit-web.js')))
     // Built by build-editor.mjs; missing only before the first build.
     .update(existsSync(join(PUBLIC, 'deck.js')) ? readFileSync(join(PUBLIC, 'deck.js')) : '')
     .digest('hex')
@@ -111,6 +114,10 @@ export function createApp(deps: AppDeps): express.Express {
     });
     next();
   });
+
+  // The Editor (src/editor.ts): its workbench and files set their own headers; its own addresses get nothing else.
+  const editor = editorState(config);
+  editorRoutes(app, config, editor, assetVersion);
 
   // The VS Code extension's access token, on the API and downloads only; pages go by the cookie.
   app.use(async (req, res, next) => {
@@ -175,6 +182,7 @@ export function createApp(deps: AppDeps): express.Express {
   });
 
   app.get('/deck', (req, res) => send(res, deckPage(ctxOf(req))));
+  app.get('/editor', (req, res) => send(res, editorPage(ctxOf(req), editor)));
   app.get('/privacy', (req, res) => send(res, privacyPage(ctxOf(req))));
   app.get('/terms', (req, res) => send(res, termsPage(ctxOf(req))));
 

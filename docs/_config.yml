@@ -43,6 +43,8 @@ nav:
     url: /rednode.html
   - title: Browser Deck
     url: /browser-deck.html
+  - title: Editor
+    url: /editor.html
   - title: GitHub App
     url: /github-app-setup.html
   - title: Auth0

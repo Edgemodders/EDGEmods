@@ -88,6 +88,10 @@ In VS Code's user settings, set `"edgemods.site": "http://localhost:8800"` (a us
 
 The in-game browser is in `rednode/` (RN4; [EDGEmods for REDnode](rednode.html)). It has no dependencies and no build step. `npm test --workspace rednode` runs its libraries (the site client, the device sign-in, the zip reader, the install steps) against a stand-in site and Auth0. To try it in the game, copy `rednode/apps/edgemods` into the game's `red4ext/plugins/REDnode/apps/` (REDnode 0.66.0 or newer). Then, in REDnode's Mod Manager, switch it on and allow **admin**, and set its **Account** › **EDGEmods site** to `http://localhost:8800`. Signing in from the game needs [Auth0 setup](auth0-setup.html), step 10, and `EDGEMODS_AUTH0_REDNODE_CLIENT_ID` in `.env`.
 
+### The Editor on this PC
+
+The Editor (`/editor`, a prototype; [Editor](editor.html)) needs Code - OSS's web build, made once outside the repository with the tools EDGEkit's build uses (Node 24.18.0 through nvm-windows, Python 3, Visual Studio 2022 Build Tools with the Spectre-mitigated libraries; nothing new was installed for it on 2026-12-09). The steps and times are in [Editor](editor.html), "Run it on this PC"; on the dev PC the build is in `E:\Modding\EDGEmods-build\vscode-web` (the checkout beside it is 7.8 GB and may be deleted once the build is made). Start the site with `EDGEMODS_EDITOR=E:/Modding/EDGEmods-build/vscode-web` and `EDGEMODS_PUBLIC_URL=http://localhost:8800`.
+
 ## 4. Docs site and brand images
 
 The developer docs at https://edgemodders.github.io/EDGEmods/ are built by `.github/workflows/pages.yml` on every push to `main`. **Settings > Pages > Source** must be **GitHub Actions**. The mod website is `packages/server` (section 3), not this site.

@@ -52,6 +52,17 @@ export interface Config {
   uploadMax: number;
   /** ClamAV for a release check on this machine (EDGEMODS_RELEASE_CHECK=local). Unset: the check runs without a scan. */
   clamscan?: string;
+  /**
+   * The Editor (docs/editor.md): Code - OSS's web build (the vscode-web folder, with edgekit/ from editor/setup.mjs).
+   * Unset: /editor says it is not set up here.
+   */
+  editorDir?: string;
+  /**
+   * Where the Editor's extensions and webviews run, each on an address of its own: a host with `{{uuid}}` in it,
+   * such as `{{uuid}}.editor.edgemods.ai` (a wildcard name and certificate). Unset: `{{uuid}}.localhost:<port>` when
+   * the site is on localhost, and the Editor is off on any other address.
+   */
+  editorOrigins?: string;
 }
 
 export interface GitHubAppConfig {
@@ -122,6 +133,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dispatchToken: env.EDGEMODS_DISPATCH_TOKEN || undefined,
     uploadMax: uploadMax(env.EDGEMODS_UPLOAD_MAX_MB),
     clamscan: env.EDGEMODS_CLAMSCAN || undefined,
+    editorDir: env.EDGEMODS_EDITOR ? resolve(env.EDGEMODS_EDITOR) : undefined,
+    editorOrigins: env.EDGEMODS_EDITOR_ORIGINS || undefined,
   };
 }
 

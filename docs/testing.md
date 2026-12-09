@@ -14,6 +14,7 @@ The automated tests (`npm test` in each package) run against stand-ins for Auth0
 | [6. In the game: EDGEmods for REDnode](#6-in-the-game-edgemods-for-rednode) | RN3, RN4 | Not run |
 | [7. Add a mod on the website](#7-add-a-mod-on-the-website) | PW1 to PW5 | Not run |
 | [8. Browser Deck](#8-browser-deck) | BD1, BD2 | Not run (a scripted run in headless Chrome on 2026-12-08, below) |
+| [9. Editor](#9-editor) | ED1 | Not run (a scripted run in headless Chrome on 2026-12-09, below) |
 
 Two tests run on the server when it is installed, not on this PC: free-speed downloads through nginx ([deploy](deploy.html), step 4, "Also check") and the release check asking the site's registry and blocklist ([deploy](deploy.html), step 7).
 
@@ -192,3 +193,22 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
 **Report:** the step that went otherwise with a screenshot, step 7's answer, step 10's answer, and anything you would change.
 
 **Scripted run, 2026-12-08** (the EDGEmods session, headless Chrome through the DevTools protocol, a throwaway account removed afterwards; not the owner's run). The folder picker cannot be pressed by a script, so a stand-in game folder in the browser's private file system was given to the page. Steps 3 and 5 and step 9's Undo deploy as expected with the real test mod from GitHub: the dialog read "1 mod in, 0 out, 1 KB to download.", then "Deployed: 2 files written, 0 removed.", the stand-in folder's other files untouched, and "Undone: 2 files taken out." leaving it as it was. A search for `test` listed both test mods (step 4's list). A second run the same evening added steps 8 and 9 in full: "0 mods in, 1 out, nothing to download.", then "Deployed: 0 files written, 2 removed." and **Off**, the test mod's folder gone; ticked again, "1 mod in, 0 out, nothing to download." and **In the game**; Undo deploy left the stand-in folder as it was. Steps 1, 2, 6, 7 and 10 need a person.
+
+## 9. Editor
+
+**Phase:** ED1 ([Editor](editor.html)). **Shows:** EDGEkit in a browser tab edits a mod's files on your PC, with nothing installed. **Time:** about 10 minutes.
+
+**Needs:** the website on this PC with the Editor set up ([Editor](editor.html), "Run it on this PC": the web build is already made on the dev PC, in `E:\Modding\EDGEmods-build\vscode-web`), opened as `http://localhost:8800` in Chrome or Edge. No account. A mod folder to edit: a copy of one is safest, since the editor saves straight into it.
+
+1. Open http://localhost:8800, then **Editor** in the menu. **Expect:** the Editor page: what works in the browser, what needs EDGEkit on your PC, and **Open the editor**.
+2. **Open the editor**. **Expect:** a new tab with the editor in the REDnode HUD theme, the yellow banner ("EDGEkit in the browser, a prototype ..."), and the Welcome page titled EDGEkit in the browser.
+3. **Open Folder** (the Explorer's button, or Ctrl+K Ctrl+O), choose the mod folder, and let the site see and then edit its files when Chrome asks. **Expect:** its files in the Explorer, and the address ending in `?folder=file%3A%2F%2F%2F<folder>`.
+4. Open a file (an `init.lua`, a `.reds`, a `.yaml` or `edgemods.json`), change a line and press Ctrl+S. **Expect:** colours for the language, and the change in the file when you open it with another program.
+5. Search the folder (Ctrl+Shift+F) for a word you know is there. **Expect:** every file with it.
+6. Reload the tab. **Expect:** the same folder, once Chrome asks again or straight away. Note which.
+7. Open the Extensions view and search `rednode`. **Expect:** results from Open VSX: the HUD theme, the EDGEkit pack, REDcode. Extensions that run Node, such as REDcode, cannot install in the browser; the view should say so.
+8. **Look:** would you use this to make a quick change to a mod, and what would you add or take out?
+
+**Report:** the step that went otherwise with a screenshot, step 6's answer, step 8's answer.
+
+**Scripted run, 2026-12-09** (the EDGEmods session, headless Chrome through the DevTools protocol; not the owner's run). The folder picker cannot be pressed by a script, so a stand-in mod folder in the browser's private file system was handed to the editor. Steps 1 and 2 as expected (the screenshots in the session); step 3 by the stand-in (`?folder=` opened it: `init.lua`, `edgemods.json`, `data/`); step 4 with Quick Open and Ctrl+S: the line was in `init.lua` when read back; step 7's search answered from the page. Steps 5, 6 and 8 were not run.

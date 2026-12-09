@@ -45,7 +45,7 @@ export interface PageMeta {
   /** An image for link previews (Discord, Reddit): a path on this site. */
   image?: string;
   /** Which navigation link is the current page. */
-  nav?: 'browse' | 'new' | 'publish' | 'reviews' | 'deck';
+  nav?: 'browse' | 'new' | 'publish' | 'reviews' | 'deck' | 'editor';
   /** EDGEmod Reviews, the review site within the site: its name in the title. */
   site?: 'reviews';
   /** Leave out of search engines. */
@@ -121,6 +121,7 @@ function header(ctx: PageContext, meta: PageMeta): Html {
     ['/mods?sort=new', 'New', 'new'],
     ['/reviews', 'Reviews', 'reviews'],
     ['/deck', 'Browser Deck', 'deck'],
+    ['/editor', 'Editor', 'editor'],
     ['/publish', 'Add a mod', 'publish'],
   ];
   return html`<header class="bar"><div class="wrap">

@@ -655,3 +655,14 @@ td small.why { display: block; max-width: 420px; margin-top: 4px; color: var(--s
   .deck-row .dst { grid-area: dst; }
   .deck-row .moves { grid-area: moves; }
 }
+
+/* Editor (/editor): EDGEkit in the browser; the editor itself is at /editor/app */
+.editor-page { padding-bottom: 48px; }
+.editor-start { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin: 22px 0; }
+.editor-start p { margin: 0; color: var(--soft); font-size: 15px; max-width: 60ch; }
+.editor-cols { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
+.editor-page .panel h2 { font-family: var(--display); font-size: 22px; margin: 0 0 10px; }
+.editor-page .panel ul { margin: 0 0 6px; padding-left: 20px; display: grid; gap: 6px; }
+.editor-page .panel li { color: var(--soft); }
+.editor-page .panel p { color: var(--soft); margin: 10px 0 0; }
+.editor-about { margin-top: 16px; }
