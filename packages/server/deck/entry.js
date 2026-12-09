@@ -292,16 +292,21 @@ function start(root) {
   /** A mod's files from its downloads: where each goes, what the browser cannot write, or why it needs EDGEdeck. */
   function prepare(m, downloads) {
     const entries = {};
+    const folders = [];
     for (const { file, bytes } of downloads) {
       if (/\.zip$/i.test(file.name)) {
-        for (const [path, data] of Object.entries(unzipSync(bytes))) if (!path.endsWith('/')) entries[path.replace(/\\/g, '/')] = data;
+        for (const [raw, data] of Object.entries(unzipSync(bytes))) {
+          const path = raw.replace(/\\/g, '/');
+          if (path.endsWith('/')) folders.push(path);
+          else entries[path] = data;
+        }
       } else if (/\.(7z|rar)$/i.test(file.name)) {
         return { needs: `${file.name} is not a zip, and Browser Deck unpacks zips only` };
       } else {
         entries[file.name] = bytes;
       }
     }
-    const result = place(Object.keys(entries), m.name, (p) => strFromU8(entries[p]));
+    const result = place([...Object.keys(entries), ...folders], m.name, (p) => strFromU8(entries[p]));
     const needs = needsEdgedeck(result);
     if (needs) return { needs };
     const files = [];

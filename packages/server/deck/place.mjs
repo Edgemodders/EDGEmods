@@ -1,7 +1,8 @@
 // Browser Deck: where each file of a mod's zip goes in the game folder. EDGEdeck's placement rules
 // (EDGEdeck src/classifier.ts, read 2026-12-08), written again for the browser: the same rules over a list of
 // paths in a zip instead of a folder on disk. No code is shared with EDGEdeck (docs/browser-deck.md, "What it
-// reuses"); test/deck-place.test.mjs holds the cases, so the two can be compared.
+// reuses"); test/deck.test.mjs holds the cases, so the two can be compared. Compared rule by rule with EDGEdeck
+// 4912f35 on 2026-12-08 (by EDGEweb's session): the same, but for naming REDnode apps, which the deck leaves out.
 
 const IGNORED = new Set(['.txt', '.md', '.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.url', '.html', '.htm', '.nfo', '.rtf', '.docx']);
 const KNOWN_TOP = new Set(['archive', 'r6', 'red4ext', 'bin', 'mods', 'engine']);
@@ -78,20 +79,26 @@ function r6Path(segments) {
 
 /**
  * Maps a mod's files to game paths.
- * @param {string[]} paths The files in the zip, forward slashes, no folders.
+ * @param {string[]} paths The zip's entries; folder entries (ending in /) count only for a REDmod package's folders.
+ *   Backslashes are read as forward slashes, and `from` is always the forward-slash form.
  * @param {string} modName Names the mod's own folder for loose files.
  * @param {(path: string) => string | undefined} [readText] A file's text, for a REDnode package's id.
  * @returns {{ placements: { from: string, to: string, kind: string }[], kinds: string[], unplaced: string[], ignored: string[], options?: string[] }}
  */
 export function place(paths, modName, readText = () => undefined) {
   const safeName = folderName(modName);
-  const files = paths.filter((p) => p && !p.endsWith('/'));
-  const fileSet = new Set(files);
+  const all = paths.filter(Boolean).map((p) => p.replace(/\\/g, '/'));
+  const files = all.filter((p) => !p.endsWith('/'));
   const placements = [];
   const unplaced = [];
   const ignored = [];
   const known = (p) => knownPath(p.split('/'));
-  const hasUnder = (dir, name) => [...fileSet].some((f) => f.startsWith(`${dir ? `${dir}/` : ''}${name}/`));
+  // A folder counts as there whatever its capitals and even when empty, as EDGEdeck's look on disk sees it on Windows.
+  const allLower = all.map(lower);
+  const hasUnder = (dir, name) => {
+    const prefix = lower(`${dir ? `${dir}/` : ''}${name}/`);
+    return allLower.some((p) => p.startsWith(prefix));
+  };
 
   // Folder rules first: CET mods, REDmod packages and REDnode packages carry whole folders.
   const cet = new Map();
@@ -102,7 +109,7 @@ export function place(paths, modName, readText = () => undefined) {
     const base = lower(baseOf(f));
     if (known(f)) continue;
     if (base === 'init.lua') cet.set(dir, dir ? baseOf(dir) : safeName);
-    if (base === 'info.json' && ['archives', 'scripts', 'tweaks', 'customSounds'].some((d) => hasUnder(dir, d))) redmod.set(dir, dir ? baseOf(dir) : safeName);
+    if (base === 'info.json' && ['archives', 'scripts', 'tweaks', 'customsounds'].some((d) => hasUnder(dir, d))) redmod.set(dir, dir ? baseOf(dir) : safeName);
     if (base === 'rednode-app.json') {
       let id;
       try {

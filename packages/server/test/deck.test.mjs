@@ -62,6 +62,63 @@ describe('where files go', () => {
     assert.equal(browserCannotWrite('red4ext/plugins/x/X.DLL'), true);
     assert.equal(browserCannotWrite('bin/x64/plugins/f.asi'), false);
   });
+
+  test('a REDmod package outside mods/ is found whatever its folders\' capitals, and by an empty folder', () => {
+    assert.deepEqual(to(['MyMod/info.json', 'MyMod/Archives/a.archive']), {
+      'MyMod/info.json': 'mods/MyMod/info.json',
+      'MyMod/Archives/a.archive': 'mods/MyMod/Archives/a.archive',
+    });
+    assert.deepEqual(to(['Snd/info.json', 'Snd/customsounds/x.wav']), {
+      'Snd/info.json': 'mods/Snd/info.json',
+      'Snd/customsounds/x.wav': 'mods/Snd/customsounds/x.wav',
+    });
+    const r = place(['Empty/info.json', 'Empty/scripts/'], 'X');
+    assert.deepEqual(r.kinds, ['redmod']);
+    assert.match(needsEdgedeck(r), /REDmod/);
+  });
+
+  test('r6 folders: the known ones, any other where its path says, never the game\'s cache and logs', () => {
+    const r = place(['r6/storages/sc/data.json', 'Wrap/r6/foo/bar.json', 'r6/cache/x.bin', 'r6/logs/y.log'], 'X');
+    assert.deepEqual(Object.fromEntries(r.placements.map((p) => [p.from, [p.to, p.kind]])), {
+      'r6/storages/sc/data.json': ['r6/storages/sc/data.json', 'config'],
+      'Wrap/r6/foo/bar.json': ['r6/foo/bar.json', 'other'],
+    });
+    assert.deepEqual(r.unplaced, ['r6/cache/x.bin', 'r6/logs/y.log']);
+  });
+
+  test('engine, bin/x64 and framework files', () => {
+    const r = place(['engine/config/platform/pc/x.ini', 'engine/tools/scc.exe', 'bin/x64/version.dll', 'bin/x64/foo.exe',
+      'bin/x64/plugins/cyber_engine_tweaks.asi', 'red4ext/plugins/ArchiveXL/ArchiveXL.dll', 'red4ext/plugins/REDnode/apps/hud/index.html'], 'X');
+    assert.deepEqual(Object.fromEntries(r.placements.map((p) => [p.from, p.kind])), {
+      'engine/config/platform/pc/x.ini': 'config',
+      'engine/tools/scc.exe': 'framework',
+      'bin/x64/version.dll': 'framework',
+      'bin/x64/foo.exe': 'other',
+      'bin/x64/plugins/cyber_engine_tweaks.asi': 'asi',
+      'red4ext/plugins/ArchiveXL/ArchiveXL.dll': 'framework',
+      'red4ext/plugins/REDnode/apps/hud/index.html': 'rednode',
+    });
+    assert.ok(r.placements.every((p) => p.to === p.from));
+  });
+
+  test('loose framework files, .tweak files, and quest yaml left unplaced', () => {
+    const r = place(['red4ext.dll', 'redscript.toml', 'cyber_engine_tweaks.asi', 'x.tweak', 'q.quest.yaml', 'h.happening.yml'], 'Street Cred');
+    assert.deepEqual(Object.fromEntries(r.placements.map((p) => [p.from, p.to])), {
+      'red4ext.dll': 'bin/x64/red4ext.dll',
+      'redscript.toml': 'bin/x64/redscript.toml',
+      'cyber_engine_tweaks.asi': 'bin/x64/plugins/cyber_engine_tweaks.asi',
+      'x.tweak': 'r6/tweaks/Street Cred/x.tweak',
+    });
+    assert.deepEqual(r.unplaced, ['q.quest.yaml', 'h.happening.yml']);
+  });
+
+  test('capitals and backslashes in a zip\'s paths', () => {
+    assert.deepEqual(to(['ARCHIVE/PC/MOD/A.archive', 'Bin/X64/Plugins/Cyber_Engine_Tweaks/Mods/m/init.lua', 'Wrapper\\archive\\pc\\mod\\b.archive']), {
+      'ARCHIVE/PC/MOD/A.archive': 'ARCHIVE/PC/MOD/A.archive',
+      'Bin/X64/Plugins/Cyber_Engine_Tweaks/Mods/m/init.lua': 'Bin/X64/Plugins/Cyber_Engine_Tweaks/Mods/m/init.lua',
+      'Wrapper/archive/pc/mod/b.archive': 'archive/pc/mod/b.archive',
+    });
+  });
 });
 
 /** A folder in memory, as the deploy sees the game folder. */
