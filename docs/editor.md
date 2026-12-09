@@ -52,6 +52,19 @@ The web build is made once from Code - OSS's source, outside the repository: the
 
 Open `http://localhost:8800/editor` in Chrome or Edge. Chrome sends every `*.localhost` name to this PC, so the extensions' addresses work with no setup.
 
+### From another computer
+
+The editor works only on the site's own address, `http://localhost:8800` on the PC. Another computer on the network reaching the PC by IP (`http://192.168.1.232:8800`) gets an editor with no theme and no extensions (they load from `localhost`, which is that computer itself) and no Open Folder (Chrome allows folders only on `https` or `localhost`). Found by the owner on a Linux laptop on 2026-12-09; since then `/editor/app` on any other address sends to `/editor`, which says so.
+
+The fix is to make `localhost:8800` on that computer reach the PC. Then everything is as on the PC, sign-in included (the site sends sign-ins back to `localhost:8800`). The folders it opens are that computer's.
+
+| That computer | Command, left running while you use the editor | Undo |
+|---|---|---|
+| Linux | `socat TCP-LISTEN:8800,bind=127.0.0.1,fork,reuseaddr TCP:192.168.1.232:8800` (`sudo apt install socat` first, if needed) | Ctrl+C |
+| Windows (administrator PowerShell, kept until removed) | `netsh interface portproxy add v4tov4 listenaddress=127.0.0.1 listenport=8800 connectaddress=192.168.1.232 connectport=8800` | `netsh interface portproxy delete v4tov4 listenaddress=127.0.0.1 listenport=8800` |
+
+Then open `http://localhost:8800/editor` there. Chrome sends every `*.localhost` name to `127.0.0.1` or `::1`; if the extensions still do not load, forward `::1` too (Linux: a second `socat TCP6-LISTEN:8800,bind=[::1],fork,reuseaddr TCP:192.168.1.232:8800`). Unverified on another computer until the owner tries it. The same forward makes [Browser Deck](browser-deck.html) work there.
+
 **Checked by script, 2026-12-09** (headless Chrome; the folder picker needs a person, so a stand-in mod folder in the browser's private file system was handed to the editor the way its Open Folder remembers one, in IndexedDB `vscode-web-db` / `vscode-filehandles-store`): the editor started with the HUD theme, EDGEkit's name and the banner; `?folder=` opened the stand-in CET mod (`init.lua`, `edgemods.json`, `data/`); Quick Open found `init.lua`; a line typed and saved with Ctrl+S was in the file when read back. Open VSX answered a search from the page (`rednode`: the HUD theme, EDGEkit's pack, REDcode). Left in the console: upstream's own messages (chat looking for `.claude` and `.copilot` folders, which a browser has none of; warnings when the page unloads). Tests: `packages/server/test/editor.test.mjs`.
 
 ## Later

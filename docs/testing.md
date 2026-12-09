@@ -198,7 +198,7 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
 
 **Phase:** ED1 ([Editor](editor.html)). **Shows:** EDGEkit in a browser tab edits a mod's files on your PC, with nothing installed. **Time:** about 10 minutes.
 
-**Needs:** the website on this PC with the Editor set up ([Editor](editor.html), "Run it on this PC": the web build is already made on the dev PC, in `E:\Modding\EDGEmods-build\vscode-web`), opened as `http://localhost:8800` in Chrome or Edge. No account. A mod folder to edit: a copy of one is safest, since the editor saves straight into it.
+**Needs:** the website on this PC with the Editor set up ([Editor](editor.html), "Run it on this PC": the web build is already made on the dev PC, in `E:\Modding\EDGEmods-build\vscode-web`), opened as `http://localhost:8800` in Chrome or Edge. On another computer, forward its `localhost:8800` to the PC first ([Editor](editor.html#from-another-computer): one `socat` line on Linux); by the PC's IP address the editor will not work. No account. A mod folder to edit: a copy of one is safest, since the editor saves straight into it.
 
 1. Open http://localhost:8800, then **Editor** in the menu. **Expect:** the Editor page: what works in the browser, what needs EDGEkit on your PC, and **Open the editor**.
 2. **Open the editor**. **Expect:** a new tab with the editor in the REDnode HUD theme, the yellow banner ("EDGEkit in the browser, a prototype ..."), and the Welcome page titled EDGEkit in the browser.

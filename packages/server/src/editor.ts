@@ -180,7 +180,13 @@ export function editorRoutes(app: Express, config: Config, state: EditorState, a
     res.status(404).type('text').send('Not found');
   });
 
-  app.get('/editor/app', (_req, res) => {
+  app.get('/editor/app', (req, res) => {
+    // Only on the site's own address: the theme, the extensions' addresses and folder access all hang on it (on a
+    // PC, `localhost`; another computer on the network reaches it by IP, where none of the three work).
+    if (req.get('host') !== pub.host) {
+      res.redirect(303, '/editor?note=address');
+      return;
+    }
     res.set({
       'Content-Security-Policy': workbenchCsp(setup),
       'Cache-Control': 'no-cache',

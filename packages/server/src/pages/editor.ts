@@ -5,8 +5,14 @@ import { html, type Html } from '../html.js';
 import type { EditorState } from '../editor.js';
 import { page, type PageContext } from './layout.js';
 
-export function editorPage(ctx: PageContext, state: EditorState): Html {
-  const start = state.ready
+/** `elsewhere`: the page was opened on another address than the site's own (another computer on the network, by IP). */
+export function editorPage(ctx: PageContext, state: EditorState, where: { elsewhere: boolean; publicUrl: string }): Html {
+  const start = state.ready && where.elsewhere
+    ? html`<div class="panel warn editor-elsewhere">
+      <p class="label">Open it at ${where.publicUrl}</p>
+      <p>The editor works only at <b>${where.publicUrl}/editor</b>: its theme and extensions load from that address, and Chrome lets a page open a folder only on <code>https</code> or <code>localhost</code>. From another computer, forward its <code>localhost:8800</code> to this one first (<a href="https://edgemodders.github.io/EDGEmods/editor.html#from-another-computer">how</a>), then open ${where.publicUrl}/editor there.</p>
+    </div>`
+    : state.ready
     ? html`<div class="editor-start">
       <a class="btn go" href="/editor/app" target="_blank" rel="noopener">Open the editor</a>
       <p>Opens in a new tab. Use Chrome or Edge on a computer: other browsers show the editor but cannot open a folder.</p>

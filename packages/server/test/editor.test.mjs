@@ -54,19 +54,29 @@ describe('the Editor, with a web build', () => {
   after(() => s.close());
 
   test('/editor opens it in a new tab', async () => {
-    const text = await s.text('/editor');
+    const { body: text } = await getAs(s.base, 'edgemods.test', '/editor');
     assert.match(text, /<a class="btn go" href="\/editor\/app" target="_blank" rel="noopener">Open the editor<\/a>/);
     assert.match(text, /Code - OSS 1\.143\.1/);
+    assert.doesNotMatch(text, /editor-elsewhere/);
+  });
+
+  test('on another address (another computer, by IP), /editor says where it works, and the editor sends there', async () => {
+    const page = await getAs(s.base, '192.168.1.20:8800', '/editor');
+    assert.match(page.body, /<p class="label">Open it at https:\/\/edgemods\.test<\/p>/);
+    assert.doesNotMatch(page.body, /Open the editor<\/a>/);
+    const app = await getAs(s.base, '192.168.1.20:8800', '/editor/app');
+    assert.equal(app.status, 303);
+    assert.equal(app.headers.location, '/editor?note=address');
   });
 
   test('the workbench page: EDGEkit\'s name, Open VSX, the theme, and extensions on addresses of their own', async () => {
-    const res = await s.get('/editor/app');
+    const res = await getAs(s.base, 'edgemods.test', '/editor/app');
     assert.equal(res.status, 200);
-    const csp = res.headers.get('content-security-policy');
+    const csp = res.headers['content-security-policy'];
     assert.match(csp, /script-src 'self' 'unsafe-eval' blob:;/, 'no inline scripts');
     assert.match(csp, /frame-src 'self' https:\/\/\*\.editor\.test/);
     assert.match(csp, /frame-ancestors 'none'/);
-    const text = await res.text();
+    const text = res.body;
     assert.match(text, /<script type="module" src="\/assets\/edgekit-web\.js\?v=\w+"><\/script>/);
     assert.match(text, /<link rel="stylesheet" href="\/editor\/static\/out\/vs\/workbench\/workbench\.web\.main\.internal\.css">/);
     assert.doesNotMatch(text, /<script>|<script nonce/);

@@ -666,3 +666,6 @@ td small.why { display: block; max-width: 420px; margin-top: 4px; color: var(--s
 .editor-page .panel li { color: var(--soft); }
 .editor-page .panel p { color: var(--soft); margin: 10px 0 0; }
 .editor-about { margin-top: 16px; }
+.editor-elsewhere { margin: 22px 0; }
+.editor-elsewhere .label { font-family: var(--mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; margin: 0 0 8px; }
+.editor-elsewhere p { margin: 0; }
