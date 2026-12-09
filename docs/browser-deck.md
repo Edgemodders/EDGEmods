@@ -1,19 +1,19 @@
-# The browser deck
+# Browser Deck
 
-A mod manager that runs in the browser, for players who do not want a mod manager program at all: pick mods on EDGEmods, press one button, and the browser puts them in the game folder. Nothing else is installed on the PC. "Browser deck" is a working name.
+A mod manager that runs in the browser, for players who do not want a mod manager program at all: pick mods on EDGEmods, press one button, and the browser puts them in the game folder. Nothing else is installed on the PC. **The name is Browser Deck (Decided, the owner, 2026-12-08).**
 
-**Status: proposed (draft 0.1, 2026-12-06).** Asked for by the owner on 2026-12-05 and shaped in chat over two days. Nothing is built. The owner's decisions so far are marked Decided; the rest is Proposed and waits for their review. It is worked on by its own session, apart from the session that builds the website.
+**Status: proposed (draft 0.2, 2026-12-08).** Asked for by the owner on 2026-12-05 and shaped in chat over two days. Nothing is built. The owner's decisions so far are marked Decided; the rest is Proposed and waits for their review. It is worked on by its own session, apart from the session that builds the website. Draft 0.2 records the owner's answers of 2026-12-08 to open questions 2, 3 and 4.
 
 ## Who it is for
 
 | Player | What they use |
 |---|---|
-| Wants no local tools, picks mods on the website | The browser deck |
+| Wants no local tools, picks mods on the website | Browser Deck |
 | Has the game under `C:\Program Files` or `C:\Program Files (x86)` | EDGEdeck in VS Code: Chrome will not open those folders (Decided, the owner, 2026-12-06) |
 | Wants hardlinks, load order, conflicts inside archives, Nexus, FOMOD, REDmod | EDGEdeck in VS Code |
 | Makes mods | EDGEdeck and REDcode in VS Code |
 
-It is not EDGEdeck in a second shell. EDGEdeck's code is written on Node's file calls and cannot run in a browser; the browser deck borrows its look, its words and its rules, and is written new and small.
+It is not EDGEdeck in a second shell. EDGEdeck's code is written on Node's file calls and cannot run in a browser; Browser Deck borrows its look, its words and its rules, and is written new and small.
 
 ## What the browser can and cannot do
 
@@ -33,7 +33,7 @@ Chrome lets a page read and write one folder the player picks (the File System A
 
 What follows from it:
 
-| Kind of mod | The browser deck |
+| Kind of mod | Browser Deck |
 |---|---|
 | Archive mods (`.archive`, `.xl`, `.yaml`) | Installs |
 | Redscript mods (`.reds`) | Installs |
@@ -121,7 +121,7 @@ The folder access is the same from a page on edgemods.ai and from an extension's
 | Always at hand | A bookmark | A toolbar button or side panel |
 | Updates | With the website | Through the store's review |
 
-**Proposed: one code base, the page first.** The extension is then the same page in a wrapper, added when there is a reason. **Open: the owner has spoken of it as an extension throughout and has not answered this yet.**
+**Proposed: one code base, the page first.** The extension is then the same page in a wrapper, added when there is a reason. **Open.** The owner asked on 2026-12-08 whether a page can write to the PC at all, thinking an extension was needed. It can: the folder picker (`showDirectoryPicker`) is a web page feature, and BD0 ran as a page. A Chrome extension gets no wider access to the PC's files (the old `chrome.fileSystem` was for Chrome Apps, which are gone). Either way it needs Chrome, Edge or another Chromium browser on a desktop; Firefox and Safari do not have the folder picker. Waits on the owner's word on page first.
 
 ## What it reuses
 
@@ -146,7 +146,7 @@ The placement rules exist twice then, in EDGEdeck and here. Proposed: a table of
 
 ## Open questions for the owner
 
-1. Page first, or extension first (part 6)?
-2. The name. "EDGEdeck" for something that is not EDGEdeck's code and keeps its own manifest may confuse; "EDGEmods deck" or "Quick install" would set it apart.
-3. Should a mod that needs EDGEdeck be addable to the deck at all (shown, but never deployed), or kept out with a note on its page?
-4. Is the deck saved with the account from the start (BD3), or only in the browser at first?
+1. Page first, or extension first (part 6)? Open: a page can do it (part 6); waits on the owner's word.
+2. The name. **Decided (the owner, 2026-12-08): Browser Deck.**
+3. Should a mod that needs EDGEdeck be addable to the deck at all (shown, but never deployed), or kept out with a note on its page? **Decided (the owner, 2026-12-08): addable.** It shows in the deck with the status "needs EDGEdeck" and is never deployed.
+4. Is the deck saved with the account from the start (BD3), or only in the browser at first? **Decided (the owner, 2026-12-08): in the browser at first**, if saving it with the account is a big lift. It is a small one on the server: a table in `site.db` and two calls (read and save) on the sign-in the site already has. But nothing in BD1 and BD2 needs it, so the deck lives in the browser through BD2 and moves to the account in BD3, as the slices already say.
