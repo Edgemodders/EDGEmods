@@ -187,8 +187,8 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
 7. Reload the page. **Expect:** either the folder connected at once, or **Reconnect <name>**, which asks Chrome again; after it, the row still says **In the game**. Note which you got.
 8. Untick the mod, then **Deploy**. **Expect:** "0 mods in, 1 out, nothing to download"; after it, the row says **Off** and the test mod's folder is gone from the game.
 9. Tick it, **Deploy** again. **Expect:** "nothing to download" (kept in the browser). Then **Undo deploy**. **Expect:** "Undone: 2 files taken out."; the test mod's files and `edgemods.deployment.json` are gone; every other file is as it was.
-10. Look at the page as a whole, on a narrow window too. **Look:** whether it reads as part of EDGEmods, and what you would change.
+10. Look at the page as a whole, then make the window narrow. **Look:** does Browser Deck read as part of EDGEmods, wide and narrow?
 
-**Report:** the step that went otherwise with a screenshot, step 7's answer, and step 10's thoughts.
+**Report:** the step that went otherwise with a screenshot, step 7's answer, step 10's answer, and anything you would change.
 
 **Scripted run, 2026-12-08** (the EDGEmods session, headless Chrome through the DevTools protocol, a throwaway account removed afterwards; not the owner's run). The folder picker cannot be pressed by a script, so a stand-in game folder in the browser's private file system was given to the page. Steps 3 and 5 and step 9's Undo deploy as expected with the real test mod from GitHub: the dialog read "1 mod in, 0 out, 1 KB to download.", then "Deployed: 2 files written, 0 removed.", the stand-in folder's other files untouched, and "Undone: 2 files taken out." leaving it as it was. A search for `test` listed both test mods (step 4's list). Step 8 was not run; steps 1, 2, 6, 7 and 10 need a person.
