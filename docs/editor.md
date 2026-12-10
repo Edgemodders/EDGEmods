@@ -2,7 +2,7 @@
 
 EDGEkit in the browser: a page on EDGEmods that opens the Edgemodders editor in a tab, so a modder can open a mod's folder on their PC and edit its files with nothing to install.
 
-**Status: a prototype, built (draft 0.1, 2026-12-09).** Asked for by the owner on 2026-12-09 ("prototype a new Editor page that runs the EDGEkit IDE in a browser. I will leave the details to you"). Everything here is Proposed: the details are this session's, for the owner to try and change. [Hand test 9](testing.html#9-editor) is theirs.
+**Status: a prototype, built (draft 0.2, 2026-12-10).** Asked for by the owner on 2026-12-09 ("prototype a new Editor page that runs the EDGEkit IDE in a browser. I will leave the details to you"). Everything here is Proposed: the details are this session's, for the owner to try and change. [Hand test 9](testing.html#9-editor) is theirs. Draft 0.2 adds [EDGEkit served from EDGEmods](#edgekit-served-from-edgemods-proposed): the website as EDGEkit's front door, and reaching a PC from anywhere with a password.
 
 ## What it is
 
@@ -101,7 +101,7 @@ Built on EDGEmobile's design (EDGEmobile's `docs/design.md`, "Pairing and securi
 | A paired device controls the whole PC | A terminal, every file, deploys; a phone in EDGEmobile can only do what its apps offer. Hence sessions that run out (proposed: 12 hours), a notice on the PC when a device connects, and Disconnect and Stop in the tray |
 | The editor in the loader's frame | The editor makes frames of its own; whether it works inside the loader's frame is unverified |
 | Cloudflare decrypts the traffic at its edge | Terminal keystrokes and files would pass through it readable; the first-time text says so |
-| Away from home | The address changes at each start; EDGEmobile's planned lookup service ("later") would serve both |
+| Away from home | The address changes at each start, and a device never paired needs someone at the PC to press Allow. Proposed answer: [My PCs and a password](#from-anywhere-my-pcs-and-a-password) |
 | Two EDGEdecks | The browser tab and the desktop window could deploy to the same game folder at once; unverified whether EDGEdeck refuses a second deploy |
 | The server's settings | Paths to the PC (EDGEdeck's library, REDbridge, the game) must match the desktop app's. In S0 they did not at first, and EDGEdeck offered a deploy that would have taken the player's mods out |
 
@@ -112,8 +112,9 @@ Built on EDGEmobile's design (EDGEmobile's `docs/design.md`, "Pairing and securi
 | S0 | A test on the dev PC, with no tunnel and no pairing (below) | EDGEmods session (a stand-in, not EDGEkit's build). **Run 2026-12-09** |
 | S1 | EDGEkit's build makes the server too, with its patches | EDGEkit |
 | S2 | Start remote control, the tray icon, the gatekeeper, the tunnel and pairing | EDGEkit, sharing or copying EDGEmobile's parts |
-| S3 | The Editor page says what Remote control is and links to EDGEkit | EDGEmods |
-| S4 | Reaching the PC away from home without a scan (the lookup service) | EDGEmobile and EDGEkit |
+| S3 | The Editor page as the front door: the three ways in, **Open my EDGEkit** ([below](#edgekit-served-from-edgemods-proposed)) | EDGEmods, with EDGEkit's link from S2 |
+| S4 | My PCs: finding the PC away from home (the lookup, kept by EDGEmods) | EDGEmods and EDGEkit; EDGEmobile could share it |
+| S5 | The PC's own password and authenticator code at the gatekeeper | EDGEkit |
 
 ### S0: the test on the dev PC (2026-12-09)
 
@@ -125,6 +126,72 @@ Code - OSS 1.143.1's `reh-web`, built in `E:\Modding\EDGEmods-build` (`npm run g
 | On the PC, in headless Chrome | REDcode with REDbridge 0.23.0 (592,108 game files), EDGEdeck on the real library ("28 of 188 mods on"), the other extensions in the PC's extension host |
 | From the owner's Linux laptop, through `socat` to the PC's port | The extensions load (the owner, 2026-12-09) |
 | Missing | EDGEkit's name and patches (it says Code - OSS, with upstream's Chat panel); Redscript IDE (not on Open VSX at that version) |
+
+## EDGEkit served from EDGEmods (Proposed)
+
+Asked by the owner on 2026-12-10: the website is EDGEkit's front door. Anyone opens the editor from edgemods.ai. With EDGEkit installed, the same page opens the player's full EDGEkit, which runs on their PC and shows in the browser tab. From another device or network, they reach it by signing in. The parts on the PC are EDGEkit's ([Remote control](#remote-control-every-edge-tool-from-another-device-proposed), [EDGEkit#10](https://github.com/Edgemodders/EDGEkit/issues/10)); the website's parts are EDGEmods'.
+
+**No editor in the cloud.** Considered on 2026-12-10 and set aside: an editor on EDGEmods' servers needs the game's files there (about 70 GB, every model, texture and voice line), which is handing out the game, not a mod. An ownership check does not fix it: Steam answers only for players whose game details are public, GOG and Epic let only a game's publisher check (unverified), and a copy kept for an owner is still a copy EDGEmods makes. If the idea comes back, CD Projekt RED is asked first. In this design no game file leaves the player's PC.
+
+### Three ways in
+
+| The player has | Opens | Gets |
+|---|---|---|
+| Nothing installed | edgemods.ai/editor | The browser editor (above): folders on this computer, no EDGE tools. The welcome says what EDGEkit adds, with **Get EDGEkit** |
+| EDGEkit on this PC | edgemods.ai/editor › **Open my EDGEkit** | EDGEkit on this PC in the browser tab: REDcode with REDbridge, EDGEdeck, the studios, a terminal, Git |
+| EDGEkit on the PC at home, and another device anywhere | edgemods.ai/editor › **My PCs** › the PC, then the PC's username and password | The same, through the tunnel |
+
+### How the website hands over to the PC
+
+| Point | Proposed |
+|---|---|
+| The page does not look for EDGEkit | A public page asking `localhost` now gets a permission prompt in Chrome (Local Network Access) and may be refused in Safari (unverified). So the page never asks; **Open my EDGEkit** is a link EDGEkit registers (for example `edgekit://remote/open`; the name is EDGEkit's), with **Get EDGEkit** beside it for anyone it does nothing for |
+| The PC serves the editor | EDGEkit starts its server and opens `http://localhost:<port>` with a one-time key; the gatekeeper swaps the key for a cookie and drops it from the address. The page and the server are always the same build, and the website keeps no copies of EDGEkit's versions |
+| Set aside | edgemods.ai serving the editor and connecting it to the PC, as vscode.dev does: the site would keep every EDGEkit version to match each PC's server, and every browser's rules for public pages reaching `localhost` would apply |
+| The local half | EDGEkit's own install, with the server build inside it (S1). A server-only install would save only Electron; later, if wanted |
+
+### From anywhere: My PCs and a password
+
+Pairing (above) covers a device that was once next to the PC: after Allow it is in by its key, on any network. It leaves two gaps. A device never paired (a borrowed laptop, a new machine) needs someone at the PC to press Allow. And the quick tunnel's address changes each time it starts, so the player cannot keep a link.
+
+The proposed answer is two locks, held in different places:
+
+| Lock | What | Held by |
+|---|---|---|
+| Finding the PC: **My PCs** | Signed in on edgemods.ai, `/editor` lists the player's PCs that have Remote control on, each with its current address. The player links a PC once from EDGEkit (through the EDGEmods extension's sign-in); after that the PC sends each new tunnel address, signed with a key of its own | EDGEmods: the account, the PC's name, its public key, its current address. Nothing that opens the PC |
+| Getting in: **the PC's password** | The tunnel's first page is the gatekeeper's sign-in: a username (so password managers fill it) and a password, set in EDGEkit when the player turns remote sign-in on | The PC only: a scrypt hash (Node's own `crypto`) in EDGEkit's data folder |
+
+The password never reaches EDGEmods. Someone who broke into EDGEmods, or into the player's EDGEmods account, would find the address but not the way in. The address is not treated as a secret.
+
+The password guards a terminal on the PC, so it comes with rules:
+
+| Rule | Proposed |
+|---|---|
+| Off by default | Turned on in Remote control's settings; pairing works without it |
+| Strong | At least 12 characters; EDGEkit offers a passphrase |
+| A second step | A 6-digit code from an authenticator app (TOTP), set up with a QR code when the password is set. Proposed as required: a reused or leaked password alone would hand a stranger the PC. **The owner's call** |
+| Guessing | After 5 wrong tries the sign-in waits, longer each time; after 20 in a day it stays shut until the player opens it again at the PC |
+| Seeing it | A tray notice for every sign-in and every run of wrong tries; browsers signed in are listed with the paired devices, with **Sign out** |
+| Sessions | Run out after 12 hours, as paired ones do |
+| Remember this browser | Signing in with password and code can pair the browser, in place of Allow at the PC; next time it is in by its key |
+| Cloudflare | The password passes Cloudflare's edge readable, as everything in the tunnel does; the first-time text says so |
+
+What EDGEmods builds for it (S3, S4):
+
+| Part | What |
+|---|---|
+| `/editor` | The welcome with the three ways in; My PCs when signed in, and a PC whose address has not been renewed for a while marked "may be off" |
+| The PCs table | A site.db table: the PC's id, its account, name, public key, address and when it last checked in |
+| The API | Link a PC (from EDGEkit, with the player's EDGEmods token, as the extension signs in today); renew its address (signed with the PC's key); remove it (from the Account page or EDGEkit) |
+| EDGEmobile | The same table could find EDGEmobile's PC too, the lookup service its design leaves for later ([EDGEmobile#3](https://github.com/Edgemodders/EDGEmobile/issues/3)) |
+
+Open questions for the owner:
+
+| Question | Options |
+|---|---|
+| The authenticator code | Required (proposed) or optional |
+| Finding the PC | My PCs on EDGEmods (proposed: no new service, uses the account players already have), or a fixed address per player through named Cloudflare tunnels on an Edgemodders Cloudflare account (no lookup needed; Edgemodders would run every player's tunnel; limits and costs unverified) |
+| A server-only install | Not now (proposed), or later for players who want no desktop window |
 
 ## Later
 
