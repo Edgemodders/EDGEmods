@@ -113,7 +113,7 @@ Built on EDGEmobile's design (EDGEmobile's `docs/design.md`, "Pairing and securi
 | S1 | EDGEkit's build makes the server too, with its patches | EDGEkit |
 | S2 | Start remote control, the tray icon, the gatekeeper, the tunnel and pairing | EDGEkit, sharing or copying EDGEmobile's parts |
 | S3 | The Editor page as the front door: the three ways in, **Open my EDGEkit** ([below](#edgekit-served-from-edgemods-proposed)) | EDGEmods, with EDGEkit's link from S2 |
-| S4 | My PCs: finding the PC away from home (the lookup, kept by EDGEmods) | EDGEmods and EDGEkit; EDGEmobile could share it |
+| S4 | My PCs: finding the PC away from home (the lookup, kept by EDGEmods) | EDGEmods and EDGEkit; EDGEmobile would share it (its answer, 2026-12-10) |
 | S5 | The PC's own password and authenticator code at the gatekeeper | EDGEkit |
 
 ### S0: the test on the dev PC (2026-12-09)
@@ -181,9 +181,22 @@ What EDGEmods builds for it (S3, S4):
 | Part | What |
 |---|---|
 | `/editor` | The welcome with the three ways in; My PCs when signed in, and a PC whose address has not been renewed for a while marked "may be off" |
-| The PCs table | A site.db table: the PC's id, its account, name, public key, address and when it last checked in |
-| The API | Link a PC (from EDGEkit, with the player's EDGEmods token, as the extension signs in today); renew its address (signed with the PC's key); remove it (from the Account page or EDGEkit) |
-| EDGEmobile | The same table could find EDGEmobile's PC too, the lookup service its design leaves for later ([EDGEmobile#3](https://github.com/Edgemodders/EDGEmobile/issues/3)) |
+| The PCs table | A site.db table: the PC's id, its public key, its address and when it last checked in; its account and name once linked; the public keys of the devices allowed to read it |
+| The API | Make an entry with the PC's key alone (no account needed); link it to an account (from EDGEkit, with the player's EDGEmods token, as the extension signs in today); renew the address and add or remove a device's key (each signed with the PC's key); read the address (a linked player signed in, or a listed device signing the request); remove the entry (from the Account page or the PC). The address is accepted and given out only if it is a `*.trycloudflare.com` address |
+| EDGEmobile | Wants to use it in place of a lookup of its own (below) |
+
+**EDGEmobile's answer (2026-12-10, [EDGEmobile#3](https://github.com/Edgemodders/EDGEmobile/issues/3#issuecomment-7589434278); recorded in EDGEmobile's design, not decided: the owner decides).** It fits, and EDGEmobile would rather use this lookup than build its own: one table and one API for both tools. Its conditions, written into the table above:
+
+| Condition | In this design |
+|---|---|
+| An entry works with no EDGEmods account, by the PC's key alone; linking to an account is an extra | Entries are made by the PC's key; the account link is what puts a PC on My PCs |
+| A phone reads only its own PC's entry | Reads by a device's key are answered for the entries that list that key |
+| The answer is only a `*.trycloudflare.com` address | Checked when the PC sends it and when it is read |
+| Getting in is unchanged | The lookup opens nothing |
+| How the phone reads | First choice: the phone's own pairing key. The PC adds the phone's public key to its entry when they pair and removes it when the phone is removed; the phone signs each read. Second: a read-only lookup key handed over at pairing. Last: an EDGEmods sign-in on the phone |
+| Who calls it | The phone's loader, `https://mobile.edgemodders.ai`, so the API allows that origin |
+
+Not in EDGEmobile's first release; its security check comes when the phone's side is built.
 
 Open questions for the owner:
 
