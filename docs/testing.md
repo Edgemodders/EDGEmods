@@ -214,3 +214,5 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
 **Report:** the step that went otherwise with a screenshot, step 6's answer, step 8's answer.
 
 **Scripted run, 2026-12-09** (the EDGEmods session, headless Chrome through the DevTools protocol; not the owner's run). The folder picker cannot be pressed by a script, so a stand-in mod folder in the browser's private file system was handed to the editor. Steps 1 and 2 as expected (the screenshots in the session); step 3 by the stand-in (`?folder=` opened it: `init.lua`, `edgemods.json`, `data/`); step 4 with Quick Open and Ctrl+S: the line was in `init.lua` when read back; step 7's search answered from the page. Steps 5, 6 and 8 were not run.
+
+**Scripted run of step 5, 2026-12-10** (EDGEweb's nightly session, headless Edge through playwright-core, a fresh profile, at 3767a69; not the owner's run). A stand-in folder of five files, the word `quillfish` in three of them (once in capitals): Ctrl+Shift+F found "4 results in 3 files", the two files without the word not listed; with Match Case on, "3 results in 2 files". No page errors. Steps 6 and 8 need a person.
