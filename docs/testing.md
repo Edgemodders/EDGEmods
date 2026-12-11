@@ -175,13 +175,13 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
 
 ## 8. Browser Deck
 
-**Phases:** BD1, BD2 ([Browser Deck](browser-deck.html#built-2026-12-08-bd1-and-bd2)). **Shows:** a mod goes from EDGEmods into the game folder from the browser, with nothing installed, and comes out again. **Time:** about 10 minutes, 15 with the game.
+**Phases:** BD1, BD2 ([Browser Deck](browser-deck.html#built-2026-12-08-bd1-and-bd2)), and BD3's flag in step 3. **Shows:** a mod goes from EDGEmods into the game folder from the browser, with nothing installed, and comes out again. **Time:** about 10 minutes, 15 with the game.
 
 **Needs:** the website on this PC, opened as `http://localhost:8800` in Chrome or Edge (the folder picker works only on a secure address, and `localhost` counts); any account. The game folder may be your real one: Browser Deck only removes files it wrote itself. If EDGEdeck manages that folder, the page says so; that is expected.
 
 1. Sign in, then **Browser Deck** in the menu. **Expect:** the page, an empty deck, and **Pick your game folder**.
 2. **Pick your game folder**, choose the Cyberpunk 2077 folder (the one with `bin`, `archive` and `r6`), and let EDGEmods edit it. **Expect:** "Game folder <name>", **Cyberpunk 2077 found**, a note if EDGEdeck manages it too, and Frameworks in this game with a tick or a cross for each of the six.
-3. Open http://localhost:8800/mods/edgemods-test-mod and press **Add to Browser Deck**. **Expect:** back on Browser Deck, a row for EDGEmods Test Mod, **Off**, "Also needs Cyber Engine Tweaks (not on EDGEmods)".
+3. Open http://localhost:8800/mods/edgemods-test-mod. **Expect:** under **Add to Browser Deck**, "Browser Deck can install this." (BD3's flag, from the release check; added 2026-12-10). Press **Add to Browser Deck**. **Expect:** back on Browser Deck, a row for EDGEmods Test Mod, **Off**, "Also needs Cyber Engine Tweaks (not on EDGEmods)".
 4. Type `hud` in **Add a mod**. **Expect:** EDGEmods Test HUD in the list, with **Add**. You need not add it.
 5. Tick EDGEmods Test Mod, then **Deploy**. **Expect:** "1 mod in, 0 out, 1 KB to download." Press **Deploy**. **Expect:** "Deployed: 2 files written, 0 removed.", the row says **In the game**, Downloads kept says 1 KB; in the game folder, `bin\x64\plugins\cyber_engine_tweaks\mods\edgemods-test-mod\init.lua` and `edgemods.deployment.json` at the top.
 6. Optional, with Cyber Engine Tweaks: start the game and open the CET console. **Expect:** the test mod's line.
