@@ -1,5 +1,6 @@
 export { Accounts, methodOf, safeReturn, sameOrigin, signedInFrom, SESSION_COOKIE, SESSION_LIFE_MS } from './accounts.js';
 export { createApp, type AppDeps } from './app.js';
+export { Decks, DECK_MAX_MODS, parseDeck, type DeckEntry, type SavedDeck } from './decks.js';
 export { Auth0, CONNECTIONS, type Fetch, type Method } from './auth0.js';
 export { Catalog, ftsQuery, PAGE_SIZE, SORTS, type Card, type ModView, type OwnedMod, type Query, type ReleaseView, type SearchResult } from './catalog.js';
 export { loadConfig, type AuthConfig, type Config } from './config.js';

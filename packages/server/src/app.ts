@@ -23,6 +23,7 @@ import { html, type Html } from './html.js';
 import type { ImageCache } from './images.js';
 import { ACCOUNT_TABS, accountPage, deletedPage, NOTES, signInPage, welcomePage, type AccountTab, type Note } from './pages/account.js';
 import { browsePage, defaultSort, homePage } from './pages/browse.js';
+import { Decks, parseDeck } from './decks.js';
 import { deckPage } from './pages/deck.js';
 import { editorRoutes, editorState } from './editor.js';
 import { editorPage } from './pages/editor.js';
@@ -84,6 +85,7 @@ export function createApp(deps: AppDeps): express.Express {
   const CSP = csp(auth0?.config.domain);
   const usernames = new Usernames(site, (key) => catalog.modderId(key));
   const reviews = new Reviews(site.db, catalog);
+  const decks = new Decks(site.db);
   const registry = new Registry(site.db);
   /** Add a mod's logic, once its routes are added (near the end); undefined without the GitHub App. */
   let publishing: Publishing | undefined;
@@ -836,6 +838,40 @@ export function createApp(deps: AppDeps): express.Express {
       return;
     }
     res.json({ cards: catalog.likedBy(user.id, user.adult) });
+  });
+
+  // BD3: Browser Deck saved with the account. The page sends the whole deck with the revision it started from; a save
+  // from an older revision (another browser saved first) is refused with the deck as it is saved now.
+  app.get('/api/v1/me/deck', (req, res) => {
+    const user = accounts.userOf(req);
+    res.set('Cache-Control', 'no-store');
+    if (!user) {
+      res.status(401).json({ error: 'sign-in' });
+      return;
+    }
+    res.json(decks.get(user.id));
+  });
+
+  app.put('/api/v1/me/deck', express.json({ limit: '64kb' }), (req, res) => {
+    if (refuse(req, res)) return;
+    res.set('Cache-Control', 'no-store');
+    const user = accounts.userOf(req);
+    if (!user) {
+      res.status(401).json({ error: 'sign-in' });
+      return;
+    }
+    const mods = parseDeck(req.body);
+    const base = req.body?.revision;
+    if (typeof mods === 'string' || !Number.isInteger(base) || base < 0) {
+      res.status(400).json({ error: 'deck', message: typeof mods === 'string' ? mods : 'revision must be the revision the deck was read at' });
+      return;
+    }
+    const saved = decks.save(user.id, mods, base);
+    if (!saved.ok) {
+      res.status(409).json({ error: 'changed', message: 'Your deck was changed in another browser.', ...saved.current });
+      return;
+    }
+    res.json({ revision: saved.revision, savedAt: saved.savedAt });
   });
 
   app.get('/api/v1/mods', (req, res) => {

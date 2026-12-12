@@ -4,6 +4,7 @@ import { strFromU8, unzipSync, zipSync } from 'fflate';
 // The placement rules live in the checks package, which runs them in the release check too (BD3).
 import { browserCannotWrite, needsEdgedeck, place } from '@edgemodders/edgemods-checks/dist/place.js';
 import { deploy, KEEP, readManifest, resolve, sha256, undo } from './deploy.mjs';
+import { reconcile, saved, snapshot } from './sync.mjs';
 
 const root = document.getElementById('deck');
 if (root) start(root);
@@ -17,12 +18,19 @@ function start(root) {
   const els = {
     support: $('deck-support'), folder: $('deck-folder'), q: $('deck-q'), results: $('deck-results'), deploy: $('deck-deploy'),
     undo: $('deck-undo'), progress: $('deck-progress'), note: $('deck-note'), list: $('deck-list'), empty: $('deck-empty'),
-    frameworks: $('deck-frameworks'), cache: $('deck-cache'), dialog: $('deck-dialog'),
+    frameworks: $('deck-frameworks'), cache: $('deck-cache'), dialog: $('deck-dialog'), saved: $('deck-saved'),
   };
 
-  /** @type {{ mods: { id: string, name: string, version: string, on: boolean, requires: string[], links: { name: string, url: string }[], size: number, needs?: string, plugins?: number, latest?: string }[] }} */
+  /**
+   * The deck as this browser keeps it. account, revision and synced: the account it was last saved with, that save's
+   * revision and what was saved (sync.mjs). missing: EDGEmods could not give this release when the deck came from the
+   * account.
+   * @type {{ mods: { id: string, name: string, version: string, on: boolean, requires: string[], links: { name: string, url: string }[], size: number, needs?: string, plugins?: number, latest?: string, missing?: string }[], account?: string, revision?: number, synced?: string }}
+   */
   let deck = loadDeck();
-  let me = { signedIn: false };
+  let me = { signedIn: false, loading: true };
+  /** The deck saved with the account (BD3): on once it was read for the person signed in. */
+  const sync = { on: false, savedAt: null, problem: '', timer: undefined, busy: false };
   /** @type {{ handle: FileSystemDirectoryHandle, granted: boolean, game?: boolean, others?: string[] } | undefined} */
   let folder;
   let manifest;
@@ -36,7 +44,15 @@ function start(root) {
     } catch { /* none yet, or storage is off */ }
     return { mods: [] };
   }
+  /** Keeps the deck in this browser and, for a signed-in player, saves it with the account when its saved part changed. */
   function saveDeck() {
+    keepLocal();
+    if (sync.on && snapshot(deck.mods) !== deck.synced) {
+      clearTimeout(sync.timer);
+      sync.timer = setTimeout(push, 600);
+    }
+  }
+  function keepLocal() {
     try {
       localStorage.setItem(KEY, JSON.stringify(deck));
     } catch { /* storage off: the deck lasts this visit */ }
@@ -192,13 +208,7 @@ function start(root) {
       say(`Could not add it: ${plan.problems?.[0] ?? 'EDGEmods has no release of it to add'}.`, 'warn');
       return;
     }
-    const entryOf = (m) => ({
-      id: m.id, name: m.name, version: m.version, on: false,
-      requires: plan.mods.filter((r) => r.neededBy.includes(m.id)).map((r) => r.id),
-      links: m.id === id ? plan.links.map((l) => ({ name: l.name, url: l.url })) : [],
-      size: m.files.reduce((n, f) => n + f.size, 0),
-      ...verdictOf(m),
-    });
+    const entryOf = (m) => entryFrom(plan, m, id);
     deck.mods.unshift(entryOf(picked));
     const missing = plan.mods.filter((m) => m.id !== id && !deck.mods.some((d) => d.id === m.id));
     saveDeck();
@@ -210,6 +220,17 @@ function start(root) {
     }
     say(`${picked.name} is in your deck, off. Turn it on, then Deploy.`);
     render();
+  }
+
+  /** A deck entry, off, for one of an install plan's mods; the links outside EDGEmods go with the mod the plan is for. */
+  function entryFrom(plan, m, id) {
+    return {
+      id: m.id, name: m.name, version: m.version, on: false,
+      requires: plan.mods.filter((r) => r.neededBy.includes(m.id)).map((r) => r.id),
+      links: m.id === id ? plan.links.map((l) => ({ name: l.name, url: l.url })) : [],
+      size: m.files.reduce((n, f) => n + f.size, 0),
+      ...verdictOf(m),
+    };
   }
 
   /**
@@ -232,6 +253,114 @@ function start(root) {
     saveDeck();
     render();
   }
+
+  // ---- the deck saved with the account (BD3) ----
+  /** The deck entries for a saved list: this browser's where it has the same release, the rest from EDGEmods. */
+  async function entriesFor(list) {
+    return Promise.all(list.map(async (s) => {
+      const have = deck.mods.find((m) => m.id === s.id && m.version === s.version);
+      if (have) return { ...have, on: s.on };
+      try {
+        const plan = await getJSON(`/api/v1/mods/${encodeURIComponent(s.id)}/install-plan?version=${encodeURIComponent(s.version)}`);
+        const pm = plan.mods.find((m) => m.id === s.id);
+        if (pm) return { ...entryFrom(plan, pm, s.id), on: s.on };
+      } catch { /* gone from EDGEmods, or the network */ }
+      return { id: s.id, name: s.id, version: s.version, on: s.on, requires: [], links: [], size: 0, missing: `EDGEmods could not give ${s.version} of this mod` };
+    }));
+  }
+
+  /** Takes a saved list as this browser's deck, as saved at that revision. */
+  async function adopt(list, revision, savedAt) {
+    deck.mods = await entriesFor(list);
+    Object.assign(deck, { account: me.id, revision, synced: snapshot(list) });
+    sync.savedAt = savedAt;
+    keepLocal();
+  }
+
+  /** Reads the account's deck when the page opens signed in, and settles it with this browser's (sync.mjs). */
+  async function openAccount() {
+    let server;
+    try {
+      server = await getJSON('/api/v1/me/deck');
+    } catch (err) {
+      sync.problem = `${err.message}`;
+      return;
+    }
+    sync.on = true;
+    sync.savedAt = server.savedAt;
+    const r = reconcile(deck, server, me.id);
+    if (r.action === 'adopt') {
+      await adopt(r.mods, server.revision, server.savedAt);
+      if (r.lost) say('Your deck was changed in another browser, so this is that deck now. Changes made here since its last save were not kept.', 'warn');
+    } else if (r.action === 'merge') {
+      deck.mods = await entriesFor(r.mods);
+      Object.assign(deck, { account: me.id, revision: r.base, synced: snapshot(server.mods) });
+      keepLocal();
+      await push();
+      say(`${r.added === 1 ? 'A mod' : `${r.added} mods`} from this browser's deck joined the deck saved with your account, at the bottom of the list.`);
+    } else if (r.action === 'push') {
+      const first = !deck.account;
+      Object.assign(deck, { account: me.id, revision: r.base, synced: r.base ? deck.synced : undefined });
+      await push();
+      if (first) say('Your deck is now saved with your account: sign in on another computer and it is there too.');
+    } else {
+      Object.assign(deck, { account: me.id, revision: server.revision, synced: snapshot(server.mods) });
+      keepLocal();
+    }
+  }
+
+  /** Saves the deck with the account, from the revision this browser last saw. */
+  async function push() {
+    clearTimeout(sync.timer);
+    if (!sync.on) return;
+    if (sync.busy) {
+      sync.timer = setTimeout(push, 600);
+      return;
+    }
+    sync.busy = true;
+    const list = saved(deck.mods);
+    try {
+      const res = await fetch('/api/v1/me/deck', {
+        method: 'PUT', credentials: 'same-origin',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ mods: list, revision: deck.revision ?? 0 }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (res.ok) {
+        Object.assign(deck, { account: me.id, revision: body.revision, synced: JSON.stringify(list) });
+        sync.savedAt = body.savedAt;
+        sync.problem = '';
+        keepLocal();
+      } else if (res.status === 409) {
+        await adopt(body.mods ?? [], body.revision, body.savedAt);
+        sync.problem = '';
+        say('Your deck was changed in another browser, so this is that deck now. The change you just made was not kept.', 'warn');
+      } else if (res.status === 401) {
+        sync.on = false;
+        me = { signedIn: false };
+        sync.problem = 'you are signed out';
+      } else {
+        sync.problem = body.message ?? `the site answered ${res.status}`;
+      }
+    } catch {
+      sync.problem = 'EDGEmods did not answer';
+    } finally {
+      sync.busy = false;
+      render();
+    }
+  }
+
+  /** Back on the page after a while: takes the account's deck if another browser saved it meanwhile. */
+  async function refresh() {
+    if (!sync.on || sync.busy || busy || snapshot(deck.mods) !== deck.synced) return;
+    const server = await getJSON('/api/v1/me/deck').catch(() => undefined);
+    if (!server || server.revision === deck.revision || sync.busy || snapshot(deck.mods) !== deck.synced) return;
+    await adopt(server.mods, server.revision, server.savedAt);
+    render();
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refresh();
+  });
 
   // ---- search ----
   let searchTimer;
@@ -333,7 +462,7 @@ function start(root) {
       await ask('Sign in to deploy', ['Downloads need an EDGEmods account, like every download on the site.'], 'Sign in', '/signin?return=%2Fdeck');
       return;
     }
-    const on = deck.mods.filter((m) => m.on && !m.needs);
+    const on = deck.mods.filter((m) => m.on && !m.needs && !m.missing);
     const deployed = new Map(manifest.mods.map((m) => [m.id, m.version]));
     const coming = on.filter((m) => deployed.get(m.id) !== m.version);
     const going = manifest.mods.filter((d) => !on.some((m) => m.id === d.id));
@@ -466,6 +595,7 @@ function start(root) {
 
   function statusOf(m) {
     const deployed = manifest?.mods.find((d) => d.id === m.id);
+    if (m.missing) return ['Not on EDGEmods now', 'warn', m.missing];
     if (m.needs) return ['Needs EDGEdeck', 'warn', m.needs];
     if (!m.on) return deployed ? ['Comes out at the next deploy', 'soon'] : ['Off', 'off'];
     if (!deployed) return ['Not deployed yet', 'soon'];
@@ -554,7 +684,7 @@ function start(root) {
         update.addEventListener('click', async () => {
           m.version = m.latest;
           m.latest = undefined;
-          Object.assign(m, { needs: undefined, plugins: undefined });
+          Object.assign(m, { needs: undefined, plugins: undefined, missing: undefined });
           try {
             const plan = await getJSON(`/api/v1/mods/${encodeURIComponent(m.id)}/install-plan?version=${encodeURIComponent(m.version)}`);
             Object.assign(m, verdictOf(plan.mods.find((x) => x.id === m.id)));
@@ -571,6 +701,7 @@ function start(root) {
           el('a', { href: `/mods/${encodeURIComponent(m.id)}` }, m.name),
           el('span', { class: 'meta mono' }, `v${m.version} · ${size(m.size)}${needs.length ? ` · needs ${needs.join(', ')}` : ''}`),
           ...m.links.map((l) => el('span', { class: 'meta' }, 'Also needs ', el('a', { href: l.url, rel: 'noopener', target: '_blank' }, l.name), ' (not on EDGEmods)')),
+          ...(m.missing ? [el('span', { class: 'meta' }, `${m.missing} now: it stays in your deck and is not deployed. Take it out, or update it if a newer version is offered.`)] : []),
           ...(m.needs ? [el('span', { class: 'meta' }, `Needs EDGEdeck: ${m.needs}.`)] : []),
           ...(m.plugins ? [el('span', { class: 'meta' }, `${m.plugins === 1 ? 'A game plugin (.dll)' : `${m.plugins} game plugins (.dll)`} to unzip by hand after deploying: Chrome will not write them.`)] : [])),
         el('div', { class: `dst ${kind}`, ...(why ? { title: why } : {}) }, status, update),
@@ -591,6 +722,28 @@ function start(root) {
         el('p', { class: 'dim' }, 'Seen by their folders: Chrome hides .dll files. Most mods need these. Browser Deck cannot install them; get them with EDGEdeck or from their pages until the frameworks bundle comes.'));
     }
     drawCache();
+    drawSaved();
+  }
+
+  /** Where the deck is kept: this browser only, or with the account too (BD3). */
+  function drawSaved() {
+    const parts = [el('span', { class: 'label' }, 'Your deck')];
+    if (me.loading) {
+      parts.push(el('p', { class: 'dim' }, 'Looking for your account…'));
+    } else if (!me.signedIn) {
+      parts.push(el('p', {}, sync.problem === 'you are signed out'
+        ? 'You are signed out, so your deck is kept in this browser only. Sign in again to save it with your account.'
+        : 'Kept in this browser only. Sign in and it is saved with your account, so it follows you to any computer.'),
+      el('a', { class: 'btn sm', href: '/signin?return=%2Fdeck' }, 'Sign in'));
+    } else if (sync.problem) {
+      parts.push(el('p', { class: 'warn' }, `Not saved with your account just now: ${sync.problem}. It is kept in this browser and saved with your account at your next change.`));
+    } else if (sync.on) {
+      const when = sync.savedAt ? new Date(sync.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '';
+      parts.push(el('p', {}, `Saved with your account${when ? `, last on ${when}` : ''}: sign in on another computer and it is there too. What is deployed stays with each game folder.`));
+    } else {
+      parts.push(el('p', { class: 'dim' }, 'Reading the deck saved with your account…'));
+    }
+    els.saved.replaceChildren(...parts);
   }
 
   async function drawCache() {
@@ -622,6 +775,8 @@ function start(root) {
   (async () => {
     render();
     me = await getJSON('/api/v1/me').catch(() => ({ signedIn: false }));
+    if (me.signedIn) await openAccount();
+    render();
     if (can) {
       const handle = await kv('folder').catch(() => undefined);
       if (handle) await connect(handle);

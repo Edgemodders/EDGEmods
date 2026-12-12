@@ -1,5 +1,6 @@
 // Browser Deck at /deck (docs/browser-deck.md): a mod manager in the browser. The page is a frame; public/deck.js
-// (bundled from deck/) draws the deck, which lives in this browser, and writes to the game folder the player picks.
+// (bundled from deck/) draws the deck, kept in this browser and, for a signed-in player, with their account (BD3), and
+// writes to the game folder the player picks.
 
 import { html, type Html } from '../html.js';
 import { page, type PageContext } from './layout.js';
@@ -33,6 +34,7 @@ export function deckPage(ctx: PageContext): Html {
     <ol class="deck-list" id="deck-list" aria-label="Your deck: higher wins when two mods ship the same file"></ol>
     <p class="empty deck-empty" id="deck-empty">Your deck is empty. Search above, or press Add to Browser Deck on a mod's page.</p>
     <div class="deck-side">
+      <section class="panel" id="deck-saved" aria-label="Where your deck is kept"></section>
       <section class="panel" id="deck-frameworks" aria-label="Frameworks"></section>
       <section class="panel" id="deck-cache" aria-label="Downloads kept"></section>
     </div>

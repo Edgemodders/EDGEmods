@@ -2,7 +2,7 @@
 
 A mod manager that runs in the browser, for players who do not want a mod manager program at all: pick mods on EDGEmods, press one button, and the browser puts them in the game folder. Nothing else is installed on the PC. **The name is Browser Deck (Decided, the owner, 2026-12-08).**
 
-**Status: a first version built (draft 0.4, 2026-12-09: BD3's flag).** Asked for by the owner on 2026-12-05 and shaped in chat over two days. The owner's decisions are marked Decided; the rest is Proposed. Draft 0.2 recorded the owner's answers of 2026-12-08 to open questions 2, 3 and 4. The same day the owner answered question 1 ("page first") and said "let's build it and see how it looks", so BD1 and BD2 were built at `/deck` by the website's session ([Built 2026-12-08](#built-2026-12-08-bd1-and-bd2)). The owner gives feedback from using it; [hand test 8](testing.html#8-browser-deck) is theirs.
+**Status: a first version built (draft 0.5, 2026-12-11: BD3 built, the flag and the deck saved with the account).** Asked for by the owner on 2026-12-05 and shaped in chat over two days. The owner's decisions are marked Decided; the rest is Proposed. Draft 0.2 recorded the owner's answers of 2026-12-08 to open questions 2, 3 and 4. The same day the owner answered question 1 ("page first") and said "let's build it and see how it looks", so BD1 and BD2 were built at `/deck` by the website's session ([Built 2026-12-08](#built-2026-12-08-bd1-and-bd2)). The owner gives feedback from using it; [hand test 8](testing.html#8-browser-deck) is theirs.
 
 ## Who it is for
 
@@ -96,7 +96,7 @@ No staging folder for the player to look after (Decided: the owner left it to th
 
 Most mods need the frameworks, and the deck cannot write them. So it offers a bundle (the owner's idea, 2026-12-06):
 
-1. The deck fetches each framework's newest release from its author's GitHub. EDGEdeck has the list of the six, with the repository and the file to take.
+1. The deck fetches each framework's newest release from its author's GitHub. EDGEdeck has the list of the six, with the repository and the file to take. The deck takes the sources from EDGEdeck's list, not a list of its own: the owner runs game 2.51 on framework builds from their own forks (github.com/CyberbuildsAI, branch `patch-2.51`, with release workflows; relayed by EDGEweb, 2026-12-11) and means to ask EDGEdeck to offer them as an optional source, so the bundle follows whatever choice EDGEdeck offers. Nothing built before BD4 names a framework's source.
 2. It joins them into one zip in the browser and gives it to the player as an ordinary download.
 3. The player unzips it into the game folder, once, and again when a game patch needs newer frameworks.
 
@@ -140,7 +140,7 @@ The placement rules exist twice then, in EDGEdeck and here. Proposed: a table of
 | BD0 | The spike: the test page above | Run by the owner, 2026-12-06 |
 | BD1 | Pick the game folder, remember it, find other managers; unpack one EDGEmods zip and deploy it as copies with the manifest; Undo deploy | The test mod `edgemods-test-mod` in a copy of a game folder. **Built 2026-12-08**; hand test 8 not run |
 | BD2 | The deck page: search and add, off by default, requirements offered, on/off, Deploy with the difference, the cache | Two mods with a requirement between them. **Built 2026-12-08**; hand test 8 not run |
-| BD3 | The server's "installs from the browser" flag, and the deck saved with the account | Automated, plus the deck on a second browser profile. **The flag built 2026-12-09**; the deck with the account not yet |
+| BD3 | The server's "installs from the browser" flag, and the deck saved with the account | Automated, plus the deck on a second browser profile. **Built: the flag 2026-12-09, the deck with the account 2026-12-11**; hand test 8's steps 11 and 12 not run |
 | BD4 | The frameworks bundle, and the zip of a mod's `.dll` files | A game folder with no frameworks, then a mod that needs ArchiveXL, in the game |
 | BD5 | The extension wrapper, if the owner wants it | The same tests from the extension |
 
@@ -187,9 +187,37 @@ Built 2026-12-09. Before anything downloads, the site says whether Browser Deck 
 
 Tests: `packages/checks/test/checks.test.mjs` (the verdict recorded for each case, `.7z` downloads), `packages/server/test/deck.test.mjs` (the page's line, cards, details and the plan; a check older than the question), `extensions/edgemods/test/mcp.test.mjs` (`mods_info`'s sentence).
 
-Still to do in BD3: the deck saved with the account.
+## BD3: the deck saved with the account
 
-Left for later, as the slices say: the server's "installs from the browser" flag (BD3, built 2026-12-09; until then the deck learned that a mod needs EDGEdeck when it first downloaded it), the deck saved with the account (BD3), the frameworks bundle (BD4), the extension wrapper (BD5). Not done yet either: the test cases shared with EDGEdeck (a `request` issue once this design is agreed).
+Built 2026-12-11, after the owner's "Yes, go on with the second half" (on EDGEweb's Overnight Results page, relayed by EDGEweb). For a signed-in player the deck is the account's: it follows them to any browser where they sign in. Signed out, it stays in the browser as before.
+
+| Part | Where | What it does |
+|---|---|---|
+| The table | `packages/server/src/decks.ts` (site.db migration 12, `decks`) | One deck per account: the list in order, each mod's id, the version picked and on or off; a revision; when it was saved. It goes with a deleted account |
+| The calls | `GET` and `PUT /api/v1/me/deck` in `src/app.ts` | Read, and save the whole list with the revision it was read at. A save from an older revision is refused (409) with the deck as saved now. Writes through the cookie only from EDGEmods' own pages, as every other write |
+| Which copy wins | `packages/server/deck/sync.mjs` (`reconcile`) | When the page opens signed in: see the table below |
+| The page | `deck/entry.js`, `src/pages/deck.ts` | Saves 0.6 s after each change to the saved part (adding, taking out, on or off, order, Update); takes the account's deck when the tab comes back into view and another browser saved meanwhile; a **Your deck** panel says where the deck is kept, with Sign in when signed out |
+
+| When the page opens signed in | What happens |
+|---|---|
+| The account has no deck yet | The browser's deck becomes the account's ("Your deck is now saved with your account") |
+| The browser's deck was built signed out | Its mods that the account's deck lacks join it at the bottom, as they were; then it is the account's deck |
+| The browser's deck was last saved with this account | Unchanged: nothing. Changed here since: saved. Saved from elsewhere since: the account's wins, and the page says changes made here were not kept |
+| The browser's deck was last saved with another account | The account's deck replaces it; the other person's deck is never sent to this account |
+
+| Detail | Settled |
+|---|---|
+| What is kept | Only id, version and on or off. Names, sizes, requirements and the browser verdict come from EDGEmods when the page draws them, so nothing a browser sends shows as the site's words |
+| A release EDGEmods no longer gives | Stays in the deck as **Not on EDGEmods now**, never deployed, until taken out or updated |
+| Two browsers changing it at once | The later save is refused and that page takes the saved deck, saying the change just made was not kept. Simple and never silent; merging edits is left for later if it bites |
+| What is deployed | Not with the account: each game folder has its own manifest, so the same deck on two PCs shows each one's state |
+| Limits | 500 mods, 64 KB a save |
+
+Tests: `packages/server/test/deck.test.mjs` ("the deck saved with the account (BD3)": who wins in each case, the calls with the sign-in, refused saves, a bad deck, a deleted account, the panel).
+
+Checked the same evening in headless Chrome against the PC's site, with a throwaway account removed afterwards: three separate browser profiles stood in for three computers. A added the test mod and turned it on (the account at revision 2); B, never used, opened Browser Deck and showed the test mod on; C built a deck signed out with the HUD, signed in, and the HUD joined at the bottom (revision 3); A, not reloaded, turned the test mod off and got "Your deck was changed in another browser" with the account's deck. Hand test 8's steps 11 and 12 are the owner's, on two real browsers.
+
+Left for later, as the slices say: the frameworks bundle (BD4), the extension wrapper (BD5). Not done yet either: the test cases shared with EDGEdeck (a `request` issue once this design is agreed).
 
 ## Open questions for the owner
 

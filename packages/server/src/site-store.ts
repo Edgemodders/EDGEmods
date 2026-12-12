@@ -5,6 +5,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { DECKS_MIGRATION } from './decks.js';
 import { GITHUB_LINKS_MIGRATION } from './github-links.js';
 import { DRAFTS_MIGRATION } from './publish.js';
 import { REGISTRY_MIGRATION } from './registry.js';
@@ -153,6 +154,8 @@ const MIGRATIONS = [
   GITHUB_LINKS_MIGRATION,
   // PW3: Add a mod's drafts.
   DRAFTS_MIGRATION,
+  // BD3: Browser Deck saved with the account.
+  DECKS_MIGRATION,
 ];
 
 export const REPORT_REASONS = {

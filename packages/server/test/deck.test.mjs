@@ -1,10 +1,12 @@
 // Browser Deck: where files go (packages/checks/src/place.ts), the deploy and its undo (deck/deploy.mjs) on a folder in memory,
-// and the site's side: the /deck page, Add to Browser Deck, and a download the page fetches itself.
+// and the site's side: the /deck page, Add to Browser Deck, a download the page fetches itself, and the deck saved with
+// the account (BD3: the API and which copy wins, deck/sync.mjs).
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { browserCannotWrite, browserContents, needsEdgedeck, place } from '@edgemodders/edgemods-checks/dist/place.js';
 import { BACKUPS, deploy, MANIFEST, readManifest, resolve, undo } from '../deck/deploy.mjs';
-import { fakeTenant, signIn, start } from './helpers.mjs';
+import { reconcile, snapshot } from '../deck/sync.mjs';
+import { fakeTenant, ORIGIN, signIn, start } from './helpers.mjs';
 
 const to = (paths, name = 'Street Cred', read) => Object.fromEntries(place(paths, name, read).placements.map((p) => [p.from, p.to]));
 
@@ -271,5 +273,113 @@ describe('Browser Deck on the site', () => {
     served = { url: 'https://evil.test/x', body: 'no' };
     const refused = await t.get(path, { headers: { cookie, 'x-browser-deck': '1' } });
     assert.equal(refused.status, 502);
+  });
+});
+
+describe('the deck saved with the account (BD3)', () => {
+  const entry = (id, on = false, version = '1.0.0') => ({ id, version, on, name: id, requires: [], links: [], size: 1 });
+  const server = (revision, ...mods) => ({ revision, mods: mods.map(({ id, version, on }) => ({ id, version, on })) });
+  const me = 'google-oauth2|1';
+
+  test('a deck built before signing in goes to an account with none, or joins its deck at the bottom', () => {
+    assert.deepEqual(reconcile({ mods: [] }, server(0), me), { action: 'same' });
+    assert.deepEqual(reconcile({ mods: [entry('a', true)] }, server(0), me), { action: 'push', mods: [{ id: 'a', version: '1.0.0', on: true }], base: 0 });
+    const r = reconcile({ mods: [entry('a'), entry('b', true)] }, server(4, entry('c', true), entry('a', true)), me);
+    assert.deepEqual(r, { action: 'merge', base: 4, added: 1, mods: [{ id: 'c', version: '1.0.0', on: true }, { id: 'a', version: '1.0.0', on: true }, { id: 'b', version: '1.0.0', on: true }] });
+    assert.deepEqual(reconcile({ mods: [entry('a')] }, server(4, entry('a', true)), me), { action: 'adopt', mods: [{ id: 'a', version: '1.0.0', on: true }], lost: false });
+  });
+
+  test('the same account: unchanged stays, changed here is saved, saved elsewhere first wins', () => {
+    const mods = [entry('a', true)];
+    const synced = { mods, account: me, revision: 3, synced: snapshot(mods) };
+    assert.deepEqual(reconcile(synced, server(3, ...mods), me), { action: 'same' });
+    const changed = { ...synced, mods: [entry('a', false)] };
+    assert.deepEqual(reconcile(changed, server(3, ...mods), me), { action: 'push', mods: [{ id: 'a', version: '1.0.0', on: false }], base: 3 });
+    assert.deepEqual(reconcile(changed, server(5, entry('z')), me), { action: 'adopt', mods: [{ id: 'z', version: '1.0.0', on: false }], lost: true });
+    assert.deepEqual(reconcile(synced, server(5, entry('z')), me), { action: 'adopt', mods: [{ id: 'z', version: '1.0.0', on: false }], lost: false });
+  });
+
+  test('a deck last saved with another account never goes to this one', () => {
+    const mods = [entry('secret', true)];
+    const theirs = { mods, account: 'google-oauth2|2', revision: 1, synced: snapshot(mods) };
+    assert.deepEqual(reconcile(theirs, server(0), me), { action: 'adopt', mods: [], lost: false });
+    assert.deepEqual(reconcile(theirs, server(2, entry('a'))), { action: 'adopt', mods: [{ id: 'a', version: '1.0.0', on: false }], lost: false });
+  });
+
+  let t;
+  let tenant;
+  before(async () => {
+    tenant = fakeTenant();
+    t = await start({ tenant });
+  });
+  after(() => t.close());
+  const put = (cookie, body, origin = ORIGIN) => t.get('/api/v1/me/deck', {
+    method: 'PUT', headers: { origin, 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body),
+  });
+  const read = async (cookie) => (await t.get('/api/v1/me/deck', { headers: { cookie } })).json();
+  const MODS = [{ id: 'street-cred', version: '1.0.0', on: true }, { id: 'core-lib', version: '1.2.0', on: false }];
+
+  test('saved and read with the sign-in, from EDGEmods\' own pages only', async () => {
+    assert.equal((await t.get('/api/v1/me/deck')).status, 401);
+    assert.equal((await put(undefined, { mods: [], revision: 0 })).status, 401);
+    const { cookie } = await signIn(t, tenant, { sub: 'google-oauth2|80', name: 'P', email: 'p80@example.com', email_verified: true }, { method: 'google', username: 'player80' });
+    assert.deepEqual(await read(cookie), { mods: [], revision: 0, savedAt: null });
+    assert.equal((await put(cookie, { mods: MODS, revision: 0 }, 'https://evil.test')).status, 403);
+
+    let res = await put(cookie, { mods: MODS, revision: 0 });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).revision, 1);
+    const saved = await read(cookie);
+    assert.deepEqual(saved.mods, MODS);
+    assert.equal(saved.revision, 1);
+    assert.match(saved.savedAt, /^\d{4}-\d\d-\d\dT/);
+
+    res = await put(cookie, { mods: [MODS[1]], revision: 1 });
+    assert.deepEqual({ status: res.status, revision: (await res.json()).revision }, { status: 200, revision: 2 });
+
+    // Another browser still at revision 1 is refused and given the deck as saved now.
+    res = await put(cookie, { mods: MODS, revision: 1 });
+    assert.equal(res.status, 409);
+    const changed = await res.json();
+    assert.equal(changed.error, 'changed');
+    assert.deepEqual({ mods: changed.mods, revision: changed.revision }, { mods: [MODS[1]], revision: 2 });
+    res = await put(cookie, { mods: MODS, revision: 0 });
+    assert.equal(res.status, 409, 'a first save when one exists');
+
+    // Each person has their own deck.
+    const other = await signIn(t, tenant, { sub: 'google-oauth2|81', name: 'Q', email: 'p81@example.com', email_verified: true }, { method: 'google', username: 'player81' });
+    assert.equal((await read(other.cookie)).revision, 0);
+  });
+
+  test('only mod ids, versions and on or off are kept, and a bad deck is refused', async () => {
+    const { cookie } = await signIn(t, tenant, { sub: 'google-oauth2|82', name: 'P', email: 'p82@example.com', email_verified: true }, { method: 'google', username: 'player82' });
+    const bad = async (body, words) => {
+      const res = await put(cookie, body);
+      assert.equal(res.status, 400);
+      assert.match((await res.json()).message, words);
+    };
+    await bad({ mods: 'x', revision: 0 }, /mods must be a list/);
+    await bad({ mods: [{ id: 'Not An Id', version: '1.0.0', on: true }], revision: 0 }, /mods\[0\]\.id/);
+    await bad({ mods: [{ id: 'street-cred', version: 'latest', on: true }], revision: 0 }, /mods\[0\]\.version/);
+    await bad({ mods: [{ id: 'street-cred', version: '1.0.0', on: 'yes' }], revision: 0 }, /true or false/);
+    await bad({ mods: [MODS[0], MODS[0]], revision: 0 }, /twice/);
+    await bad({ mods: MODS }, /revision/);
+    await bad({ mods: Array.from({ length: 501 }, (_, i) => ({ id: `mod-${i}`, version: '1.0.0', on: false })), revision: 0 }, /at most 500/);
+
+    const res = await put(cookie, { mods: [{ ...MODS[0], name: '<b>mine</b>', size: 9 }], revision: 0 });
+    assert.equal(res.status, 200);
+    assert.deepEqual((await read(cookie)).mods, [MODS[0]], 'names and the rest come from EDGEmods, not the browser');
+  });
+
+  test('a deleted account\'s deck goes with it', async () => {
+    const who = { sub: 'google-oauth2|83', name: 'P', email: 'p83@example.com', email_verified: true };
+    const { cookie } = await signIn(t, tenant, who, { method: 'google', username: 'player83' });
+    assert.equal((await put(cookie, { mods: MODS, revision: 0 })).status, 200);
+    t.site.deleteUser(who.sub);
+    assert.equal(t.site.db.prepare('SELECT COUNT(*) AS n FROM decks WHERE user_id = ?').get(who.sub).n, 0);
+  });
+
+  test('the page has the panel that says where the deck is kept', async () => {
+    assert.match(await t.text('/deck'), /<section class="panel" id="deck-saved" aria-label="Where your deck is kept"><\/section>/);
   });
 });
