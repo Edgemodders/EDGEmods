@@ -37,8 +37,12 @@ These need the owner's accounts or decisions. A session on the server cannot do 
 | The bucket | A new S3 bucket for EDGEmods' backups: versioned, private (block all public access), encrypted. The policy for the server's role is in step 5 |
 | Secrets | Two random values: `EDGEMODS_CHECKS_SECRET` and `EDGEMODS_INDEX_SECRET`, each made with `openssl rand -base64 48`. Each goes in two places: `/etc/edgemods.env` on the server, and the EDGEmods repository's Actions secrets. Also `EDGEMODS_SESSION_SECRET`, on the server only |
 | A GitHub token for the server | Optional: a fine-grained token with public read only, for `EDGEMODS_GITHUB_TOKEN`. Without one, GitHub allows the server 60 reads an hour |
+| The EDGEmods GitHub App, for Add a mod | The App from [GitHub App setup](github-app-setup.html), with its **At launch** changes: the live callback and setup addresses, the webhook and its secret. Its lines go in `/etc/edgemods.env`, its private key in a file such as `/etc/edgemods-github-app.pem` (root:edgemods, 0640). Without the App the site runs, and Add a mod says it is not set up |
+| A token that starts the release check | `EDGEMODS_DISPATCH_TOKEN`: a fine-grained token for Edgemodders/EDGEmods only, with Actions: read and write (step 7). Without it, a mod published on the site waits for the hourly rebuild to be checked |
 
 Secrets go straight into the file on the server, or into GitHub's settings page. Never put them in a chat, an issue, a commit or a log.
+
+Steps 1 to 3 can run before the owner's part is done: the service then runs on `127.0.0.1:8800` only, with sign-in off, and the log names each missing setting. Step 4 needs DNS, step 5 the bucket, steps 6 and 7 the secrets in GitHub. Stop at the first step whose part is missing and tell the owner which.
 
 ## 1. Check the server
 
