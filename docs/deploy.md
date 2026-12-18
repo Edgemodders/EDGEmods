@@ -8,7 +8,7 @@ How to put the EDGEmods website on the server at https://edgemods.ai, and how to
 | The nginx site, written as `add-domain.sh` writes it | `nginx -t` passes, www redirects, the internal download location answers 404 from outside, a 2 MB body is refused on ordinary paths |
 | The index handover | Through nginx and with the send script; `systemctl reload edgemods` reloads an index |
 | Not tried | certbot and the DNS check (`add-domain.sh`), Litestream with a real bucket (`setup-litestream.sh`), downloads at the free speed through nginx. These need the server |
-| On the server, 2026-12-18 (the server session, at 7101874, local only) | Steps 1 to 3: `setup-edgemods.sh` ran in about 14 seconds with Node 24.18.0, no `STOPPED`, and `/healthz` answered `{"ok":true,"mods":0,...}` on `127.0.0.1:8800`. No nginx site yet: the owner gives the server blocks' details first. Two fixes to this page came from it (step 3's log lines, step 6's commands run from `/opt/edgemods/current`) |
+| On the server, 2026-12-18 (the server session, at 7101874, local only) | Steps 1 to 3: `setup-edgemods.sh` ran in about 14 seconds with Node 24.18.0, no `STOPPED`, and `/healthz` answered `{"ok":true,"mods":0,...}` on `127.0.0.1:8800`. No nginx site yet: the owner gives the server blocks' details first. Two fixes to this page came from it (step 3's log lines, step 6's commands run from `/opt/edgemods/current`). Then at 405a275: the two test mods added and an index built on the server, `"mods":2`, both "checking" as expected |
 
 The plan behind it is in [the design](design.html#hosting) ("Hosting" and "Runners"). In short: EDGEmods runs on the same server as TheLostRealms, beside it and never inside it. It has its own user, folder, settings, service, nginx file, backup unit and S3 bucket, and changes nothing of TheLostRealms'.
 
@@ -98,7 +98,7 @@ journalctl -u edgemods -n 20 --no-pager
 
 Once the sign-in settings are filled, the log should say `Sign-in: on, with <tenant>; come back to https://edgemods.ai/auth/callback`. While none of them is set, it says `Sign-in: off (none of EDGEMODS_AUTH0_DOMAIN, ... is set ...)`; with some set, each one still missing is named under `Sign-in: off.`. `Add a mod: off (no GitHub App ...)` shows until the App's lines are in. Every setting is described in the file itself.
 
-**Check:** `curl -s http://127.0.0.1:8800/healthz` answers `{"ok":true,...}`. `mods` may be 0: a release shows only once a passing check result has reached the site (step 7).
+**Check:** `curl -s http://127.0.0.1:8800/healthz` answers `{"ok":true,...}`. `mods` is 0 on a new server: the registry is empty until step 6.
 
 ## 4. The domain and HTTPS
 
@@ -179,7 +179,7 @@ sudo -u edgemods mv /var/lib/edgemods/index.db.new /var/lib/edgemods/index.db
 sudo systemctl reload edgemods
 ```
 
-`/healthz` still shows `"mods":0` until each release has a passing check result (step 7).
+`/healthz` then shows `"mods":2`. Until a release has a passing check result (step 7), its mod shows as **New: checking files**, with nothing to download, and the API's cards say `"checking": true` (the rule in [Publishing on the website](design.html#publishing-on-the-website-decided-the-owner-2026-12-07)). Never record a check result by hand on the live site.
 
 **Check:** in Actions, run **Index rebuild** by hand. Its last step says `edgemods.ai took the index`, and `journalctl -u edgemods | grep Index` on the server shows the swap.
 
@@ -191,7 +191,7 @@ A release shows on the website only once its release check passed ([the registry
 
 The test mods have no result on a new site. Run **Index rebuild** by hand once the secrets are set: its last step starts a **Release check** for each of them, and each records its result.
 
-**Check:** the **Release check** runs pass, `curl -s https://edgemods.ai/healthz` shows `"mods":2`, and the test mods have pages.
+**Check:** the **Release check** runs pass, and the test mods' pages lose **New: checking files** and offer their downloads (`curl -s https://edgemods.ai/api/v1/mods` shows `"checking": false` on both cards).
 
 ## Updating
 
@@ -212,7 +212,8 @@ When `deploy/nginx/edgemods-downloads.conf` changes, the script installs it and 
 | The service does not start | `journalctl -u edgemods -n 50 --no-pager`. "There is no index" means the first index failed to build: run step 3 again and read its index lines |
 | Sign-in is off | The log's lines under `Sign-in:` name each missing setting |
 | 502 from nginx | `systemctl status edgemods`; that it listens on the port in `/etc/edgemods.env` |
-| The site shows no mods | No passing check results yet (step 7; the **Release check** runs say why), or the index has none (`curl -s 127.0.0.1:8800/healthz`) |
+| The site shows no mods | The index has none (`curl -s 127.0.0.1:8800/healthz`; is the registry empty? step 6), or a release check failed for every release (the **Release check** runs say why) |
+| A mod stays on **New: checking files** | No check result has reached the site (step 7): the **Release check** run for it, and the secrets and `EDGEMODS_SITE` |
 | A new index was refused | The **Index rebuild** run's last step, and `journalctl -u edgemods | grep Index` |
 | Backups | `journalctl -u litestream-edgemods -n 50`; run `setup-litestream.sh` again, which checks everything again |
 | Memory | The unit caps the service at 768 MB (`MemoryMax`); `systemctl status edgemods` shows what it uses |

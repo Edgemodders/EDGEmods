@@ -1,7 +1,9 @@
 // What the website shows: index.db (from the indexer) read together with site.db (check results, moderation),
 // attached to the same connection. One rule decides what anyone sees, in shownSql(): a release shows once it has
 // passed EDGEmods' release checks; a mod shows with its newest such release that is not a pre-release (or its
-// newest pre-release if it has nothing else), unless an admin hid or blocked it.
+// newest pre-release if it has nothing else), unless an admin hid or blocked it. A mod with no passing release yet
+// shows its unchecked releases as "New: checking files", with nothing to download (docs/design.md, "Publishing on
+// the website").
 
 import { existsSync, renameSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
