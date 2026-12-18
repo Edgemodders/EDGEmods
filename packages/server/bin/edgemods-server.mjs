@@ -21,7 +21,9 @@ try {
   const address = server.address();
   console.log(`EDGEmods on http://${typeof address === 'object' && address ? `${address.address}:${address.port}` : config.host}, index ${config.indexPath}`);
   if (config.showUnchecked) console.log('Showing releases that have not passed the release checks (EDGEMODS_SHOW_UNCHECKED=1): for a developer\'s PC only.');
-  console.log(config.auth ? `Sign-in: on, with ${config.auth.domain}; come back to ${config.publicUrl}/auth/callback. Admins: ${config.admins.length}.` : 'Sign-in: off.');
+  console.log(config.auth ? `Sign-in: on, with ${config.auth.domain}; come back to ${config.publicUrl}/auth/callback. Admins: ${config.admins.length}.`
+    : config.authProblems.length ? 'Sign-in: off.'
+    : 'Sign-in: off (none of EDGEMODS_AUTH0_DOMAIN, EDGEMODS_AUTH0_CLIENT_ID, EDGEMODS_AUTH0_CLIENT_SECRET, EDGEMODS_SESSION_SECRET is set; docs/auth0-setup.md).');
   for (const problem of config.authProblems) console.log(`  ${problem}`);
   console.log(config.githubApp
     ? `Add a mod: on, with the GitHub App ${config.githubApp.slug}; GitHub comes back to ${config.publicUrl}/github/callback. Release check: ${config.releaseCheck}.`

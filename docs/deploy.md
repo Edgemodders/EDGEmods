@@ -1,6 +1,6 @@
 # Deploy
 
-How to put the EDGEmods website on the server at https://edgemods.ai, and how to update it. It is written to be followed step by step, by a person or by the Claude session that looks after the server. Written 2026-11-22 for R3h. **The scripts have not run on the server yet**, so read what each step prints. On 2026-11-22 they ran in an Amazon Linux 2023 container with systemd and Node 22.23 (on a PC, with Docker):
+How to put the EDGEmods website on the server at https://edgemods.ai, and how to update it. It is written to be followed step by step, by a person or by the Claude session that looks after the server. Written 2026-11-22 for R3h. **Steps 1 to 3 ran on the server on 2026-12-18 (local only); steps 4 to 7 have not**, so read what each step prints. On 2026-11-22 the scripts ran in an Amazon Linux 2023 container with systemd and Node 22.23 (on a PC, with Docker):
 
 | Tried | Result |
 |---|---|
@@ -8,6 +8,7 @@ How to put the EDGEmods website on the server at https://edgemods.ai, and how to
 | The nginx site, written as `add-domain.sh` writes it | `nginx -t` passes, www redirects, the internal download location answers 404 from outside, a 2 MB body is refused on ordinary paths |
 | The index handover | Through nginx and with the send script; `systemctl reload edgemods` reloads an index |
 | Not tried | certbot and the DNS check (`add-domain.sh`), Litestream with a real bucket (`setup-litestream.sh`), downloads at the free speed through nginx. These need the server |
+| On the server, 2026-12-18 (the server session, at 7101874, local only) | Steps 1 to 3: `setup-edgemods.sh` ran in about 14 seconds with Node 24.18.0, no `STOPPED`, and `/healthz` answered `{"ok":true,"mods":0,...}` on `127.0.0.1:8800`. No nginx site yet: the owner gives the server blocks' details first. Two fixes to this page came from it (step 3's log lines, step 6's commands run from `/opt/edgemods/current`) |
 
 The plan behind it is in [the design](design.html#hosting) ("Hosting" and "Runners"). In short: EDGEmods runs on the same server as TheLostRealms, beside it and never inside it. It has its own user, folder, settings, service, nginx file, backup unit and S3 bucket, and changes nothing of TheLostRealms'.
 
@@ -95,7 +96,7 @@ sudo systemctl restart edgemods
 journalctl -u edgemods -n 20 --no-pager
 ```
 
-The log should say `Sign-in: on, with <tenant>; come back to https://edgemods.ai/auth/callback`. Each setting that is missing is named under it. Every setting is described in the file itself.
+Once the sign-in settings are filled, the log should say `Sign-in: on, with <tenant>; come back to https://edgemods.ai/auth/callback`. While none of them is set, it says `Sign-in: off (none of EDGEMODS_AUTH0_DOMAIN, ... is set ...)`; with some set, each one still missing is named under `Sign-in: off.`. `Add a mod: off (no GitHub App ...)` shows until the App's lines are in. Every setting is described in the file itself.
 
 **Check:** `curl -s http://127.0.0.1:8800/healthz` answers `{"ok":true,...}`. `mods` may be 0: a release shows only once a passing check result has reached the site (step 7).
 
@@ -160,12 +161,25 @@ In the EDGEmods repository on GitHub, Settings, Secrets and variables, Actions (
 | Variable | `EDGEMODS_SITE` | `https://edgemods.ai`. The workflow does nothing until this is set |
 | Variable, optional | `EDGEMODS_INDEX_RUNS_ON` | Leave unset: the rebuild runs on GitHub's runner (the owner, 2026-11-22). `["self-hosted","edgemods"]` would use a runner on the server, which is not set up |
 
-The registry starts empty on a new server. Put the two test mods on it (the server session, in the checkout):
+The registry starts empty on a new server. Put the two test mods on it (the server session). Run the commands from the installed build, `/opt/edgemods/current`: the checkout in your home folder has no `node_modules` or `dist`, since the script builds in a temporary folder.
 
 ```sh
-sudo -u edgemods env EDGEMODS_DATA=/var/lib/edgemods node packages/server/bin/edgemods-registry.mjs add CyberbuildsAI/edgemods-test-mod
-sudo -u edgemods env EDGEMODS_DATA=/var/lib/edgemods node packages/server/bin/edgemods-registry.mjs add CyberbuildsAI/edgemods-test-rednode
+cd /opt/edgemods/current
+sudo -u edgemods env EDGEMODS_DATA=/var/lib/edgemods /usr/bin/node packages/server/bin/edgemods-registry.mjs add CyberbuildsAI/edgemods-test-mod
+sudo -u edgemods env EDGEMODS_DATA=/var/lib/edgemods /usr/bin/node packages/server/bin/edgemods-registry.mjs add CyberbuildsAI/edgemods-test-rednode
+sudo -u edgemods env EDGEMODS_DATA=/var/lib/edgemods /usr/bin/node packages/server/bin/edgemods-registry.mjs list
 ```
+
+Before the index rebuild from GitHub is connected, an index with them can be built on the server, then swapped in as below:
+
+```sh
+cd /opt/edgemods/current
+sudo -u edgemods /usr/bin/node packages/indexer/bin/edgemods-index.mjs --site-db /var/lib/edgemods/site.db --out /var/lib/edgemods/index.db.new
+sudo -u edgemods mv /var/lib/edgemods/index.db.new /var/lib/edgemods/index.db
+sudo systemctl reload edgemods
+```
+
+`/healthz` still shows `"mods":0` until each release has a passing check result (step 7).
 
 **Check:** in Actions, run **Index rebuild** by hand. Its last step says `edgemods.ai took the index`, and `journalctl -u edgemods | grep Index` on the server shows the swap.
 
