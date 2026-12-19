@@ -135,6 +135,23 @@ Asked by the owner on 2026-12-10: the website is EDGEkit's front door. Anyone op
 
 **2026-12-19, the owner:** they will ask CD Projekt RED about an editor in the browser, with an ownership check as evidence: Steam's, now built as [Connect Steam](design.html#connect-steam-built-2026-12-19), or a weaker one, checksums of the player's own game files (which show the files are there, not that they were bought; still stronger than none). Nothing changes in this design until CD Projekt RED answers.
 
+**An editor on EDGEmods' servers: feasible, but on hold (the owner, 2026-12-19).** How it would work for many people at once:
+
+| Part | Shared or per person |
+|---|---|
+| The game's files | One read-only copy, shared by every sandbox |
+| The person's mod projects | Their own folder, which no one else can see |
+| The editor's server and extensions | One per person: a Code - OSS server, its extension host, REDbridge, terminals. It starts on demand and stops when idle |
+| Isolation | A sandbox (a container) per person is required: extensions and terminals run any code, so without one, a person could read others' projects or the server's secrets |
+
+Why it waits:
+
+- **Cost.** It needs machines of its own, not today's server, which is shared with TheLostRealms and caps EDGEmods at 768 MB of memory. WolvenKit can use gigabytes per session, and the machine time is charged per use.
+- **The game files can still be copied out.** A verified owner with a terminal or an extension can still copy every file in their sandbox. An ownership check limits who gets in; it does not stop that. This belongs in the question to CD Projekt RED.
+- **REDbridge on Linux.** It runs on REDbridge's `linux-native` branch, which is not merged yet. Server machines are usually Linux.
+
+The player's own PC already holds everything such a sandbox would (the game, their projects), which is why Remote control and My PCs come first.
+
 ### Three ways in
 
 | The player has | Opens | Gets |
