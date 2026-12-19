@@ -260,7 +260,7 @@ The server then accepts this application's tokens as it does the extension's, an
 
 ## Later: the live site (R3h)
 
-The live site gets its own tenant, so test accounts and test settings never mix with players' accounts. When R3h comes:
+The live site gets its own tenant, so test accounts and test settings never mix with players' accounts. **Follow [Auth0 for the live site](auth0-prod-setup.html) for it**: the whole setup with only the production values. The table below is the summary of what differs.
 
 | Step | What |
 |---|---|

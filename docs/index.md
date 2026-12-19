@@ -17,6 +17,7 @@ EDGEmods is the EDGE mod registry for Cyberpunk 2077: a website that lists mods 
 | [Editor](editor.html) | A prototype at `/editor` (draft 0.1, 2026-12-09): EDGEkit in the browser, Code - OSS's web build with EDGEkit's name and theme, for editing a mod's files with nothing to install |
 | [GitHub App](github-app-setup.html) | The owner's checklist for the EDGEmods GitHub App behind Add a mod, and its settings |
 | [Auth0 setup](auth0-setup.html) | The owner's checklist for the Auth0 tenant, the GitHub OAuth App and the settings file |
+| [Auth0 for the live site](auth0-prod-setup.html) | The same checklist for the production tenant, with only the production values: the login domain, Google's and GitHub's own keys, email through Amazon SES, the server's settings |
 | [Deploy](deploy.html) | Putting the website on the server at edgemods.ai and updating it: the scripts, the owner's part, the checks after each step |
 | [Changelog](changelog.html) | What changed in each release of the server and website |
 | [EDGEdeck docs](https://edgemodders.github.io/EDGEdeck/) | The mod manager that installs what EDGEmods finds |

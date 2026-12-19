@@ -49,6 +49,8 @@ nav:
     url: /github-app-setup.html
   - title: Auth0
     url: /auth0-setup.html
+  - title: Auth0 (live site)
+    url: /auth0-prod-setup.html
   - title: Deploy
     url: /deploy.html
   - title: Changelog
