@@ -1,6 +1,6 @@
 # Deploy
 
-How to put the EDGEmods website on the server at https://edgemods.ai, and how to update it. It is written to be followed step by step, by a person or by the Claude session that looks after the server. Written 2026-11-22 for R3h. **Steps 1 to 3 ran on the server on 2026-12-18 (local only); steps 4 to 7 have not**, so read what each step prints. On 2026-11-22 the scripts ran in an Amazon Linux 2023 container with systemd and Node 22.23 (on a PC, with Docker):
+How to put the EDGEmods website on the server at https://edgemods.ai, and how to update it. It is written to be followed step by step, by a person or by the Claude session that looks after the server. Written 2026-11-22 for R3h. **Steps 1 to 4 are done on the server (2026-12-18 and 19; step 4 by hand, open to the owner's address only); steps 5 to 7 are not**, so read what each step prints. On 2026-11-22 the scripts ran in an Amazon Linux 2023 container with systemd and Node 22.23 (on a PC, with Docker):
 
 | Tried | Result |
 |---|---|
@@ -9,6 +9,7 @@ How to put the EDGEmods website on the server at https://edgemods.ai, and how to
 | The index handover | Through nginx and with the send script; `systemctl reload edgemods` reloads an index |
 | Not tried | certbot and the DNS check (`add-domain.sh`), Litestream with a real bucket (`setup-litestream.sh`), downloads at the free speed through nginx. These need the server |
 | On the server, 2026-12-18 (the server session, at 7101874, local only) | Steps 1 to 3: `setup-edgemods.sh` ran in about 14 seconds with Node 24.18.0, no `STOPPED`, and `/healthz` answered `{"ok":true,"mods":0,...}` on `127.0.0.1:8800`. No nginx site yet: the owner gives the server blocks' details first. Two fixes to this page came from it (step 3's log lines, step 6's commands run from `/opt/edgemods/current`). Then at 405a275: the two test mods added and an index built on the server, `"mods":2`, both "checking" as expected |
+| On the server, 2026-12-18 and 19 (the owner and the server session) | Step 4 done by hand, not with `add-domain.sh`: `/etc/nginx/conf.d/edgemods.ai.conf` written from `deploy/nginx/edgemods.ai.conf`, HTTPS from certbot for `edgemods.ai` and `www`, open to the owner's address only for testing (403 for everyone else, so GitHub's calls in steps 6 and 7 cannot reach it yet). The server's shared drop rules for scanner paths are included, with `.7z` allowed for downloads. The production Auth0 tenant set up from [Auth0 for the live site](auth0-prod-setup.html) on 2026-12-19: the log says `Sign-in: on, with login.edgemods.ai`, nothing missing. Not tried yet: a sign-in, a download through nginx |
 
 The plan behind it is in [the design](design.html#hosting) ("Hosting" and "Runners"). In short: EDGEmods runs on the same server as TheLostRealms, beside it and never inside it. It has its own user, folder, settings, service, nginx file, backup unit and S3 bucket, and changes nothing of TheLostRealms'.
 
@@ -111,6 +112,8 @@ It checks that `edgemods.ai` and `www.edgemods.ai` point at this server. Then it
 
 It edits no other nginx file. If another file already serves `edgemods.ai`, it stops and names it.
 
+**If the site is open to some addresses only while it is tested** (a security group or a firewall rule): certbot's check needs port 80 reachable from anywhere, as Let's Encrypt fetches a file from its own servers, and again at each renewal, about every 60 days. So keep port 80 open to all, which only redirects to HTTPS and serves that file, and limit 443 alone. If the limit is in nginx instead, allow `/.well-known/acme-challenge/` to everyone on port 80, and check with `sudo certbot renew --dry-run`. The script's last check calls `https://edgemods.ai/healthz` from the server itself, so allow the server's own public address on 443 too.
+
 **Check:** `https://edgemods.ai` shows the home page; `https://www.edgemods.ai` goes to it; signing in works.
 
 **Also check** (the downloads snippet has never run on a server):
@@ -151,6 +154,8 @@ It writes `/etc/litestream-edgemods.yml` and the `litestream-edgemods` unit. Bef
 ## 6. New indexes from GitHub
 
 The site reads a mod at once when it is published on the website; everything else comes from the hourly rebuild. `.github/workflows/index.yml` builds a fresh `index.db` on GitHub's runner, every hour and when started by hand, from the website's registry (asked at `https://edgemods.ai/api/v1/registry/lookup`, signed with `EDGEMODS_CHECKS_SECRET`). It sends the index to `https://edgemods.ai/api/v1/admin/index`, signed with `EDGEMODS_INDEX_SECRET`. The site checks the index opens, is the right format, and has at least half the mods that show now. Then it swaps it in. Otherwise it keeps the old one and logs why.
+
+GitHub's runners call the site from changing addresses, so this step and step 7 need `https://edgemods.ai/api/` reachable from anywhere: lift any limit to some addresses first.
 
 In the EDGEmods repository on GitHub, Settings, Secrets and variables, Actions (the owner):
 
