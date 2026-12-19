@@ -320,6 +320,7 @@ Asked by the owner on 2026-12-19: show that a player owns Cyberpunk 2077, as evi
 | The library | Steam's Web API with `EDGEMODS_STEAM_API_KEY`: `ISteamUser/GetPlayerSummaries` (the Steam name) and `IPlayerService/GetOwnedGames` (is app 1091500 there). Steam lists games only when the account's game details are public; otherwise the answer is "Steam did not show your games", never "no", and the page says how to make them public and **Check again**. Steam Family sharing, GOG and Epic copies do not count |
 | Kept | site.db migration 13, `steam_links`: one Steam account per EDGEmods account, its Steam name, owns the game (yes, no, unknown), when checked. In **Download my data**; **Disconnect Steam** deletes it; deleting the account deletes it. The privacy draft says so |
 | Code | `src/steam.ts`, the routes in `app.ts` (`/steam/connect`, `/steam/callback`, `POST /me/steam/check`, `POST /me/steam/disconnect`), the panel in `src/pages/account.ts`; `test/steam.test.mjs` against a stand-in Steam |
+| Tried | On the live site 2026-12-19: the owner connected their Steam account, with `EDGEMODS_STEAM_API_KEY` set on the server, and it worked |
 | Not yet | No API field or MCP tool reads it; nothing on the site needs it yet. Store checks for GOG and Epic are not possible for us as far as known (only a game's publisher can ask; unverified) |
 
 ## Hosting
