@@ -166,7 +166,7 @@ The player's own PC already holds everything such a sandbox would (the game, the
 
 | Point | Proposed |
 |---|---|
-| The page does not look for EDGEkit | A public page asking `localhost` now gets a permission prompt in Chrome (Local Network Access) and may be refused in Safari (unverified). So the page never asks; **Open my EDGEkit** is a link EDGEkit registers (for example `edgekit://remote/open`; the name is EDGEkit's), with **Get EDGEkit** beside it for anyone it does nothing for |
+| The page does not look for EDGEkit | A public page asking `localhost` now gets a permission prompt in Chrome (Local Network Access) and may be refused in Safari (unverified). So the page never asks; **Open my EDGEkit** is a link EDGEkit registers, with **Get EDGEkit** beside it for anyone it does nothing for. Since the owner's 2026-12-19 direction (the agent installs on its own too), the link is the agent's own scheme, not `edgekit://`; its name and the agent's download name are EDGEkit's to choose once the owner confirms |
 | The PC serves the editor | EDGEkit starts its server and opens `http://localhost:<port>` with a one-time key; the gatekeeper swaps the key for a cookie and drops it from the address. The page and the server are always the same build, and the website keeps no copies of EDGEkit's versions |
 | Set aside | edgemods.ai serving the editor and connecting it to the PC, as vscode.dev does: the site would keep every EDGEkit version to match each PC's server, and every browser's rules for public pages reaching `localhost` would apply |
 | The local half | EDGEkit's own install, with the server build inside it (S1). A server-only install would save only Electron; later, if wanted |
