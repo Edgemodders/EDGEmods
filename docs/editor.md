@@ -190,7 +190,7 @@ The password guards a terminal on the PC, so it comes with rules:
 |---|---|
 | Off by default | Turned on in Remote control's settings; pairing works without it |
 | Strong | At least 12 characters; EDGEkit offers a passphrase |
-| A second step | A 6-digit code from an authenticator app (TOTP), set up with a QR code when the password is set. Proposed as required: a reused or leaked password alone would hand a stranger the PC. **The owner's call** |
+| A second step | A 6-digit code from an authenticator app (TOTP), set up with a QR code when the password is set. Required: a reused or leaked password alone would hand a stranger the PC. **Decided by the owner, 2026-12-19** (in EDGEkit's chat; EDGEkit's design, "Remote control: decisions") |
 | Guessing | After 5 wrong tries the sign-in waits, longer each time; after 20 in a day it stays shut until the player opens it again at the PC |
 | Seeing it | A tray notice for every sign-in and every run of wrong tries; browsers signed in are listed with the paired devices, with **Sign out** |
 | Sessions | Run out after 12 hours, as paired ones do |
@@ -219,13 +219,14 @@ What EDGEmods builds for it (S3, S4):
 
 Not in EDGEmobile's first release; its security check comes when the phone's side is built.
 
+**Decided by the owner on 2026-12-19, in EDGEkit's chat** (EDGEkit's design, "Remote control: decisions"): the agent is a program of its own with a tray icon, installed by EDGEkit's installer or alone, off until the player turns it on; the server inside the installer if its size allows (measured in EDGEkit's R0); the tunnel and pairing code copied from EDGEmobile; the EDGE tools' pages from the PC on a second address, never Microsoft's servers; the authenticator code **required**; the connecting page at `remote.edgemodders.ai` (EDGEweb's). EDGEkit started R0 that day.
+
 Open questions for the owner:
 
 | Question | Options |
 |---|---|
-| The authenticator code | Required (proposed) or optional |
 | Finding the PC | My PCs on EDGEmods (proposed: no new service, uses the account players already have), or a fixed address per player through named Cloudflare tunnels on an Edgemodders Cloudflare account (no lookup needed; Edgemodders would run every player's tunnel; limits and costs unverified) |
-| A server-only install | Not now (proposed), or later for players who want no desktop window |
+| A server-only install | Not now (proposed), or later for players who want no desktop window. Partly overtaken by the agent decision above (the agent installs alone); what the agent alone brings is EDGEkit's R1 |
 
 ## Later
 
