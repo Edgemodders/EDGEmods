@@ -236,6 +236,9 @@ export function createApp(deps: AppDeps): express.Express {
     const pending = accounts.pendingOf(req);
     res.append('Set-Cookie', accounts.clearPendingCookie());
     if (typeof req.query.error === 'string') {
+      // The reason is Auth0's (or the sign-in provider's, passed on): logged so a misset key shows in the log.
+      const why = typeof req.query.error_description === 'string' ? req.query.error_description : '';
+      console.warn(`Sign-in refused by Auth0: ${req.query.error.slice(0, 60)}${why ? `: ${why.slice(0, 300)}` : ''}`.replace(/[\r\n\t]+/g, ' '));
       return fail(req.query.error === 'access_denied' ? 'The sign-in was cancelled, or the account did not let EDGEmods in.' : 'Auth0 could not sign you in. Try again in a moment.');
     }
     if (!pending || typeof req.query.state !== 'string' || req.query.state !== pending.state || typeof req.query.code !== 'string' || !req.query.code) {
