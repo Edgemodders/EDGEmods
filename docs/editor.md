@@ -105,6 +105,8 @@ Built on EDGEmobile's design (EDGEmobile's `docs/design.md`, "Pairing and securi
 | Two EDGEdecks | The browser tab and the desktop window could deploy to the same game folder at once; unverified whether EDGEdeck refuses a second deploy |
 | The server's settings | Paths to the PC (EDGEdeck's library, REDbridge, the game) must match the desktop app's. In S0 they did not at first, and EDGEdeck offered a deploy that would have taken the player's mods out |
 
+**The tray agent (the owner, 2026-12-19):** "if we can push towards the agent tray build and install, but by itself and automatic through EDGEkit". So the agent is a program that installs and runs on its own, and EDGEkit's installer installs it automatically. EDGEkit's design (its `docs/design.md`, "Remote control", 2026-12-13) had proposed a second process of `EDGEkit.exe` instead; passed to EDGEkit's session the same day.
+
 ### Slices
 
 | Slice | What | Whose |
@@ -233,3 +235,4 @@ Open questions for the owner:
 | Open a mod's repository from its page (**Edit in the browser**) | The EDGEmods GitHub App reads and commits through a file system provider, as Edit the page does now |
 | The EDGE tools in the browser | Each tool's own browser build (a web extension), where the tool can work without Node: `edgemods.json` checks, EDGEmods' browse panel |
 | Connect to EDGEkit on the PC | Became [Remote control](#remote-control-every-edge-tool-from-another-device-proposed) (2026-12-09) |
+| Editor as a service, for admins only, as a demo (the owner, 2026-12-19: "things to keep in mind for later") | A pitch to CD Projekt RED: Cyberpunk modding as a service, for them to allow or to join. Players keep the local routes. The shape talked about: a Windows AMI first (Linux later), with Windows, the editor, the EDGE tools and the owner's game, one machine per admin started from it for a demo and stopped after. The AWS free tier does not fit: its `t3.micro` has 1 GB of memory and 30 GB of disk, against roughly 16 GB and 150 GB needed. Rough cost (unverified, from public prices on 2026-12-19): about $0.30 an hour for a 16 GB Windows instance while it runs, about $12 a month for the disk even when stopped, plus the AMI's snapshot. On Linux, REDbridge's chosen route is its Windows build under Wine (it passes there, textures included); packing a mod the game loads is untested under Wine. Not decided |
