@@ -38,12 +38,14 @@ if (url.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(url.hostna
 const body = readFileSync(file);
 const ts = String(Math.floor(Date.now() / 1000));
 const signature = `sha256=${createHmac('sha256', secret).update(`${ts}.`).update(body).digest('hex')}`;
+// Checked before the site writes anything: the time and the length alone.
+const uploadSignature = `sha256=${createHmac('sha256', secret).update(`upload.${ts}.${body.length}`).digest('hex')}`;
 try {
   const res = await fetch(url, {
     method: 'POST',
     body,
     redirect: 'error',
-    headers: { 'content-type': 'application/vnd.sqlite3', 'x-edgemods-timestamp': ts, 'x-edgemods-signature': signature },
+    headers: { 'content-type': 'application/vnd.sqlite3', 'x-edgemods-timestamp': ts, 'x-edgemods-signature': signature, 'x-edgemods-upload-signature': uploadSignature },
   });
   const text = await res.text();
   let answer;

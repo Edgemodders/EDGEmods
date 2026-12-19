@@ -1339,7 +1339,10 @@ export function createApp(deps: AppDeps): express.Express {
   // The index handover (docs/design.md, "Runners"): the rebuild on the owner's runner sends a fresh index.db. The
   // body goes to a file beside the index, never into memory. X-EDGEmods-Timestamp (Unix seconds) and the body are
   // signed together, so an old index cannot be sent again later; the service checks the file and swaps it in, or
-  // keeps the current one.
+  // keeps the current one. X-EDGEmods-Upload-Signature signs the timestamp and the length alone, and is checked
+  // before a byte is written, so a caller without the secret cannot make the server write anything; and one upload
+  // runs at a time.
+  let indexUploading = false;
   app.post('/api/v1/admin/index', (req, res, next) => {
     if (!config.indexSecret) {
       res.status(503).json({ error: 'not-configured' });
@@ -1360,6 +1363,18 @@ export function createApp(deps: AppDeps): express.Express {
       res.status(413).json({ error: 'size', max: INDEX_MAX_BYTES });
       return;
     }
+    const pre = /^sha256=([0-9a-f]{64})$/.exec(req.get('x-edgemods-upload-signature') ?? '');
+    const preWant = createHmac('sha256', secret).update(`upload.${ts}.${length}`).digest();
+    if (!pre || !timingSafeEqual(preWant, Buffer.from(pre[1], 'hex'))) {
+      res.set('Connection', 'close').status(401).json({ error: 'bad-signature' });
+      return;
+    }
+    if (indexUploading) {
+      res.set('Connection', 'close').status(409).json({ error: 'busy', message: 'Another index is being sent.' });
+      return;
+    }
+    indexUploading = true;
+    res.on('close', () => { indexUploading = false; });
     const file = join(dirname(config.indexPath), `index.db.upload-${randomBytes(6).toString('hex')}`);
     const hmac = createHmac('sha256', secret).update(`${ts}.`);
     const out = createWriteStream(file, { flags: 'wx' });
