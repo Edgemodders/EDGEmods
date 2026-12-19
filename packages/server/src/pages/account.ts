@@ -6,6 +6,7 @@ import { compareVersions } from '@edgemodders/edgemods-format';
 import type { Card, DownloadedMod, OwnedMod } from '../catalog.js';
 import { html, type Html } from '../html.js';
 import type { User } from '../site-store.js';
+import type { SteamLink } from '../steam.js';
 import { USERNAME_PROBLEMS, type UsernameProblem } from '../usernames.js';
 import { ago, date } from '../words.js';
 import { card } from './browse.js';
@@ -28,6 +29,16 @@ export const NOTES = {
   'password-failed': 'The password email could not be sent. Try again in a few minutes.',
   'delete-confirm': 'Tick the box to confirm, then press Delete account again.',
   'delete-failed': 'Your account could not be deleted just now; nothing was removed. Try again in a few minutes.',
+  'steam-connected': 'Your Steam account is connected.',
+  'steam-owned': 'Your Steam account is connected, and Cyberpunk 2077 is in its library.',
+  'steam-not-owned': 'Your Steam account is connected, but Steam does not list Cyberpunk 2077 in its library.',
+  'steam-private': 'Your Steam account is connected, but Steam did not show its games. Make your game details public on Steam, then press Check again.',
+  'steam-check-failed': 'Your Steam account is connected, but Steam did not answer about its games. Press Check again in a few minutes.',
+  'steam-cancelled': 'Connecting Steam was cancelled. Nothing changed.',
+  'steam-failed': 'Steam\'s answer could not be confirmed, so nothing was connected. Try again.',
+  'steam-expired': 'That Steam connection expired or was started in another window. Start again.',
+  'steam-taken': 'That Steam account is connected to another EDGEmods account already.',
+  'steam-disconnected': 'Your Steam account is disconnected, and what EDGEmods kept about it is deleted.',
 } as const;
 export type Note = keyof typeof NOTES;
 
@@ -65,6 +76,10 @@ export interface AccountData {
   /** My reviews, the mods ready to review and the ones still waiting. */
   reviews: MyReviews;
   canDelete: boolean;
+  /** The connected Steam account, if any. */
+  steam?: SteamLink;
+  /** Whether this server can ask Steam about libraries (EDGEMODS_STEAM_API_KEY). */
+  steamCanCheck?: boolean;
   note?: Note;
 }
 
@@ -96,6 +111,35 @@ export function accountPage(ctx: PageContext, tab: AccountTab, d: AccountData): 
   </main>`);
 }
 
+/** Connect Steam: which Steam account, and whether Cyberpunk 2077 is in its library. */
+function steamPanel(d: AccountData): Html {
+  const s = d.steam;
+  if (!s) {
+    return html`<div class="panel" id="steam"><p class="label">Steam</p>
+      <p class="dim small">Connect your Steam account to show that Cyberpunk 2077 is in your library. Nothing needs it yet; features that need a copy of the game, such as editing mods in the browser, may later. You sign in on Steam's own page: EDGEmods never sees your Steam password, and gets only your SteamID${d.steamCanCheck ? ', your Steam name and whether you own the game' : ''}.</p>
+      <a class="btn sm" href="/steam/connect">Connect Steam</a></div>`;
+  }
+  const library = !d.steamCanCheck
+    ? html`<span class="dim">This server cannot ask Steam about libraries yet.</span>`
+    : s.checkedAt === undefined
+      ? html`<span class="dim">Not checked yet.</span>`
+      : s.ownsGame === true
+        ? html`<span class="tag g">Cyberpunk 2077 is in your library</span>`
+        : s.ownsGame === false
+          ? html`<span class="tag y">Steam does not list Cyberpunk 2077</span> <span class="dim small">A game shared with you through Steam Family does not count, and nor does a copy from GOG or Epic.</span>`
+          : html`<span class="tag y">Steam did not show your games</span> <span class="dim small">On Steam: your profile › Edit Profile › Privacy Settings › Game details: Public. Then Check again; you can set it back afterwards.</span>`;
+  return html`<div class="panel" id="steam"><p class="label">Steam</p>
+    <dl class="kv">
+      <dt>Account</dt><dd>${s.persona ?? 'Steam account'} <a class="dim small" href="https://steamcommunity.com/profiles/${s.steamId}" rel="noopener noreferrer">${s.steamId}</a></dd>
+      <dt>Cyberpunk 2077</dt><dd>${library}</dd>
+      ${s.checkedAt ? html`<dt>Checked</dt><dd>${ago(s.checkedAt)}</dd>` : ''}
+    </dl>
+    <div class="row">
+      ${d.steamCanCheck ? html`<form method="post" action="/me/steam/check"><button class="btn sm" type="submit">Check again</button></form>` : ''}
+      <form method="post" action="/me/steam/disconnect"><button class="btn sm" type="submit">Disconnect Steam</button></form>
+    </div></div>`;
+}
+
 function profilePanel(d: AccountData): Html {
   const u = d.user;
   const managedBy = d.method === 'github' ? 'GitHub' : d.method === 'google' ? 'Google' : undefined;
@@ -122,6 +166,7 @@ function profilePanel(d: AccountData): Html {
       <p class="dim small">Each way of signing in is its own EDGEmods account for now. Linking them, so GitHub, Google and email share one account, comes later.</p>
       ${d.method === 'github' ? '' : html`<p class="dim small">Publishing mods needs a GitHub sign-in.</p>`}
     </div>
+    ${steamPanel(d)}
     <div class="panel"><p class="label">Your data</p>
       <div class="row"><a class="btn sm" href="/me/data" download>Download my data</a></div>
       <form method="post" action="/me/delete" class="danger-zone">

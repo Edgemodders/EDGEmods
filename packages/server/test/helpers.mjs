@@ -73,7 +73,7 @@ export async function testIndex(out, keep = MODS.map((m) => m.id)) {
  * old check (2026-01-01), so it does not show; with `uncheckedNew` it has no result at all, like a mod just
  * published, and shows as "New: checking files".
  */
-export async function start({ showUnchecked = false, uncheckedNew = false, viewer, checksSecret, indexSecret, fetchImage, tenant, tokens = true, admins = [], downloads = { mode: 'redirect', freeSpeed: 3 * 1024 * 1024 }, githubFetch, githubApp, releaseCheck = 'off', dispatchToken, editorDir, editorOrigins } = {}) {
+export async function start({ showUnchecked = false, uncheckedNew = false, viewer, checksSecret, indexSecret, fetchImage, tenant, tokens = true, admins = [], downloads = { mode: 'redirect', freeSpeed: 3 * 1024 * 1024 }, githubFetch, githubApp, releaseCheck = 'off', dispatchToken, editorDir, editorOrigins, steamFetch, steamApiKey } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'edgemods-server-'));
   const indexPath = join(dir, 'index.db');
   await testIndex(indexPath);
@@ -110,10 +110,10 @@ export async function start({ showUnchecked = false, uncheckedNew = false, viewe
   const config = {
     host: '127.0.0.1', port: 0, dataDir: dir, indexPath, publicUrl: 'https://edgemods.test', checksSecret, indexSecret, showUnchecked, imageMaxAge: 60, auth, authProblems: [], admins, downloads,
     githubApp: githubApp?.config, githubAppProblems: [], releaseCheck, dispatchToken, uploadMax: 50 * 1024 * 1024,
-    editorDir, editorOrigins,
+    editorDir, editorOrigins, steamApiKey,
   };
   const accounts = new Accounts(config, site, auth && new Auth0(auth, `${config.publicUrl}/auth/callback`, (url, init) => tenant.fetch(url, init)));
-  const app = createApp({ config, catalog, site, images, accounts, githubFetch, ...(githubApp ? { githubAppFetch: githubApp.fetch } : {}), ...(viewer ? { viewer: () => viewer } : {}) });
+  const app = createApp({ config, catalog, site, images, accounts, githubFetch, ...(githubApp ? { githubAppFetch: githubApp.fetch } : {}), ...(steamFetch ? { steamFetch } : {}), ...(viewer ? { viewer: () => viewer } : {}) });
   const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   return {

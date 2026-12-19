@@ -24,6 +24,7 @@ import type { ImageCache } from './images.js';
 import { ACCOUNT_TABS, accountPage, deletedPage, NOTES, signInPage, welcomePage, type AccountTab, type Note } from './pages/account.js';
 import { browsePage, defaultSort, homePage } from './pages/browse.js';
 import { Decks, parseDeck } from './decks.js';
+import { SteamLinks, steamOwnership, steamSignInUrl, verifySteamAnswer } from './steam.js';
 import { deckPage } from './pages/deck.js';
 import { editorRoutes, editorState } from './editor.js';
 import { editorPage } from './pages/editor.js';
@@ -54,6 +55,8 @@ export interface AppDeps {
   githubFetch?: Fetch;
   /** For tests: stands in for GitHub behind the EDGEmods GitHub App (Add a mod). */
   githubAppFetch?: typeof fetch;
+  /** Steam's OpenID and Web API (tests use a stand-in). */
+  steamFetch?: typeof fetch;
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -86,6 +89,8 @@ export function createApp(deps: AppDeps): express.Express {
   const usernames = new Usernames(site, (key) => catalog.modderId(key));
   const reviews = new Reviews(site.db, catalog);
   const decks = new Decks(site.db);
+  const steam = new SteamLinks(site.db);
+  const steamFetch = deps.steamFetch ?? fetch;
   const registry = new Registry(site.db);
   /** Add a mod's logic, once its routes are added (near the end); undefined without the GitHub App. */
   let publishing: Publishing | undefined;
@@ -320,7 +325,77 @@ export function createApp(deps: AppDeps): express.Express {
       })(),
       reviews: reviews.mine(user),
       canDelete: Boolean(auth0?.canManage),
+      steam: steam.get(user.id),
+      steamCanCheck: Boolean(config.steamApiKey),
     }));
+  });
+
+  // ---- Connect Steam (src/steam.ts): Steam's own sign-in, then whether Cyberpunk 2077 is in the library ----
+  const STEAM_COOKIE = 'edgemods_steam';
+  const steamReturn = (state: string): string => `${config.publicUrl}/steam/callback?state=${state}`;
+  /** Asks Steam's Web API and records the answer; the note to show. */
+  const checkSteam = async (userId: string, steamId: string): Promise<Note> => {
+    if (!config.steamApiKey) return 'steam-connected';
+    try {
+      const o = await steamOwnership(config.steamApiKey, steamId, steamFetch);
+      steam.record(userId, o);
+      return o.ownsGame === true ? 'steam-owned' : o.ownsGame === false ? 'steam-not-owned' : 'steam-private';
+    } catch (err) {
+      console.error(`Steam library check: ${err instanceof Error ? err.message : err}`);
+      return 'steam-check-failed';
+    }
+  };
+
+  app.get('/steam/connect', (req, res) => {
+    const user = signedIn(req, res);
+    if (!user) return;
+    noStore(res);
+    const state = randomBytes(24).toString('base64url');
+    res.append('Set-Cookie', accounts.sealedCookie(STEAM_COOKIE, { state, user: user.id }, 10 * 60_000, '/steam'));
+    res.redirect(302, steamSignInUrl(`${config.publicUrl}/`, steamReturn(state)));
+  });
+
+  app.get('/steam/callback', async (req, res) => {
+    const user = signedIn(req, res);
+    if (!user) return;
+    noStore(res);
+    const pending = accounts.openSealed<{ state: string; user: string }>(req, STEAM_COOKIE);
+    res.append('Set-Cookie', accounts.clearCookie(STEAM_COOKIE, '/steam'));
+    if (!pending || pending.user !== user.id || req.query.state !== pending.state) return backTo(res, 'profile', 'steam-expired');
+    let answer: Awaited<ReturnType<typeof verifySteamAnswer>>;
+    try {
+      answer = await verifySteamAnswer(req.query as Record<string, unknown>, steamReturn(pending.state), steamFetch);
+    } catch (err) {
+      console.error(`Connect Steam: ${err instanceof Error ? err.message : err}`);
+      return backTo(res, 'profile', 'steam-failed');
+    }
+    if ('problem' in answer) {
+      if (answer.problem !== 'cancelled') console.warn(`Connect Steam refused: ${answer.problem}`);
+      return backTo(res, 'profile', answer.problem === 'cancelled' ? 'steam-cancelled' : 'steam-failed');
+    }
+    const other = steam.ownerOf(answer.steamId);
+    if (other && other !== user.id) return backTo(res, 'profile', 'steam-taken');
+    steam.link(user.id, answer.steamId);
+    site.log(user.username ?? user.id, 'Connected Steam', answer.steamId);
+    backTo(res, 'profile', await checkSteam(user.id, answer.steamId));
+  });
+
+  app.post('/me/steam/check', form, async (req, res) => {
+    if (refuse(req, res)) return;
+    const user = signedIn(req, res);
+    if (!user) return;
+    const link = steam.get(user.id);
+    if (!link) return backTo(res, 'profile', 'steam-expired');
+    backTo(res, 'profile', await checkSteam(user.id, link.steamId));
+  });
+
+  app.post('/me/steam/disconnect', form, (req, res) => {
+    if (refuse(req, res)) return;
+    const user = signedIn(req, res);
+    if (!user) return;
+    steam.unlink(user.id);
+    site.log(user.username ?? user.id, 'Disconnected Steam', '');
+    backTo(res, 'profile', 'steam-disconnected');
   });
 
   app.get('/welcome', (req, res) => {

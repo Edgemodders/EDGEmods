@@ -10,6 +10,7 @@ import { GITHUB_LINKS_MIGRATION } from './github-links.js';
 import { DRAFTS_MIGRATION } from './publish.js';
 import { REGISTRY_MIGRATION } from './registry.js';
 import { recomputeScore, REVIEW_REPORTS_MIGRATION, REVIEWS_MIGRATION } from './reviews.js';
+import { STEAM_LINKS_MIGRATION } from './steam.js';
 
 /** Each step brings the database from the version before it; PRAGMA user_version records how far it is. */
 const MIGRATIONS = [
@@ -156,6 +157,8 @@ const MIGRATIONS = [
   DRAFTS_MIGRATION,
   // BD3: Browser Deck saved with the account.
   DECKS_MIGRATION,
+  // Connect Steam: the connected Steam account and whether Cyberpunk 2077 is in its library.
+  STEAM_LINKS_MIGRATION,
 ];
 
 export const REPORT_REASONS = {
@@ -562,7 +565,8 @@ export class SiteStore {
       mod: r.mod_id, status: r.status, createdAt: r.created_at, ...(r.withdrawn_at ? { withdrawnAt: r.withdrawn_at } : {}),
       history: this.db.prepare('SELECT n, at, score, version, text FROM review_revisions WHERE review_id = ? ORDER BY n').all(r.id),
     }));
-    return { account: user, likes, downloads, reviews, sessions };
+    const steam = this.db.prepare('SELECT steam_id AS steamId, persona, owns_game AS ownsCyberpunk2077, checked_at AS checkedAt, linked_at AS connectedAt FROM steam_links WHERE user_id = ?').get(userId);
+    return { account: user, likes, downloads, reviews, sessions, ...(steam ? { steam } : {}) };
   }
 
   close(): void {

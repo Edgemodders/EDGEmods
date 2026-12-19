@@ -50,10 +50,11 @@ export function privacyPage(ctx: PageContext): Html {
 </ul>
 
 <h2>Cookies</h2>
-<p>Only two, both needed for signing in. Neither tracks you anywhere else.</p>
+<p>Only these, all needed for signing in or connecting an account. None tracks you anywhere else.</p>
 <ul>
   <li><code>edgemods_session</code> keeps you signed in for up to 30 days. We store only a fingerprint of it (SHA-256), so a copy of our database cannot sign anyone in.</li>
   <li><code>edgemods_login</code> lives for 10 minutes while you sign in, and is then removed.</li>
+  <li><code>edgemods_github</code> and <code>edgemods_steam</code> live for 10 minutes while you connect GitHub (to publish) or Steam, and are then removed.</li>
 </ul>
 
 <h2>What you do on EDGEmods</h2>
@@ -61,6 +62,7 @@ export function privacyPage(ctx: PageContext): Html {
   <li><b>Likes.</b> Others see how many likes a mod has, not who gave them.</li>
   <li><b>Downloads.</b> Which mod, version and file you downloaded, and when. Others see only how many times a mod was downloaded. Your list is your Downloaded mods tab.</li>
   <li><b>Reports.</b> The reason and your note. Admins see who sent a report.</li>
+  <li><b>Steam, if you connect it.</b> Your SteamID, your Steam name and whether Steam lists Cyberpunk 2077 in your library, with when we last asked. You sign in on Steam's own page; we never see your Steam password. Steam tells us about your games only if your game details are public. Disconnect Steam on your Account page deletes all of it.</li>
 </ul>
 
 <h2>Who sees what</h2>
@@ -72,6 +74,7 @@ export function privacyPage(ctx: PageContext): Html {
   <tr><td>Auth0 (Okta)</td><td>Sign-in, and the email it sends you (verifying your address, resetting a password). Its servers are in the United States.</td></tr>
   <tr><td>Amazon Web Services</td><td>The server that runs EDGEmods, the encrypted backup of our database (Amazon S3), and sending email (Amazon SES). Region: ${todo('AWS region')}.</td></tr>
   <tr><td>GitHub, Google</td><td>Only when you choose to sign in with them, under their own privacy policies.</td></tr>
+  <tr><td>Valve (Steam)</td><td>Only when you connect your Steam account: you sign in on Steam's page, and our server asks Steam's Web API for your Steam name and your games, under Valve's privacy policy.</td></tr>
   <tr><td>GitHub</td><td>Mods live in their authors' GitHub repositories. Our server fetches the files for your download, so GitHub does not see you. A link to a repository takes you to GitHub, under GitHub's policy.</td></tr>
 </table>
 

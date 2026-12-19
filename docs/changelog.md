@@ -14,6 +14,8 @@ How to keep it (the convention in every Edgemodders repo, 2026-10-19):
 
 ### New
 
+- Connect Steam, on your Account page: sign in on Steam's own page, and EDGEmods shows whether Cyberpunk 2077 is in your Steam library (Steam shows it only when your game details are public). Nothing needs it yet. Disconnect Steam deletes what EDGEmods kept.
+
 - Browser Deck, at /deck and in the main menu: a mod manager in the browser, for players who want nothing to install. In Chrome or Edge on a computer, pick your game folder once, add mods (or press Add to Browser Deck on a mod's page), turn them on and press Deploy; the browser puts their files in the game, and Undo deploy takes them out again. A mod's .dll files, which Chrome will not write, come as a zip to unzip by hand. A first version, for feedback.
 - Browser Deck is saved with your account when you are signed in: which mods, on or off, and their order. Sign in on another computer and your deck is there; a deck you built before signing in joins it at the bottom. What is deployed stays with each game folder. A panel on the page says where your deck is kept.
 - Before you download, a mod's page says whether Browser Deck can install it, and why not when it needs EDGEdeck (options to choose from, a REDmod mod, only game plugins, not a zip). Browser Deck shows it too, as soon as a mod is added and in its search list. The release check works it out, so mods show it from their next release.

@@ -133,6 +133,8 @@ Asked by the owner on 2026-12-10: the website is EDGEkit's front door. Anyone op
 
 **No editor in the cloud.** Considered on 2026-12-10 and set aside: an editor on EDGEmods' servers needs the game's files there (about 70 GB, every model, texture and voice line), which is handing out the game, not a mod. An ownership check does not fix it: Steam answers only for players whose game details are public, GOG and Epic let only a game's publisher check (unverified), and a copy kept for an owner is still a copy EDGEmods makes. If the idea comes back, CD Projekt RED is asked first. In this design no game file leaves the player's PC.
 
+**2026-12-19, the owner:** they will ask CD Projekt RED about an editor in the browser, with an ownership check as evidence: Steam's, now built as [Connect Steam](design.html#connect-steam-built-2026-12-19), or a weaker one, checksums of the player's own game files (which show the files are there, not that they were bought; still stronger than none). Nothing changes in this design until CD Projekt RED answers.
+
 ### Three ways in
 
 | The player has | Opens | Gets |

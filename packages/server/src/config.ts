@@ -63,6 +63,8 @@ export interface Config {
    * the site is on localhost, and the Editor is off on any other address.
    */
   editorOrigins?: string;
+  /** Steam's Web API key, to see whether a connected Steam account owns Cyberpunk 2077 (Connect Steam). */
+  steamApiKey?: string;
 }
 
 export interface GitHubAppConfig {
@@ -135,6 +137,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     clamscan: env.EDGEMODS_CLAMSCAN || undefined,
     editorDir: env.EDGEMODS_EDITOR ? resolve(env.EDGEMODS_EDITOR) : undefined,
     editorOrigins: env.EDGEMODS_EDITOR_ORIGINS || undefined,
+    steamApiKey: env.EDGEMODS_STEAM_API_KEY?.trim() || undefined,
   };
 }
 

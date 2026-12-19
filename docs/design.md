@@ -309,6 +309,19 @@ A modder who signs in with email or Google can browse but does not see their pub
 | Modder check | Publishing endpoints require an Auth0 user id from the GitHub connection, which carries the numeric GitHub user id. Before publishing, the extension checks that its VS Code GitHub sign-in is the same GitHub user |
 | Code | Based on the Apache-2.0 sign-in in TheLostRealms' `Registry/`, with its notice kept. TheLostRealms' `Server/` files are under the Business Source License and are not copied. **Built:** `packages/server/src/jwt.ts` and `src/auth0.ts` are adapted from `Registry/admin-login.js` and stay Apache-2.0, with `packages/server/NOTICE` and `licenses/Apache-2.0.txt` |
 
+### Connect Steam (built 2026-12-19)
+
+Asked by the owner on 2026-12-19: show that a player owns Cyberpunk 2077, as evidence for asking CD Projekt RED about an editor in the browser that would need the game's files ([Editor](editor.html)). The owner will ask CD Projekt RED with either this check or a weaker one (checksums of the player's own game files), which is still stronger than none.
+
+| Part | Built |
+|---|---|
+| Not a sign-in method | Steam signs people in with OpenID 2.0, which Auth0 does not support. A signed-in person connects Steam from the Account page's Profile tab (**Connect Steam**) |
+| The proof | `/steam/connect` sends the browser to Steam's own page (`steamcommunity.com/openid/login`) with a return address carrying a state, kept in a sealed 10-minute cookie `edgemods_steam`. On the way back the server checks the answer (from Steam, for this return address, signed fields, under 10 minutes old) and asks Steam itself whether it is genuine (`check_authentication`); only then is the SteamID kept. A made-up SteamID is refused |
+| The library | Steam's Web API with `EDGEMODS_STEAM_API_KEY`: `ISteamUser/GetPlayerSummaries` (the Steam name) and `IPlayerService/GetOwnedGames` (is app 1091500 there). Steam lists games only when the account's game details are public; otherwise the answer is "Steam did not show your games", never "no", and the page says how to make them public and **Check again**. Steam Family sharing, GOG and Epic copies do not count |
+| Kept | site.db migration 13, `steam_links`: one Steam account per EDGEmods account, its Steam name, owns the game (yes, no, unknown), when checked. In **Download my data**; **Disconnect Steam** deletes it; deleting the account deletes it. The privacy draft says so |
+| Code | `src/steam.ts`, the routes in `app.ts` (`/steam/connect`, `/steam/callback`, `POST /me/steam/check`, `POST /me/steam/disconnect`), the panel in `src/pages/account.ts`; `test/steam.test.mjs` against a stand-in Steam |
+| Not yet | No API field or MCP tool reads it; nothing on the site needs it yet. Store checks for GOG and Epic are not possible for us as far as known (only a game's publisher can ask; unverified) |
+
 ## Hosting
 
 **Decided:**
