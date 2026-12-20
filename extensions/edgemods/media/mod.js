@@ -4,6 +4,13 @@
   'use strict';
   const vscode = acquireVsCodeApi();
   const mod = document.body.dataset.mod;
+  // Each click flashes its button for 100 ms (EDGEfx's buttons, edgemods.css): it was pressed, at once.
+  document.addEventListener('click', (e) => {
+    const b = e.target instanceof Element ? e.target.closest('button, .btn') : null;
+    if (!b || b.disabled) return;
+    b.classList.add('hit');
+    setTimeout(() => b.classList.remove('hit'), 100);
+  });
 
   function showTab(key) {
     const tabs = document.querySelectorAll('[data-tab]');

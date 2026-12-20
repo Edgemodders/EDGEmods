@@ -40,3 +40,20 @@ body.side { padding: 8px 10px 24px; font-size: 15px; background-image: none; }
 .side .empty .btn { margin-top: 8px; }
 .side .more { align-self: flex-start; }
 .side .foot { margin: 8px 0 0; font-size: 13px; }
+
+/* ---- how buttons answer (the owner, 2026-12-19: every tool takes EDGEfx's media/buttons.css) ----
+   EDGEfx's states on this extension's own buttons: .btn (also a link), .btn.go the main one, the side panel's pills
+   and chips. Yellow when pointed at, a stronger fill while pressed and for 100 ms after each click (.hit, set by
+   browse.js and mod.js), flat: no shadow, nothing moves. The danger button keeps its red: it warns. */
+.btn:hover:not([disabled]), .pill:hover, .side .chip:hover {
+  border-color: var(--yellow); color: var(--yellow); background-color: color-mix(in srgb, var(--yellow) 12%, var(--panel));
+}
+.btn.danger:hover:not([disabled]) { border-color: var(--red); color: var(--red); background-color: color-mix(in srgb, var(--red) 12%, var(--panel)); }
+.btn:active:not([disabled]), .btn.hit:not([disabled]), .pill:active, .pill.hit, .side .chip:active, .side .chip.hit {
+  border-color: var(--yellow); color: var(--yellow); background-color: color-mix(in srgb, var(--yellow) 32%, var(--panel));
+}
+/* The main button and the chosen pill keep dark words on yellow: lighter when pointed at, darker when pressed. */
+.btn.go:hover:not([disabled]), .pill[aria-selected="true"]:hover { color: #08090d; border-color: var(--yellow); background-color: #fff36a; }
+.btn.go:active:not([disabled]), .btn.go.hit:not([disabled]), .pill[aria-selected="true"]:active, .pill[aria-selected="true"].hit {
+  color: #08090d; border-color: var(--yellow); background-color: color-mix(in srgb, #000 35%, var(--yellow));
+}

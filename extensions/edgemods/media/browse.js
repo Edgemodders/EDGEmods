@@ -4,6 +4,13 @@
   'use strict';
   const vscode = acquireVsCodeApi();
   const $ = (s) => document.querySelector(s);
+  // Each click flashes its button for 100 ms (EDGEfx's buttons, edgemods.css): it was pressed, at once.
+  document.addEventListener('click', (e) => {
+    const b = e.target instanceof Element ? e.target.closest('button, .btn, .pill, .chip') : null;
+    if (!b || b.disabled) return;
+    b.classList.add('hit');
+    setTimeout(() => b.classList.remove('hit'), 100);
+  });
   const q = $('#q');
   const pills = $('.pills');
   const chips = $('.chips');

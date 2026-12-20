@@ -24,3 +24,4 @@ What changed in each release of the EDGEmods extension for VS Code. The Marketpl
 - A mod's tab shows what EDGEdeck has of it (the version, and whether it is in the game) and offers an update when a newer version is out.
 - Without EDGEdeck, installing offers to get it or to save the files instead.
 - Assistants can install too: `mods_install` asks VS Code, which shows you what the mod brings and waits for your yes.
+- Buttons answer as in every EDGE tool: yellow when you point at them, and a short flash on each click.
