@@ -43,7 +43,7 @@ export function activate(context: vscode.ExtensionContext): EdgemodsApi {
     download: (mod, version, file) => downloads.save(mod, version, file ? [file] : undefined),
     browse: (f) => browse.show(f),
   });
-  const browse = new BrowseView(context.extensionUri, { ...host, openMod: (id) => panels.open(id) });
+  const browse = new BrowseView(context.extensionUri, { ...host, openMod: (id) => panels.open(id) }, context.globalState);
   context.subscriptions.push(
     accounts.onDidChangeAccount(() => {
       panels.refreshAll();
@@ -51,8 +51,13 @@ export function activate(context: vscode.ExtensionContext): EdgemodsApi {
     }),
     vscode.window.registerWebviewViewProvider(BrowseView.id, browse),
     vscode.window.registerWebviewPanelSerializer(ModPanels.viewType, panels),
-    vscode.commands.registerCommand('edgemods.findMod', () => findMod(accounts, 'Find a mod on EDGEmods', (id) => panels.open(id))),
-    vscode.commands.registerCommand('edgemods.openMod', (id: unknown) => (typeof id === 'string' ? panels.open(id) : findMod(accounts, 'Find a mod on EDGEmods', (m) => panels.open(m)))),
+    // Search and Filter in the Mods view (src/browse.ts). edgemods.findMod keeps its id; it is Search... now.
+    vscode.commands.registerCommand('edgemods.findMod', () => searchCommand(browse)),
+    vscode.commands.registerCommand('edgemods.clearSearch', () => browse.clearSearch()),
+    vscode.commands.registerCommand('edgemods.filter', () => filterCommand(browse)),
+    vscode.commands.registerCommand('edgemods.filterChange', () => filterCommand(browse)),
+    vscode.commands.registerCommand('edgemods.clearFilter', () => browse.clearFilter()),
+    vscode.commands.registerCommand('edgemods.openMod', (id: unknown) => (typeof id === 'string' ? panels.open(id) : findMod(accounts, 'Open a mod on EDGEmods', (m) => panels.open(m)))),
     vscode.commands.registerCommand('edgemods.installMod', () => findMod(accounts, 'Install a mod from EDGEmods', (id) => installer.install({ mod: id }))),
     vscode.commands.registerCommand('edgemods.refresh', () => {
       browse.refresh();
@@ -147,7 +152,7 @@ async function mcpSetup(context: vscode.ExtensionContext, site: string): Promise
   if (!picked) return;
   if (picked.action === 'claude') {
     await vscode.env.clipboard.writeText(claude);
-    void vscode.window.showInformationMessage('Copied. Paste it in a terminal, then ask Claude Code to find a mod.');
+    void vscode.window.showInformationMessage('Copied. Paste it in a terminal, then ask Claude Code to search EDGEmods for a mod.');
   } else if (picked.action === 'json') {
     await vscode.env.clipboard.writeText(json);
     void vscode.window.showInformationMessage('Copied the JSON entry for the server.');
@@ -169,7 +174,66 @@ async function openLink(panels: ModPanels, install: (link: InstallLink) => Promi
   await install(link);
 }
 
-/** EDGEmods: Find a mod, and Install a mod. Searches as you type; picking one opens its tab, or installs it. */
+/** Search...: asks for words; the hits land in the Mods view and stay until Clear the Search. */
+async function searchCommand(browse: BrowseView): Promise<void> {
+  const q = await vscode.window.showInputBox({
+    title: 'Search EDGEmods',
+    prompt: 'Loose words from a mod\'s name, description, tags or author. The hits show in the Mods view. Empty clears the Search.',
+    placeHolder: 'Words to search for',
+    value: browse.searchText,
+  });
+  if (q === undefined) return;
+  if (q.trim()) await browse.setSearch(q);
+  else await browse.clearSearch();
+}
+
+/** The one Filter... box, while it is open. */
+let filterBox: vscode.InputBox | undefined;
+
+/**
+ * Filter...: narrows the Mods view as you type, and what was typed stays on however the box closes (Enter, Escape,
+ * or another box opening over it): the Filter stays until Clear the Filter or an empty box. Only one box at a time;
+ * a Filter changed meanwhile in the panel or by Clear the Filter becomes the box's text.
+ */
+async function filterCommand(browse: BrowseView): Promise<void> {
+  if (filterBox) {
+    filterBox.show();
+    return;
+  }
+  await vscode.commands.executeCommand(`${BrowseView.id}.focus`);
+  const box = vscode.window.createInputBox();
+  filterBox = box;
+  box.title = 'Filter the Mods view';
+  box.placeholder = 'Words in a mod\'s name';
+  box.prompt = 'Every word must match, in any order, in a mod\'s name or id. It narrows what the view shows; it never adds mods. Empty clears the Filter.';
+  box.value = browse.filterText;
+  // Clicking into the narrowed list must not close the box.
+  box.ignoreFocusOut = true;
+  let typing = false;
+  const follow = browse.onDidChangeFilter(({ text }) => {
+    if (typing || box.value === text) return;
+    box.value = text;
+  });
+  box.onDidChangeValue((v) => {
+    // Already the view's Filter (an echo of the line above, if VS Code sends one): nothing to do.
+    if (v === browse.filterText) return;
+    typing = true;
+    try {
+      browse.setFilter(v);
+    } finally {
+      typing = false;
+    }
+  });
+  box.onDidAccept(() => box.hide());
+  box.onDidHide(() => {
+    follow.dispose();
+    if (filterBox === box) filterBox = undefined;
+    box.dispose();
+  });
+  box.show();
+}
+
+/** Open a mod..., and Install a mod: a picker that searches as you type; picking one opens its tab, or installs it. */
 async function findMod(accounts: Accounts, title: string, picked: (id: string) => unknown): Promise<void> {
   const pick = vscode.window.createQuickPick<vscode.QuickPickItem & { id?: string }>();
   pick.title = title;

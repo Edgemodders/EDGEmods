@@ -1,5 +1,7 @@
 // The EDGEmods side panel. It draws what the extension sends, with textContent only (mod names and summaries come
 // from strangers), and asks the extension for everything else: it calls no site itself.
+// Search and Filter as in every EDGE tool's side bar (src/browse.ts): Search asks EDGEmods and decides what is
+// listed; Filter narrows what is listed, here, in place, by every typed word in a mod's name or id.
 (function () {
   'use strict';
   const vscode = acquireVsCodeApi();
@@ -12,6 +14,9 @@
     setTimeout(() => b.classList.remove('hit'), 100);
   });
   const q = $('#q');
+  const qx = $('#qx');
+  const f = $('#f');
+  const fx = $('#fx');
   const pills = $('.pills');
   const chips = $('.chips');
   const count = $('.count');
@@ -27,14 +32,23 @@
     ['rated', 'Highest rated'],
     ['liked', 'Your likes'],
   ];
-  // The site's words for the types (packages/server/src/words.ts).
-  const TYPES = {
-    gameplay: 'Gameplay', visual: 'Visual', characters: 'Characters', clothing: 'Clothing', weapons: 'Weapons', vehicles: 'Vehicles',
-    audio: 'Audio', ui: 'UI', world: 'World', quests: 'Quests', rednode: 'REDnode', utility: 'Utility', 'modding-resource': 'Modding resource', other: 'Other',
-  };
+  // The site's words for the types, from the extension (src/core/viewstate.ts, TYPE_WORDS).
+  let TYPES = {};
+  try { TYPES = JSON.parse(document.body.dataset.types || '{}'); } catch { /* the raw names, then */ }
+  // A type the site does not know shows as it is: never a built-in of every object ('constructor').
+  const typeWord = (t) => (Object.prototype.hasOwnProperty.call(TYPES, t) ? TYPES[t] : t);
+  // The number of the extension's last state; a 'search' sent with an older one is ignored there.
+  let gen = 0;
 
   let filters = { q: '', list: 'updated', type: [], tag: [] };
+  let filter = '';
   let timer;
+  let filterTimer;
+  // The Search's hits so far (every page loaded), and what the last answer said.
+  let cards = [];
+  let last = { total: 0, page: 1, pages: 1, empty: '', searchOn: false };
+  // What the list shows: the hits ('results'), or a note that the Filter must not draw over.
+  let shown = 'busy';
 
   function el(tag, cls, text) {
     const e = document.createElement(tag);
@@ -44,7 +58,26 @@
   }
 
   function send(moreToo) {
-    vscode.postMessage({ type: 'search', filters, more: Boolean(moreToo) });
+    clearTimeout(timer);
+    vscode.postMessage({ type: 'search', filters, more: Boolean(moreToo), gen });
+  }
+
+  // ---- the Filter: every typed word, in any order, in the name or id; case ignored (as filterKeeps) ----
+  function filterWords() {
+    return filter.toLowerCase().split(/\s+/).filter(Boolean);
+  }
+  function keeps(c, words) {
+    const text = (c.name + ' ' + c.id).toLowerCase();
+    return words.every((w) => text.includes(w));
+  }
+
+  /** The two boxes' marks: each lit with its Clear while on. A type or tag alone is a Search too. */
+  function marks() {
+    const searching = Boolean(filters.q.trim() || filters.type.length || filters.tag.length);
+    qx.hidden = !searching;
+    q.classList.toggle('on', searching);
+    fx.hidden = !filter.trim();
+    f.classList.toggle('on', Boolean(filter.trim()));
   }
 
   function drawPills() {
@@ -69,11 +102,11 @@
     const add = (label, drop) => {
       const c = el('button', 'chip', label + ' ×');
       c.type = 'button';
-      c.title = 'Remove';
-      c.addEventListener('click', () => { drop(); drawChips(); send(); });
+      c.title = 'Remove from the Search';
+      c.addEventListener('click', () => { drop(); drawChips(); marks(); send(); });
       chips.append(c);
     };
-    filters.type.forEach((t) => add(TYPES[t] || t, () => { filters.type = filters.type.filter((x) => x !== t); }));
+    filters.type.forEach((t) => add(typeWord(t), () => { filters.type = filters.type.filter((x) => x !== t); }));
     filters.tag.forEach((t) => add(t, () => { filters.tag = filters.tag.filter((x) => x !== t); }));
   }
 
@@ -130,8 +163,62 @@
       p.append(document.createElement('br'), b);
     }
     rows.replaceChildren(p);
+  }
+
+  /** A note in place of the list (signed out, an error): no hits to filter, no count, no More. */
+  function block(state, text, button) {
+    shown = state;
+    cards = [];
+    last = { total: 0, page: 1, pages: 1, empty: '', searchOn: false };
     count.textContent = '';
     more.hidden = true;
+    note(text, button);
+  }
+
+  function clearSearch() {
+    filters.q = '';
+    filters.type = [];
+    filters.tag = [];
+    if (filters.list === 'relevance') filters.list = 'updated';
+    q.value = '';
+    drawPills();
+    drawChips();
+    marks();
+    send();
+  }
+
+  function setFilter(text) {
+    filter = text;
+    f.value = text;
+    marks();
+    draw();
+  }
+
+  function clearFilter() {
+    clearTimeout(filterTimer);
+    setFilter('');
+    vscode.postMessage({ type: 'filter', text: '' });
+  }
+
+  /** The list as it stands: the Search's hits, narrowed by the Filter; an empty list says which emptied it. */
+  function draw() {
+    if (shown === 'signedOut' || shown === 'error') return;
+    const words = filterWords();
+    const kept = words.length ? cards.filter((c) => keeps(c, words)) : cards;
+    // A new Search on its way: the Filter still narrows the rows on screen, and 'Looking…' stays.
+    if (shown === 'busy') {
+      if (cards.length) rows.replaceChildren(...kept.map(row));
+      return;
+    }
+    more.hidden = last.page >= last.pages;
+    if (!cards.length) {
+      count.textContent = '';
+      return note(last.empty, last.searchOn ? { label: 'Clear the Search', run: clearSearch } : undefined);
+    }
+    const all = last.total === 1 ? '1 mod' : last.total.toLocaleString('en') + ' mods';
+    count.textContent = words.length ? 'Filter: ' + kept.length + ' of the ' + cards.length + ' shown' + (last.total > cards.length ? ' (' + all + ' in all; More loads the next)' : '') : all;
+    if (!kept.length) return note('The Filter "' + filter.trim() + '" hides every mod shown. Clear the Filter to see them.', { label: 'Clear the Filter', run: clearFilter });
+    rows.replaceChildren(...kept.map(row));
   }
 
   q.addEventListener('input', () => {
@@ -142,8 +229,20 @@
     if (!had && filters.q.trim() && filters.list === 'updated') filters.list = 'relevance';
     if (!filters.q.trim() && filters.list === 'relevance') filters.list = 'updated';
     drawPills();
+    marks();
     timer = setTimeout(send, 250);
   });
+  q.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !qx.hidden) { e.preventDefault(); clearSearch(); }
+  });
+  f.addEventListener('input', () => {
+    setFilter(f.value);
+    clearTimeout(filterTimer);
+    filterTimer = setTimeout(() => vscode.postMessage({ type: 'filter', text: filter }), 150);
+  });
+  f.addEventListener('keydown', (e) => { if (e.key === 'Escape' && filter) { e.preventDefault(); clearFilter(); } });
+  qx.addEventListener('click', clearSearch);
+  fx.addEventListener('click', clearFilter);
   more.addEventListener('click', () => send(true));
   document.addEventListener('click', (e) => {
     const a = e.target.closest('[data-act="site"]');
@@ -154,29 +253,37 @@
     const m = e.data;
     if (!m || typeof m !== 'object') return;
     if (m.type === 'filters') {
+      // The Search and the Filter as the extension holds them (on start, or Search... from the title bar).
+      clearTimeout(timer);
+      if (typeof m.gen === 'number') gen = m.gen;
       filters = { q: m.filters.q || '', list: m.filters.list || 'updated', type: m.filters.type || [], tag: m.filters.tag || [] };
       q.value = filters.q;
       drawPills();
       drawChips();
+      if (typeof m.filter === 'string') setFilter(m.filter);
+      marks();
+    } else if (m.type === 'filter') {
+      // Filter... or Clear the Filter from the title bar: the Search is left as it is.
+      clearTimeout(filterTimer);
+      setFilter(typeof m.filter === 'string' ? m.filter : '');
     } else if (m.type === 'busy') {
-      if (!m.more) count.textContent = 'Looking…';
+      if (!m.more) { shown = 'busy'; count.textContent = 'Looking…'; }
       more.disabled = true;
     } else if (m.type === 'results') {
       more.disabled = false;
-      count.textContent = m.total === 1 ? '1 mod' : m.total.toLocaleString('en') + ' mods';
-      if (!m.cards.length && !m.append) return note(m.empty);
-      const items = m.cards.map(row);
-      if (m.append) rows.append(...items);
-      else rows.replaceChildren(...items);
-      more.hidden = m.page >= m.pages;
+      shown = 'results';
+      cards = m.append ? cards.concat(m.cards) : m.cards;
+      last = { total: m.total, page: m.page, pages: m.pages, empty: m.empty, searchOn: m.searchOn };
+      draw();
     } else if (m.type === 'signedOut') {
-      note('Sign in to see the mods you like.', { label: 'Sign in', run: () => vscode.postMessage({ type: 'signIn' }) });
+      block('signedOut', 'Sign in to see the mods you like.', { label: 'Sign in', run: () => vscode.postMessage({ type: 'signIn' }) });
     } else if (m.type === 'error') {
       more.disabled = false;
-      note(m.message, { label: 'Try again', run: () => send() });
+      block('error', m.message, { label: 'Try again', run: () => send() });
     }
   });
 
   drawPills();
+  marks();
   vscode.postMessage({ type: 'ready' });
 })();

@@ -11,6 +11,19 @@ body.modtab { padding-bottom: 32px; }
 body.side { padding: 8px 10px 24px; font-size: 15px; background-image: none; }
 .sidebox { display: flex; flex-direction: column; gap: 8px; }
 .side .search { font-size: 14px; padding: 5px 10px; }
+/* Something hidden stays hidden: site.css's .btn sets a display that would beat the hidden attribute (More showed on
+   the last page). */
+body.side [hidden], body.modtab [hidden] { display: none !important; }
+
+/* Search and Filter (the EDGE tools' rule): each box shows its own state, lit while on, with its own Clear (×), and
+   its own sign at the left, the magnifier or the funnel, so a filled box still says which it is. */
+.side .field { position: relative; }
+.side .field .search { width: 100%; padding-left: 28px; padding-right: 30px; }
+.side .field .sign { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; fill: none; stroke: var(--dim); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.side .field .search.on ~ .sign { stroke: var(--yellow); }
+.side .search.on { border-color: var(--yellow); }
+.side .clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; padding: 0; border: 1px solid transparent; background: none; color: var(--dim); font-size: 16px; line-height: 1; cursor: pointer; }
+.side .clear:hover { color: var(--yellow); border-color: var(--yellow); }
 .pills { display: flex; gap: 4px; flex-wrap: wrap; }
 .pill { font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border: 1px solid var(--line); background: var(--panel); color: var(--dim); cursor: pointer; }
 .pill:hover { color: var(--cyan); border-color: var(--cyan); }

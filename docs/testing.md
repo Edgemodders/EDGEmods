@@ -15,6 +15,7 @@ The automated tests (`npm test` in each package) run against stand-ins for Auth0
 | [7. Add a mod on the website](#7-add-a-mod-on-the-website) | PW1 to PW5 | Not run |
 | [8. Browser Deck](#8-browser-deck) | BD1, BD2 | Not run (a scripted run in headless Chrome on 2026-12-08, below) |
 | [9. Editor](#9-editor) | ED1 | Not run (a scripted run in headless Chrome on 2026-12-09, below) |
+| [10. Search and Filter in the Mods view](#10-search-and-filter-in-the-mods-view) | R4b, the EDGE tools' rule (2026-12-20) | Not run in VS Code (the panel alone in headless Chrome on 2026-12-21, below); for a script |
 
 Two tests run on the server when it is installed, not on this PC: free-speed downloads through nginx ([deploy](deploy.html), step 4, "Also check") and the release check asking the site's registry and blocklist ([deploy](deploy.html), step 7).
 
@@ -220,3 +221,96 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
 **Scripted run, 2026-12-09** (the EDGEmods session, headless Chrome through the DevTools protocol; not the owner's run). The folder picker cannot be pressed by a script, so a stand-in mod folder in the browser's private file system was handed to the editor. Steps 1 and 2 as expected (the screenshots in the session); step 3 by the stand-in (`?folder=` opened it: `init.lua`, `edgemods.json`, `data/`); step 4 with Quick Open and Ctrl+S: the line was in `init.lua` when read back; step 7's search answered from the page. Steps 5, 6 and 8 were not run.
 
 **Scripted run of step 5, 2026-12-10** (EDGEweb's nightly session, headless Edge through playwright-core, a fresh profile, at 3767a69; not the owner's run). A stand-in folder of five files, the word `quillfish` in three of them (once in capitals): Ctrl+Shift+F found "4 results in 3 files", the two files without the word not listed; with Match Case on, "3 results in 2 files". No page errors. Steps 6 and 8 need a person.
+
+## 10. Search and Filter in the Mods view
+
+**Phase:** R4b's side panel, brought to the EDGE tools' rule for side bar views (the owner, 2026-12-20; EDGEweb's `CLAUDE.md`, Conventions).
+
+**Shows:**
+- **Search** (the magnifier) asks EDGEmods and decides what the Mods view lists.
+- **Filter** (the funnel) narrows what it lists, in place.
+- Both show in the view's header, each with its own Clear.
+- An empty list says which of the two emptied it.
+- Clearing one keeps the other.
+
+**Time:** about 10 minutes. **For a script:** no sign-in, no game.
+
+**Needs:**
+- VS Code 1.101 or newer.
+- A scratch profile (`--user-data-dir` and `--extensions-dir`) with the extension's build from main installed:
+  ```bash
+  cd extensions/edgemods && npm ci && npm run package
+  code --user-data-dir <scratch> --extensions-dir <scratch>/ext --install-extension dist/edgemods-0.1.1.vsix
+  ```
+- For pictures, also the REDnode HUD theme in the same folder, and `"workbench.colorTheme": "REDnode HUD"` in the scratch profile (CLAUDE.md, "Editor pictures").
+- The site: the extension's default, https://edgemods.ai. It is open to the owner's address only for now, so run the test from this PC. It lists the two test mods: EDGEmods Test Mod and EDGEmods Test HUD.
+
+1. Open the EDGEmods icon in the activity bar.
+   **Expect:**
+   - the Mods view lists both test mods, and the count reads "2 mods";
+   - the title bar has **Search...** (magnifier), **Filter...** (funnel), **Refresh** and **Account**, and no Clear buttons;
+   - the view's header shows no Search or Filter line. The header line is the view's description, next to its name. If VS Code does not show it while EDGEmods has only this one view, say so: the panel's two boxes then carry the marks alone (unverified in VS Code as of 2026-12-21).
+2. **Filter...** (funnel), type `hud`, Enter.
+   **Expect:**
+   - the list narrows as you type to EDGEmods Test HUD;
+   - the count reads "Filter: 1 of the 2 shown", and the header reads `Filter: "hud"`;
+   - the funnel turns filled, **Clear the Filter** appears in the title bar, and the panel's Filter box is lit with its ×.
+3. **Filter...** again, change it to `clock`, Enter: a word that is not in either name.
+   **Expect:** no mods, and the list says "The Filter "clock" hides every mod shown. Clear the Filter to see them.", with **Clear the Filter**.
+4. **Clear the Filter** in the title bar.
+   **Expect:** both mods back; the header line and the Clear button gone.
+5. **Search...** (magnifier), type `test`, Enter.
+   **Expect:**
+   - EDGEmods' hits in the view (both test mods), with **Best match** chosen;
+   - the header reads `Search: "test"`, and **Clear the Search** appears;
+   - the panel's Search box is lit, with its magnifier and ×.
+6. **Filter...**, type `hud`, Enter.
+   **Expect:** the hits narrowed to EDGEmods Test HUD, and the header reads `Search: "test" · Filter: "hud"`.
+7. **Clear the Search**.
+   **Expect:** the Filter stays: the header reads `Filter: "hud"` only, and the list is the Updated list narrowed to EDGEmods Test HUD.
+8. **Search...**, type `zzzzqq`, Enter.
+   **Expect:** no mods, and the list says "No mods match the Search "zzzzqq". Clear the Search to see the whole list.", with **Clear the Search**.
+9. **Developer: Reload Window**.
+   **Expect:** the Search and the Filter are both still on, as before the reload.
+10. Clear both, then open the Command Palette and type `EDGEmods`.
+    **Expect:**
+    - **EDGEmods: Search...** and **EDGEmods: Open a mod...** are there, and no **Find a mod**;
+    - **EDGEmods: Clear the Search** and **Clear the Filter** show only while each is on;
+    - Open a mod... opens a picker of mods.
+
+**Report:** the step that went otherwise, with a picture in the HUD theme.
+
+**Scripted run of the panel alone, 2026-12-21** (the EDGEmods session; headless Chrome; not VS Code, and not the owner's run):
+- **The setup:** the panel's own markup, `site.css`, `edgemods.css` and `media/browse.js`, with a stand-in for VS Code's webview API, fed the mods as the extension feeds them.
+- **What passed** (25 checks, no page errors; 15 on the first build, 10 more after two review passes that same night):
+  - Filter by every word, in any order, in the name or id;
+  - the summary and tags left to the Search;
+  - the Filter's empty list, and Clear the Filter from it;
+  - the Search's empty list, and Clear the Search from it;
+  - clearing the Search keeps the Filter;
+  - the Filter narrowing each new page from More;
+  - Escape clearing the Filter box;
+  - both boxes showing what the title bar's commands set;
+  - from the review: a type alone counts as a Search, with its box lit, and its chip in the site's words;
+  - the Sign in note and an error note stay when the Filter changes;
+  - a Filter change from the title bar leaves a Search being typed alone;
+  - an empty list the Search emptied does not blame the Filter;
+  - Escape in the Search box clears the Search and keeps the Filter;
+  - while a new Search loads, the Filter still narrows the rows on screen;
+  - a type named like a JavaScript built-in (`constructor`) shows as it is.
+- **The review** (three reviewers, each finding checked by a second agent trying to refute it) found, and the build fixed:
+  - Your likes ignored a type or tag in the Search and matched its words as one phrase;
+  - the Filter... box drifted from the view's Filter;
+  - a mod page's link carried a stray field into the saved state;
+  - the Search box had a second, native ×;
+  - the header line named a type by its raw key;
+  - the MCP tool's title "Find mods" became "Search mods".
+- **The second pass** confirmed all twelve fixed, and found, now fixed too:
+  - another box opening over the Filter... box put the old Filter back; what was typed now stays however the box closes;
+  - a Clear the Search from the title bar could be undone by words the panel had just sent (each state is numbered now);
+  - "find" left in a notification and in the extension's description;
+  - the wording said the Filter matches a mod's name, where it matches the name or id (the rule's "path or name").
+- **Two faults the first run found and fixed:**
+  - **More** showed on the last page, because `site.css`'s `.btn` display beat the `hidden` attribute;
+  - a filled box did not say whether it was the Search or the Filter, so each box now has its magnifier or funnel.
+- **Not in that run:** the title bar, the header line and Reload. They need VS Code: steps 1, 2 and 4 to 10.

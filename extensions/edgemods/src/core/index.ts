@@ -13,3 +13,4 @@ export { pageLink, type PageLink } from './pagelinks.js';
 export { bytes, htmlText, installPlan, INSTRUCTIONS, modInfo, modReviews, requestInstall, searchMods, type ToolResult } from './tools.js';
 export { EDITOR_SCHEMES, Session, SIGN_IN_WAIT_MS, type Account, type SecretStore } from './session.js';
 export { USERNAME_PATTERN, USERNAME_RULE } from './usernames.js';
+export { emptySearch, filterKeeps, filterWords, headerMarks, likedKeeps, searchOn, TYPE_WORDS, type SearchState } from './viewstate.js';

@@ -1,7 +1,7 @@
 {
   "name": "edgemods",
   "displayName": "EDGEmods",
-  "description": "The EDGE mod registry for Cyberpunk 2077 in VS Code: sign in, find mods and install them with what they need, through EDGEdeck.",
+  "description": "The EDGE mod registry for Cyberpunk 2077 in VS Code: sign in, search mods and install them with what they need, through EDGEdeck.",
   "version": "0.1.1",
   "publisher": "edgemodders",
   "preview": true,
@@ -72,20 +72,48 @@
           "group": "navigation@1"
         },
         {
+          "command": "edgemods.clearSearch",
+          "when": "view == edgemods.browse && edgemods.searchOn",
+          "group": "navigation@2"
+        },
+        {
+          "command": "edgemods.filter",
+          "when": "view == edgemods.browse && !edgemods.filterOn",
+          "group": "navigation@3"
+        },
+        {
+          "command": "edgemods.filterChange",
+          "when": "view == edgemods.browse && edgemods.filterOn",
+          "group": "navigation@3"
+        },
+        {
+          "command": "edgemods.clearFilter",
+          "when": "view == edgemods.browse && edgemods.filterOn",
+          "group": "navigation@4"
+        },
+        {
           "command": "edgemods.refresh",
           "when": "view == edgemods.browse",
-          "group": "navigation@2"
+          "group": "navigation@5"
         },
         {
           "command": "edgemods.account",
           "when": "view == edgemods.browse",
-          "group": "navigation@3"
+          "group": "navigation@6"
         }
       ],
       "commandPalette": [
         {
-          "command": "edgemods.openMod",
+          "command": "edgemods.clearSearch",
+          "when": "edgemods.searchOn"
+        },
+        {
+          "command": "edgemods.filterChange",
           "when": "false"
+        },
+        {
+          "command": "edgemods.clearFilter",
+          "when": "edgemods.filterOn"
         }
       ]
     },
@@ -121,9 +149,33 @@
       },
       {
         "command": "edgemods.findMod",
-        "title": "Find a mod",
+        "title": "Search...",
         "category": "EDGEmods",
         "icon": "$(search)"
+      },
+      {
+        "command": "edgemods.clearSearch",
+        "title": "Clear the Search",
+        "category": "EDGEmods",
+        "icon": "$(search-stop)"
+      },
+      {
+        "command": "edgemods.filter",
+        "title": "Filter...",
+        "category": "EDGEmods",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "edgemods.filterChange",
+        "title": "Filter...",
+        "category": "EDGEmods",
+        "icon": "$(filter-filled)"
+      },
+      {
+        "command": "edgemods.clearFilter",
+        "title": "Clear the Filter",
+        "category": "EDGEmods",
+        "icon": "$(clear-all)"
       },
       {
         "command": "edgemods.installMod",
@@ -139,7 +191,7 @@
       },
       {
         "command": "edgemods.openMod",
-        "title": "Open a mod",
+        "title": "Open a mod...",
         "category": "EDGEmods"
       },
       {

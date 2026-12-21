@@ -77,7 +77,7 @@ const server = new McpServer({ name: 'edgemods', version }, { instructions: INST
 server.registerTool(
   'mods_search',
   {
-    title: 'Find mods',
+    title: 'Search mods',
     description: 'Searches EDGEmods for Cyberpunk 2077 mods by words in their name, description, tags and author, or lists them by type or tag. Each mod comes with its id, version, author, summary, type, tags, EDGEmod Reviews score, downloads and likes, and whether it runs code.',
     inputSchema: {
       query: z.string().max(200).optional().describe('Words to look for; leave out to list'),
