@@ -21,7 +21,10 @@ body.side [hidden], body.modtab [hidden] { display: none !important; }
 .side .field .search { width: 100%; padding-left: 28px; padding-right: 30px; }
 .side .field .sign { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; fill: none; stroke: var(--dim); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .side .field .search.on ~ .sign { stroke: var(--yellow); }
-.side .search.on { border-color: var(--yellow); }
+/* Yellow means on. The keyboard's place in an empty box is the focus cyan, so an empty box never looks on
+   (site.css colours every focused .search yellow). */
+.side .search:focus { border-color: var(--cyan); }
+.side .search.on, .side .search.on:focus { border-color: var(--yellow); }
 .side .clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; padding: 0; border: 1px solid transparent; background: none; color: var(--dim); font-size: 16px; line-height: 1; cursor: pointer; }
 .side .clear:hover { color: var(--yellow); border-color: var(--yellow); }
 .pills { display: flex; gap: 4px; flex-wrap: wrap; }

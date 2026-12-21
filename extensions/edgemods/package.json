@@ -69,27 +69,27 @@
         {
           "command": "edgemods.findMod",
           "when": "view == edgemods.browse",
-          "group": "navigation@1"
+          "group": "navigation@3"
         },
         {
           "command": "edgemods.clearSearch",
           "when": "view == edgemods.browse && edgemods.searchOn",
-          "group": "navigation@2"
+          "group": "navigation@1"
         },
         {
           "command": "edgemods.filter",
           "when": "view == edgemods.browse && !edgemods.filterOn",
-          "group": "navigation@3"
+          "group": "navigation@4"
         },
         {
           "command": "edgemods.filterChange",
           "when": "view == edgemods.browse && edgemods.filterOn",
-          "group": "navigation@3"
+          "group": "navigation@4"
         },
         {
           "command": "edgemods.clearFilter",
           "when": "view == edgemods.browse && edgemods.filterOn",
-          "group": "navigation@4"
+          "group": "navigation@2"
         },
         {
           "command": "edgemods.refresh",

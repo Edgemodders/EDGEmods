@@ -15,7 +15,7 @@ The automated tests (`npm test` in each package) run against stand-ins for Auth0
 | [7. Add a mod on the website](#7-add-a-mod-on-the-website) | PW1 to PW5 | Not run |
 | [8. Browser Deck](#8-browser-deck) | BD1, BD2 | Not run (a scripted run in headless Chrome on 2026-12-08, below) |
 | [9. Editor](#9-editor) | ED1 | Not run (a scripted run in headless Chrome on 2026-12-09, below) |
-| [10. Search and Filter in the Mods view](#10-search-and-filter-in-the-mods-view) | R4b, the EDGE tools' rule (2026-12-20) | Not run in VS Code (the panel alone in headless Chrome on 2026-12-21, below); for a script |
+| [10. Search and Filter in the Mods view](#10-search-and-filter-in-the-mods-view) | R4b, the EDGE tools' rule (2026-12-20) | Partly run: by EDGEweb's script in EDGEkit on 2026-12-21, all as expected but the header line, which VS Code does not draw for a view alone in its container (the owner's call, below) |
 
 Two tests run on the server when it is installed, not on this PC: free-speed downloads through nginx ([deploy](deploy.html), step 4, "Also check") and the release check asking the site's registry and blocklist ([deploy](deploy.html), step 7).
 
@@ -248,8 +248,8 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
 1. Open the EDGEmods icon in the activity bar.
    **Expect:**
    - the Mods view lists both test mods, and the count reads "2 mods";
-   - the title bar has **Search...** (magnifier), **Filter...** (funnel), **Refresh** and **Account**, and no Clear buttons;
-   - the view's header shows no Search or Filter line. The header line is the view's description, next to its name. If VS Code does not show it while EDGEmods has only this one view, say so: the panel's two boxes then carry the marks alone (unverified in VS Code as of 2026-12-21).
+   - the title bar has **Search...** (magnifier), **Filter...** (funnel), **Refresh** and **Account**, and no Clear buttons. A Clear button, when it appears, comes at the far left, so the others keep their places;
+   - the view's header shows no Search or Filter line. The header line is the view's description. VS Code does not draw it while Mods is EDGEmods' only view (EDGEweb's run, 2026-12-21): the panel's two lit boxes carry the marks, until the owner says what the rule asks of such a view.
 2. **Filter...** (funnel), type `hud`, Enter.
    **Expect:**
    - the list narrows as you type to EDGEmods Test HUD;
@@ -279,6 +279,23 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
     - Open a mod... opens a picker of mods.
 
 **Report:** the step that went otherwise, with a picture in the HUD theme.
+
+**Scripted run in EDGEkit, 2026-12-21** (EDGEweb's nightly session, on the VSIX of a29f752; not the owner's run):
+- **The setup:** unzipped and run as a development build in the installed EDGEkit, with the built-in EDGEmods off; no sign-in.
+- **As expected:** steps 1, 3, 4 and 8 to 10, plus extras:
+  - Clear the Filter keeps the hits;
+  - two words typed in the other order narrow as typed;
+  - Escape in each box clears it.
+- **Not as expected in one point, in steps 2 and 5 to 7:** the header line (`Filter: "hud"`, `Search: "test"`) is never drawn. The view has no header row of its own: Mods is the container's only view, so its name and buttons sit in the side bar's title, and VS Code draws no description there, at 300 or 520 px.
+  - Everything else in those steps is as expected: the count, the filled funnel, the Clear buttons, the lit boxes.
+  - Whether the buttons and the panel's lit boxes meet "both states show at once in the view's header" is the owner's call. EDGEweb asks it for every tool with a view alone in its container (REDsave too). Until then the boxes stay as they are.
+- **Two small points it saw, fixed the same night** (EDGEmods, the commit after a29f752):
+  - the title bar's buttons moved one place left when a Clear button appeared, so the pointer that pressed the funnel rested on Clear the Filter. The Clears now come at the far left, and the others keep their places (VS Code right-aligns the bar);
+  - an empty box holding the keyboard had the same yellow border as a box that is on. It is the focus cyan now; yellow means on.
+- **Not checked:**
+  - a type or tag from a mod's page as part of the Search;
+  - a Filter word only in a mod's id;
+  - a full stop and start with both on (Reload kept both).
 
 **Scripted run of the panel alone, 2026-12-21** (the EDGEmods session; headless Chrome; not VS Code, and not the owner's run):
 - **The setup:** the panel's own markup, `site.css`, `edgemods.css` and `media/browse.js`, with a stand-in for VS Code's webview API, fed the mods as the extension feeds them.
