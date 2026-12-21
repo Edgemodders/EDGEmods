@@ -88,6 +88,12 @@ EDGE is an AI-first modding platform for Cyberpunk 2077, by the same owner as ev
 - **The mission decides UI questions:** modding for everyone, especially non-coders; easy, fun, fast. Plain words first, raw values one click away. Every feature ships in the UI and the MCP server together. AI is optional, and so is the network: no calls or telemetry until the user asks for something that needs them.
 - Keep `extensions/edgemods/src/core` free of VS Code imports; the MCP server bundles it.
 - **House style** is the HUD look from REDnode's design doc; the REDnode HUD theme (`edgemodders.rednode-hud-theme`, in REDcode's repo) is the default theme for any VS Code UI, and the mod website should look like part of the same family.
+- **Editor pictures wear the REDnode HUD theme (the owner, 2026-12-20; the shared rule is in EDGEweb's `CLAUDE.md`, Wiki).**
+  - **The rule:** every picture of the editor (VS Code, EDGEkit or the browser editor at `/editor`; the whole window or a part) is taken in the REDnode HUD colour theme: near-black, yellow icons and main buttons, cyan and green details. It holds wherever a reader sees the picture: the docs site, the README, the stores, Nexus, the wiki, the Current Tests page.
+  - **Before the first picture in a scratch VS Code:** install `edgemodders.rednode-hud-theme` into its extensions folder (`--install-extension`, as EDGEfx's `tools/smoke/smoke.mjs` does), set `"workbench.colorTheme": "REDnode HUD"` in the scratch profile, and check the theme's folder is there. A copy without it shows VS Code's default grey and blue.
+  - **Already themed:** EDGEkit has the theme built in. The browser editor gets it from `packages/server/editor/setup.mjs`.
+  - **Checking:** run `python "E:/Modding/Cyberpunk 2077/EDGEweb/tools/dashboard/shots_theme.py" --repo "E:/Modding/Cyberpunk 2077/EDGEmods"`. Run it without `-I`: it needs Pillow from the user's site-packages. It only points, so look at a picture before retaking it. To have a picture it names wrongly listed as right, ask EDGEweb.
+  - **Not covered:** the game, the website and other programs keep their own colours. On 2026-12-20, all 6 tracked pictures passed, and none shows the editor.
 - **Docs site:** `docs/` is the developer docs, published by GitHub Pages through `.github/workflows/pages.yml` at https://edgemodders.github.io/EDGEmods/. It is not the mod website. `docs/index.md` is the landing page (document ledger and roadmap status); add every page to `nav` in `docs/_config.yml`. Brand images come from `tools/brand/render.ps1`; re-run it when a badge changes. Record every tool install in `docs/dev-setup.md`, with versions and exact commands.
 - **Writing files on this PC:** the shared rule is REDnode's `CLAUDE.md`, section "Writing files on this PC" (being written on 2026-11-26). In short:
   - Write and change files with Write and Edit, never through a Bash heredoc, `node -e`, `python -c` or `sed`; they eat backslashes in Windows paths.
@@ -108,3 +114,22 @@ The platform dashboard at https://edgemodders.ai/dashboard.html draws one file i
 - **Words:** phases are `done`, `built, tests pending`, `in progress` or `planned`; tests are `passed`, `not run`, `partly run` or `failed`. The fields are described in EDGEweb's `CLAUDE.md`, under Dashboard.
 - **Honest:** never mark a test passed or a phase done that this repo's own docs do not. A test with a step still to run is `partly run`.
 - **Hand tests' waits (the owner, 2026-12-05):** When you add or change a hand test in status.js, set its waits (owner, script, other or nothing). If it waits on the owner, add or name the open ownerActions entry that covers it and put that entry's ref in the test's ref. A test the owner must run is not listed until it has an ID row.
+
+## Current Tests page
+
+The owner's rule, 2026-12-14; the shared rule is in EDGEweb's `CLAUDE.md`, "Current Tests pages", with its anchors added 8516cf9.
+
+- **What it is:** this session keeps a private claude.ai artifact, **Current Tests: EDGEmods**, with only the tests it asks of the owner right now. The owner need not scroll back in a chat while results come in.
+- **Where it is:**
+  - slug `a55cb37b-10bf-4f78-ac72-b0dec2765997`, https://claude.ai/artifact/MRLbf9P9s4gkgBNZpfCni2;
+  - linked as `currentTests` in EDGEmods' object in EDGEweb's `status.js`, with `#edgemods`.
+- **What goes on it:** only a test ready to run now (built, and deployed where it needs the game). A passed test comes off; with none open, the page says so plainly.
+- **Each test shows:**
+  - a title, the build and app versions, its request numbers and dashboard ref;
+  - a **Before:** line;
+  - a table of numbered steps (Do / Should see);
+  - a look step marked **Look:** with one yes or no question.
+- **The header:** a count and an "Updated" date.
+- **Anchors:** the page's top has `id="edgemods"`, and each test block has its dashboard ref as its id (`MD14`). Two tests sharing a ref keep the ref on the first. When the owner asks for their tests, give the address with the anchor.
+- **When to republish:** in the same turn that a test is deployed, passes, fails or changes its steps. The steps match `docs/testing.md` and the dashboard entry.
+- **How:** republish with `edit_version` or `publish_files` after reading the live version with `get_artifact`. Touch only this page.
