@@ -57,3 +57,8 @@ body.side { padding: 8px 10px 24px; font-size: 15px; background-image: none; }
 .btn.go:active:not([disabled]), .btn.go.hit:not([disabled]), .pill[aria-selected="true"]:active, .pill[aria-selected="true"].hit {
   color: #08090d; border-color: var(--yellow); background-color: color-mix(in srgb, #000 35%, var(--yellow));
 }
+/* The keyboard's place, in the HUD's cyan (EDGEfx's buttons.css at f48c8db, the owner's word 2026-12-20): yellow
+   reads as a button switched on. site.css's own ring is yellow. A .btn's cut corners (its clip-path) hide anything
+   drawn outside it, so its ring sits just inside the edge; the others keep EDGEfx's gap outside. */
+button:focus-visible, select:focus-visible, .pill:focus-visible, .side .chip:focus-visible { outline: 1px solid var(--cyan); outline-offset: 2px; }
+.btn:focus-visible { outline: 1px solid var(--cyan); outline-offset: -4px; }
