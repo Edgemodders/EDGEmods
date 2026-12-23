@@ -248,7 +248,7 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
 1. Open the EDGEmods icon in the activity bar.
    **Expect:**
    - the Mods view lists both test mods, and the count reads "2 mods";
-   - the title bar has **Search...** (magnifier), **Filter...** (funnel), **Refresh** and **Account**, and no Clear buttons. A Clear button, when it appears, comes at the far left, so the others keep their places;
+   - the title bar has **Search...** (magnifier), **Filter...** (funnel), **Refresh** and **Account**, and no Clear button. One Clear button at most shows, at the far left so the others keep their places, with the `clear-all` icon (the owner's one Clear button, 2026-12-23): **Clear the Filter** while a Filter is on, otherwise **Clear the Search** while a Search is on;
    - the view's header shows no Search or Filter line. The header line is the view's description. VS Code does not draw it while Mods is EDGEmods' only view (EDGEweb's run, 2026-12-21): the panel's two lit boxes carry the marks, until the owner says what the rule asks of such a view.
 2. **Filter...** (funnel), type `hud`, Enter.
    **Expect:**
@@ -262,12 +262,12 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
 5. **Search...** (magnifier), type `test`, Enter.
    **Expect:**
    - EDGEmods' hits in the view (both test mods), with **Best match** chosen;
-   - the header reads `Search: "test"`, and **Clear the Search** appears;
+   - the header reads `Search: "test"`, and **Clear the Search** appears in the title bar;
    - the panel's Search box is lit, with its magnifier and ×.
 6. **Filter...**, type `hud`, Enter.
-   **Expect:** the hits narrowed to EDGEmods Test HUD, and the header reads `Search: "test" · Filter: "hud"`.
-7. **Clear the Search**.
-   **Expect:** the Filter stays: the header reads `Filter: "hud"` only, and the list is the Updated list narrowed to EDGEmods Test HUD.
+   **Expect:** the hits narrowed to EDGEmods Test HUD; the header reads `Search: "test" · Filter: "hud"`; the title bar's one Clear is now **Clear the Filter** (Clear the Search waits behind it).
+7. **EDGEmods: Clear the Search** from the Command Palette (or the × in the panel's Search box).
+   **Expect:** the Filter stays: the header reads `Filter: "hud"` only, the list is the Updated list narrowed to EDGEmods Test HUD, and the title bar still shows Clear the Filter. Then **Clear the Filter** in the title bar, then **Search...** `test` again: the title bar's Clear is Clear the Search once more.
 8. **Search...**, type `zzzzqq`, Enter.
    **Expect:** no mods, and the list says "No mods match the Search "zzzzqq". Clear the Search to see the whole list.", with **Clear the Search**.
 9. **Developer: Reload Window**.

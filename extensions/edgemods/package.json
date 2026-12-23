@@ -73,8 +73,8 @@
         },
         {
           "command": "edgemods.clearSearch",
-          "when": "view == edgemods.browse && edgemods.searchOn",
-          "group": "navigation@1"
+          "when": "view == edgemods.browse && edgemods.searchOn && !edgemods.filterOn",
+          "group": "navigation@2"
         },
         {
           "command": "edgemods.filter",
@@ -157,7 +157,7 @@
         "command": "edgemods.clearSearch",
         "title": "Clear the Search",
         "category": "EDGEmods",
-        "icon": "$(search-stop)"
+        "icon": "$(clear-all)"
       },
       {
         "command": "edgemods.filter",
