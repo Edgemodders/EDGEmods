@@ -8,7 +8,7 @@
 
 import * as vscode from 'vscode';
 import { BrowseView } from './browse.js';
-import { Api, ApiError, EDITOR_SCHEMES, parseInstallPath, parseLink, Session, siteOf, SignedOutError, SIGN_IN_WAIT_MS, USERNAME_PATTERN, USERNAME_RULE, type Account, type InstallLink, type Me, type Method } from './core/index.js';
+import { Api, ApiError, EDGEDB_SCOPE, EDITOR_SCHEMES, PassKeeper, parseInstallPath, parseLink, Session, siteOf, SignedOutError, SIGN_IN_WAIT_MS, USERNAME_PATTERN, USERNAME_RULE, type Account, type InstallLink, type Me, type Method } from './core/index.js';
 import { Downloads } from './downloads.js';
 import { Installer } from './install.js';
 import { ModPanels } from './modPanel.js';
@@ -278,6 +278,10 @@ async function findMod(accounts: Accounts, title: string, picked: (id: string) =
 class Accounts implements vscode.AuthenticationProvider, vscode.Disposable {
   session: Session;
   api: Api;
+  /** EDGEdb's pass, lent through VS Code's sessions with the scope `edgedb` (core/edgedb.ts). */
+  private passes!: PassKeeper;
+  /** The EDGEdb session last handed out, so a sign-out can say it is gone. */
+  private lent?: vscode.AuthenticationSession;
   private readonly changed = new vscode.EventEmitter<vscode.AuthenticationProviderAuthenticationSessionsChangeEvent>();
   readonly onDidChangeSessions = this.changed.event;
   /** Someone signed in or out, or picked a new username: pages and lists show something else now. */
@@ -290,7 +294,7 @@ class Accounts implements vscode.AuthenticationProvider, vscode.Disposable {
   constructor(private readonly context: vscode.ExtensionContext) {
     this.status.name = 'EDGEmods account';
     this.status.command = 'edgemods.account';
-    ({ session: this.session, api: this.api } = this.connect());
+    ({ session: this.session, api: this.api, passes: this.passes } = this.connect());
   }
 
   dispose(): void {
@@ -301,18 +305,18 @@ class Accounts implements vscode.AuthenticationProvider, vscode.Disposable {
 
   // ---- the site ----
 
-  private connect(): { session: Session; api: Api } {
+  private connect(): { session: Session; api: Api; passes: PassKeeper } {
     const setting = vscode.workspace.getConfiguration('edgemods').get<string>('site', DEFAULT_SITE);
     const site = siteOf(setting);
     if (!site) void vscode.window.showWarningMessage(`The edgemods.site setting (${setting}) is not an https address, or http on this PC, so EDGEmods uses ${DEFAULT_SITE}.`);
     const session = new Session(site ?? DEFAULT_SITE, this.context.secrets);
     const api = new Api(session.site, fetch, (fresh) => this.token(fresh));
-    return { session, api };
+    return { session, api, passes: new PassKeeper(() => api.edgedbPass()) };
   }
 
   async siteChanged(): Promise<void> {
     this.session.cancel();
-    ({ session: this.session, api: this.api } = this.connect());
+    ({ session: this.session, api: this.api, passes: this.passes } = this.connect());
     await this.refreshView();
   }
 
@@ -475,27 +479,54 @@ class Accounts implements vscode.AuthenticationProvider, vscode.Disposable {
     const now = signedIn && account ? this.authSession(account) : undefined;
     const before = this.shown;
     this.shown = now;
+    // Signed out, or someone else: EDGEdb's pass was the old person's.
+    const gone = before?.id !== now?.id && this.lent ? [this.lent] : [];
+    if (before?.id !== now?.id) {
+      this.passes.clear();
+      this.lent = undefined;
+    }
     if (before?.id !== now?.id || before?.account.label !== now?.account.label) {
-      this.changed.fire({ added: now && !before ? [now] : [], removed: before && !now ? [before] : [], changed: now && before ? [now] : [] });
+      this.changed.fire({ added: now && !before ? [now] : [], removed: [...(before && !now ? [before] : []), ...gone], changed: now && before ? [now] : [] });
     }
   }
 
   private authSession(account: Account): vscode.AuthenticationSession {
     // Other extensions get no EDGEmods token through VS Code: the token is fetched fresh by this extension only.
+    // EDGEdb alone gets a pass of its own (edgedbSession).
     return { id: `${this.session.site}#${account.id}`, accessToken: '', account: { id: account.id, label: account.username ?? account.name }, scopes: [] };
   }
 
-  // ---- vscode.AuthenticationProvider (VS Code's Accounts menu) ----
-
-  async getSessions(): Promise<vscode.AuthenticationSession[]> {
-    const account = await this.session.account();
-    return account && (await this.session.signedIn()) ? [this.authSession(account)] : [];
+  /**
+   * For the scope `edgedb`: an EDGEdb-only pass from the site, good for at least 5 more minutes. VS Code has asked
+   * the player whether that extension may use their EDGEmods sign-in before it gets here.
+   */
+  private async edgedbSession(account: Account): Promise<vscode.AuthenticationSession> {
+    try {
+      const { pass } = await this.passes.get(account.id);
+      const session: vscode.AuthenticationSession = {
+        id: `${this.session.site}#${account.id}#${EDGEDB_SCOPE}`, accessToken: pass, account: { id: account.id, label: account.username ?? account.name }, scopes: [EDGEDB_SCOPE],
+      };
+      this.lent = session;
+      return session;
+    } catch (err) {
+      log.appendLine(`EDGEdb pass: ${message(err)}`);
+      throw new Error(`EDGEmods: ${message(err)}`);
+    }
   }
 
-  async createSession(): Promise<vscode.AuthenticationSession> {
-    const account = await this.signIn();
+  // ---- vscode.AuthenticationProvider (VS Code's Accounts menu, and EDGEdb's sign-in) ----
+
+  async getSessions(scopes?: readonly string[]): Promise<vscode.AuthenticationSession[]> {
+    const account = await this.session.account();
+    if (!account || !(await this.session.signedIn())) return [];
+    return scopes?.includes(EDGEDB_SCOPE) ? [await this.edgedbSession(account)] : [this.authSession(account)];
+  }
+
+  async createSession(scopes: readonly string[]): Promise<vscode.AuthenticationSession> {
+    const signedIn = await this.session.signedIn();
+    const account = (signedIn && (await this.session.account())) || (await this.signIn());
     if (!account) throw new Error('Not signed in to EDGEmods.');
-    return this.authSession(account);
+    return scopes.includes(EDGEDB_SCOPE) ? this.edgedbSession(account) : this.authSession(account);
   }
 
   async removeSession(): Promise<void> {

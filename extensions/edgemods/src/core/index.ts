@@ -9,6 +9,7 @@ export {
   type ChooseFiles, type Deck, type DeckInstalled, type DeckItem, type DeckMod, type DeckResult, type Done, type InstallRequest, type Prepared, type Sorted, type Stopped,
 } from './install.js';
 export { installLink, installUri, parseInstallPath, parseLink, type InstallLink } from './links.js';
+export { EDGEDB_SCOPE, PASS_MARGIN_MS, PassKeeper, type EdgedbPass } from './edgedb.js';
 export { pageLink, type PageLink } from './pagelinks.js';
 export { bytes, htmlText, installPlan, INSTRUCTIONS, modInfo, modReviews, requestInstall, searchMods, type ToolResult } from './tools.js';
 export { EDITOR_SCHEMES, Session, SIGN_IN_WAIT_MS, type Account, type SecretStore } from './session.js';

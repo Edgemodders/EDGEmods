@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { rename, rm } from 'node:fs/promises';
 import type { AuthInfo, Fetch } from './auth.js';
+import type { EdgedbPass } from './edgedb.js';
 
 /** GET /api/v1/me */
 export interface Me {
@@ -208,6 +209,11 @@ export class Api {
   /** Claims a username. Throws an ApiError with the site's words when it cannot be had. */
   setUsername(username: string): Promise<{ username: string }> {
     return this.call('POST', '/api/v1/me/username', { username });
+  }
+
+  /** A pass for EDGEdb (core/edgedb.ts). Throws an ApiError `admins-only` or `off` when EDGEdb is not open to this person. */
+  edgedbPass(): Promise<EdgedbPass> {
+    return this.call('POST', '/api/v1/edgedb/pass');
   }
 
   search(query: SearchQuery = {}): Promise<SearchResult> {
