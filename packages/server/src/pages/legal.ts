@@ -62,6 +62,7 @@ export function privacyPage(ctx: PageContext): Html {
   <li><b>Likes.</b> Others see how many likes a mod has, not who gave them.</li>
   <li><b>Downloads.</b> Which mod, version and file you downloaded, and when. Others see only how many times a mod was downloaded. Your list is your Downloaded mods tab.</li>
   <li><b>Reports.</b> The reason and your note. Admins see who sent a report.</li>
+  <li><b>EDGEdb passes.</b> When an EDGEdb tool in VS Code asks to use your EDGEmods sign-in and you agree, we keep a fingerprint of a pass that works only for EDGEdb, with when it was made and when it ends 15 minutes later.</li>
   <li><b>Steam, if you connect it.</b> Your SteamID, your Steam name and whether Steam lists Cyberpunk 2077 in your library, with when we last asked. You sign in on Steam's own page; we never see your Steam password. Steam tells us about your games only if your game details are public. Disconnect Steam on your Account page deletes all of it.</li>
 </ul>
 

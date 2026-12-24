@@ -10,6 +10,7 @@ import { GITHUB_LINKS_MIGRATION } from './github-links.js';
 import { DRAFTS_MIGRATION } from './publish.js';
 import { REGISTRY_MIGRATION } from './registry.js';
 import { recomputeScore, REVIEW_REPORTS_MIGRATION, REVIEWS_MIGRATION } from './reviews.js';
+import { EDGEDB_PASSES_MIGRATION } from './edgedb.js';
 import { STEAM_LINKS_MIGRATION } from './steam.js';
 
 /** Each step brings the database from the version before it; PRAGMA user_version records how far it is. */
@@ -159,6 +160,8 @@ const MIGRATIONS = [
   DECKS_MIGRATION,
   // Connect Steam: the connected Steam account and whether Cyberpunk 2077 is in its library.
   STEAM_LINKS_MIGRATION,
+  // EDGEdb's DB2: passes the EDGEmods extension lends EDGEdb (src/edgedb.ts).
+  EDGEDB_PASSES_MIGRATION,
 ];
 
 export const REPORT_REASONS = {
@@ -238,7 +241,7 @@ export interface SignedIn {
 
 type Row = Record<string, any>;
 
-function toUser(r: Row): User {
+export function toUser(r: Row): User {
   return {
     id: r.id,
     name: r.name,
@@ -566,7 +569,8 @@ export class SiteStore {
       history: this.db.prepare('SELECT n, at, score, version, text FROM review_revisions WHERE review_id = ? ORDER BY n').all(r.id),
     }));
     const steam = this.db.prepare('SELECT steam_id AS steamId, persona, owns_game AS ownsCyberpunk2077, checked_at AS checkedAt, linked_at AS connectedAt FROM steam_links WHERE user_id = ?').get(userId);
-    return { account: user, likes, downloads, reviews, sessions, ...(steam ? { steam } : {}) };
+    const edgedbPasses = this.db.prepare('SELECT created_at AS issuedAt, expires_at AS expiresAt FROM edgedb_passes WHERE user_id = ? ORDER BY created_at').all(userId);
+    return { account: user, likes, downloads, reviews, sessions, ...(steam ? { steam } : {}), ...(edgedbPasses.length ? { edgedbPasses } : {}) };
   }
 
   close(): void {

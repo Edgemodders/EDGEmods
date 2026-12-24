@@ -3,6 +3,7 @@
 
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { edgedbAccess, type EdgedbAccess } from './edgedb.js';
 
 export interface Config {
   /** The address to listen on. 127.0.0.1 behind nginx. */
@@ -65,6 +66,10 @@ export interface Config {
   editorOrigins?: string;
   /** Steam's Web API key, to see whether a connected Steam account owns Cyberpunk 2077 (Connect Steam). */
   steamApiKey?: string;
+  /** Who may use EDGEdb (src/edgedb.ts): admins (the default), signed-in, or off. */
+  edgedbAccess: EdgedbAccess;
+  /** EDGEdb's address, given with each pass. Default: <publicUrl>/edgedb. */
+  edgedbUrl: string;
 }
 
 export interface GitHubAppConfig {
@@ -138,6 +143,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     editorDir: env.EDGEMODS_EDITOR ? resolve(env.EDGEMODS_EDITOR) : undefined,
     editorOrigins: env.EDGEMODS_EDITOR_ORIGINS || undefined,
     steamApiKey: env.EDGEMODS_STEAM_API_KEY?.trim() || undefined,
+    edgedbAccess: edgedbAccess(env.EDGEMODS_EDGEDB_ACCESS),
+    edgedbUrl: (env.EDGEMODS_EDGEDB_URL?.trim() || `${(env.EDGEMODS_PUBLIC_URL ?? `http://localhost:${port}`).replace(/\/$/, '')}/edgedb`).replace(/\/$/, ''),
   };
 }
 

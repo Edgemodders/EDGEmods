@@ -15,7 +15,7 @@ import { CONNECTIONS, type Fetch, type Method } from './auth0.js';
 import { fetchFromGitHub, serveDownload } from './downloads.js';
 import { ADMIN_NOTES, ADMIN_TABS, adminPage, type AdminNote, type AdminTab } from './pages/admin.js';
 import { githubRepo, githubUser } from './github-lookup.js';
-import { REPORT_REASONS, type ReportReason, type User } from './site-store.js';
+import { REPORT_REASONS, toUser, type ReportReason, type User } from './site-store.js';
 import { HOLD_MS, USERNAME_PROBLEMS, Usernames } from './usernames.js';
 import { SCORE_FILTERS, SORTS, type Catalog, type ModView, type Query, type ScoreFilter, type Sort } from './catalog.js';
 import type { Config } from './config.js';
@@ -25,6 +25,7 @@ import { ACCOUNT_TABS, accountPage, deletedPage, NOTES, signInPage, welcomePage,
 import { browsePage, defaultSort, homePage } from './pages/browse.js';
 import { Decks, parseDeck } from './decks.js';
 import { SteamLinks, steamOwnership, steamSignInUrl, verifySteamAnswer } from './steam.js';
+import { EdgedbPasses, mayUseEdgedb, passOf } from './edgedb.js';
 import { deckPage } from './pages/deck.js';
 import { editorRoutes, editorState } from './editor.js';
 import { editorPage } from './pages/editor.js';
@@ -92,6 +93,7 @@ export function createApp(deps: AppDeps): express.Express {
   const steam = new SteamLinks(site.db);
   const steamFetch = deps.steamFetch ?? fetch;
   const registry = new Registry(site.db);
+  const edgedbPasses = new EdgedbPasses(site.db, toUser);
   /** Add a mod's logic, once its routes are added (near the end); undefined without the GitHub App. */
   let publishing: Publishing | undefined;
   const assetVersion = createHash('sha256')
@@ -129,6 +131,8 @@ export function createApp(deps: AppDeps): express.Express {
   // The VS Code extension's access token, on the API and downloads only; pages go by the cookie.
   app.use(async (req, res, next) => {
     if (!/^\/(api|download)\//.test(req.path)) return next();
+    // EDGEdb's check reads its own passes (src/edgedb.ts); nothing else on the site takes them.
+    if (req.path === '/api/v1/edgedb/check') return next();
     const problem = await accounts.acceptToken(req);
     if (!problem) return next();
     res.status(problem.status).set('Cache-Control', 'no-store');
@@ -876,6 +880,43 @@ export function createApp(deps: AppDeps): express.Express {
       // The in-game browser signs in with a code shown in the game (Auth0's device flow).
       ...(auth0.config.deviceClientId ? { device: { clientId: auth0.config.deviceClientId } } : {}),
     });
+  });
+
+  // ---- EDGEdb's sign-in (src/edgedb.ts) ----
+  // nginx asks before passing a request to EDGEdb (auth_request): 204 with who it is, 401 nobody, 403 not allowed.
+  // A browser's session cookie or an EDGEdb pass counts; the extension's own access token does not.
+  app.get('/api/v1/edgedb/check', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const pass = passOf(req.get('authorization'));
+    const user = pass ? edgedbPasses.userOf(pass, new Date()) : req.get('authorization') ? undefined : accounts.userOf(req);
+    if (!user) {
+      res.status(401).json({ error: 'sign-in' });
+      return;
+    }
+    const admin = accounts.isAdmin(user);
+    const why = mayUseEdgedb(config.edgedbAccess, admin);
+    if (why !== 'ok') {
+      res.status(403).json({ error: why });
+      return;
+    }
+    res.set({ 'X-EDGEdb-User': user.id, 'X-EDGEdb-Admin': admin ? '1' : '0' }).status(204).end();
+  });
+
+  // A pass for EDGEdb, for the EDGEmods extension when the EDGEdb extension asks VS Code for a session (the player
+  // agreed in VS Code's own prompt). Only through the extension's access token: a browser goes by its cookie.
+  app.post('/api/v1/edgedb/pass', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const user = accounts.viaToken(req) ? accounts.userOf(req) : undefined;
+    if (!user) {
+      res.status(401).json({ error: 'sign-in' });
+      return;
+    }
+    const why = mayUseEdgedb(config.edgedbAccess, accounts.isAdmin(user));
+    if (why !== 'ok') {
+      res.status(403).json({ error: why, message: why === 'off' ? 'EDGEdb is not open on this site.' : 'EDGEdb is open to EDGEmods admins only for now.' });
+      return;
+    }
+    res.json({ ...edgedbPasses.issue(user.id, new Date()), url: config.edgedbUrl });
   });
 
   app.get('/api/v1/me', (req, res) => {

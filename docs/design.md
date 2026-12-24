@@ -323,6 +323,20 @@ Asked by the owner on 2026-12-19: show that a player owns Cyberpunk 2077, as evi
 | Tried | On the live site 2026-12-19: the owner connected their Steam account, with `EDGEMODS_STEAM_API_KEY` set on the server, and it worked |
 | Not yet | No API field or MCP tool reads it; nothing on the site needs it yet. Store checks for GOG and Epic are not possible for us as far as known (only a game's publisher can ask; unverified) |
 
+### EDGEdb's sign-in (built 2026-12-24)
+
+EDGEdb ([its repository](https://github.com/Edgemodders/EDGEdb), the game-file database) sits behind EDGEmods' sign-in and holds no accounts (the owner, 2026-12-24; the go for EDGEdb's DB2 the same day). Its design is in EDGEdb's `docs/design.md`, "Signing in". This changes R4a's choice that other extensions get no token: EDGEdb alone gets a pass of its own, never the EDGEmods token.
+
+| Part | Built |
+|---|---|
+| The check | `GET /api/v1/edgedb/check`, which nginx asks before anything reaches EDGEdb (`auth_request`, EDGEdb's `deploy/nginx/edgedb.locations.conf`): 204 with `X-EDGEdb-User` (the user id) and `X-EDGEdb-Admin` (`1` or `0`), 401 for nobody, 403 for someone not allowed. A browser's session cookie counts, and so does an EDGEdb pass in `Authorization: Bearer edb_…`; the extension's own access token does not, and a bad token is not rescued by a cookie next to it. The token middleware leaves this one path alone |
+| The pass | `POST /api/v1/edgedb/pass`, through the extension's access token only (a browser has its cookie): an opaque `edb_` key, 15 minutes, with EDGEdb's address (`EDGEMODS_EDGEDB_URL`, default `<public url>/edgedb`). Nothing else on the site takes it, so it cannot touch the person's account, and it cannot make another pass |
+| Who | `EDGEMODS_EDGEDB_ACCESS`: `admins` (the default, while the site is private), `signed-in` or `off`. A blocked person's pass stops at once (the same rule as a session) |
+| Kept | site.db migration 14, `edgedb_passes`: the pass's SHA-256, the person, made and ends; expired passes go when a new one is made, and one person keeps at most 20. In **Download my data**; deleting the account deletes them; the privacy draft says so |
+| The extension | The `edgemods` authentication provider gives a session with the scope `edgedb` an EDGEdb pass as its `accessToken` (`src/core/edgedb.ts`, `PassKeeper`: kept until 5 minutes before it ends, one request at a time, forgotten at sign-out). VS Code asks the player once whether the EDGEdb extension may use their EDGEmods sign-in. Every other scope still gets an empty token |
+| Code | `src/edgedb.ts`, the routes in `app.ts`; `test/edgedb.test.mjs`; the extension's `test/edgedb.test.mjs` |
+| Tried | By script on 2026-12-24: this server's code (with the stand-in Auth0) issued a pass, nginx 1.30 with EDGEdb's snippet checked it here, and the real EDGEdb API answered; a player, an expired pass, the access token itself and nobody were refused. VS Code's prompt and the EDGEdb extension wait for EDGEdb's DB4 |
+
 ## Hosting
 
 **Decided:**
