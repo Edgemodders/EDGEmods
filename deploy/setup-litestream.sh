@@ -3,9 +3,11 @@
 #
 #   sudo BUCKET=<bucket> ./deploy/setup-litestream.sh            set it up, or check it again
 #   sudo BUCKET=<bucket> ./deploy/setup-litestream.sh --dry-run  say what it would do, change nothing
+#   sudo BUCKET=edgemodders PREFIX=edgemods/site.db ./deploy/setup-litestream.sh   in a folder of a shared bucket
 #
 # The bucket and its access are the owner's to make first (docs/deploy.md, step 5): versioned, private, encrypted,
-# reached through the server's instance role. This script does not make them.
+# reached through the server's instance role. This script does not make them. PREFIX (default site.db) is where in
+# the bucket the backup goes; in a bucket shared with other backups, give EDGEmods its own folder.
 #
 # Only site.db: index.db is rebuilt from the registry and needs no backup. Its own unit (litestream-edgemods) and
 # config (/etc/litestream-edgemods.yml); TheLostRealms' litestream.service and /etc/litestream.yml are not touched.
@@ -32,7 +34,7 @@ CONFIG=/etc/litestream-edgemods.yml
 UNIT=/etc/systemd/system/litestream-edgemods.service
 LS=/usr/bin/litestream
 SVC_USER=edgemods
-PREFIX=site.db
+PREFIX="${PREFIX:-site.db}"
 
 say()  { printf '  ok  %s\n' "$*"; }
 note() { printf '  ..  %s\n' "$*"; }
@@ -43,6 +45,8 @@ echo "EDGEmods backup$([ "$DRY" -eq 1 ] && printf ' (dry run: nothing changes)')
 
 # ---- preflight ---------------------------------------------------------------------------------------------------
 [[ "$BUCKET" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]] || die "give the bucket's name: sudo BUCKET=<bucket> $0"
+# A path inside the bucket: letters, digits, dots, dashes, underscores and slashes; no leading slash, no "..".
+[[ "$PREFIX" =~ ^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$ && "$PREFIX" != *..* ]] || die "PREFIX is a path inside the bucket, such as edgemods/site.db: $PREFIX"
 if [ "$(id -u)" -ne 0 ]; then
   [ "$DRY" -eq 1 ] && warn "not root: fine for a dry run, but the real run needs sudo" || die "run it with sudo"
 fi

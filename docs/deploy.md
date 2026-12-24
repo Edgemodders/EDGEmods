@@ -148,6 +148,33 @@ sudo BUCKET=<bucket> ./deploy/setup-litestream.sh --dry-run
 sudo BUCKET=<bucket> ./deploy/setup-litestream.sh
 ```
 
+**In a shared bucket (the owner's choice, 2026-12-24):** EDGEmods' backup goes in its own folder of the `edgemodders` bucket, beside EDGEdb's nightly database dumps (`postgres/edgedb/`). The statement then covers only that folder, so it cannot touch the other backups:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Sid": "EdgemodsLitestreamObjects", "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::edgemodders/edgemods/*" },
+    { "Sid": "EdgemodsLitestreamList", "Effect": "Allow",
+      "Action": ["s3:ListBucket", "s3:GetBucketLocation"],
+      "Resource": "arn:aws:s3:::edgemodders",
+      "Condition": { "StringLike": { "s3:prefix": ["edgemods/*", "edgemods"] } } },
+    { "Sid": "EdgemodsLitestreamKeepHistory", "Effect": "Deny",
+      "Action": ["s3:DeleteObjectVersion"],
+      "Resource": "arn:aws:s3:::edgemodders/edgemods/*" }
+  ]
+}
+```
+
+`s3:GetBucketLocation` takes no prefix, so the condition only narrows the list. The history is kept only if the bucket is versioned: check that it is. Then:
+
+```sh
+sudo BUCKET=edgemodders PREFIX=edgemods/site.db ./deploy/setup-litestream.sh --dry-run
+sudo BUCKET=edgemodders PREFIX=edgemods/site.db ./deploy/setup-litestream.sh
+```
+
 It writes `/etc/litestream-edgemods.yml` and the `litestream-edgemods` unit. Before enabling anything, it syncs once as the `edgemods` user. After enabling, it looks in the bucket for the backup files; a running unit alone proves nothing. TheLostRealms' `litestream.service` and `/etc/litestream.yml` are not touched.
 
 **Check:** the script ends with `Done` and lists files in the bucket. Then try the restore it prints, once, now.
