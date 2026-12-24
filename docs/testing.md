@@ -248,7 +248,7 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
 1. Open the EDGEmods icon in the activity bar.
    **Expect:**
    - the Mods view lists both test mods, and the count reads "2 mods";
-   - the title bar has **Search...** (magnifier), **Filter...** (funnel), **Refresh** and **Account**, and no Clear button. One Clear button at most shows, at the far left so the others keep their places, with the `clear-all` icon (the owner's one Clear button, 2026-12-23): **Clear the Filter** while a Filter is on, otherwise **Clear the Search** while a Search is on;
+   - the title bar has **Search...** (magnifier), **Filter...** (funnel), **Refresh** and **Account**, and no Clear button. One Clear button at most shows, directly right of the funnel, with the `clear-all` icon (the owner's one Clear button and its place, 2026-12-23, the same in every tool): **Clear the Filter** while a Filter is on, otherwise **Clear the Search** while a Search is on;
    - the view's header shows no Search or Filter line. The header line is the view's description. VS Code does not draw it while Mods is EDGEmods' only view (EDGEweb's run, 2026-12-21): the panel's two lit boxes carry the marks, until the owner says what the rule asks of such a view.
 2. **Filter...** (funnel), type `hud`, Enter.
    **Expect:**
@@ -290,7 +290,7 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
   - Everything else in those steps is as expected: the count, the filled funnel, the Clear buttons, the lit boxes.
   - Whether the buttons and the panel's lit boxes meet "both states show at once in the view's header" is the owner's call. EDGEweb asks it for every tool with a view alone in its container (REDsave too). Until then the boxes stay as they are.
 - **Two small points it saw, fixed the same night** (EDGEmods, the commit after a29f752):
-  - the title bar's buttons moved one place left when a Clear button appeared, so the pointer that pressed the funnel rested on Clear the Filter. The Clears now come at the far left, and the others keep their places (VS Code right-aligns the bar);
+  - the title bar's buttons moved one place left when a Clear button appeared, so the pointer that pressed the funnel rested on Clear the Filter. The Clears then came at the far left, so the others kept their places (VS Code right-aligns the bar). On 2026-12-23 the owner put the one Clear directly right of the funnel in every tool, and Mods follows that;
   - an empty box holding the keyboard had the same yellow border as a box that is on. It is the focus cyan now; yellow means on.
 - **Not checked:**
   - a type or tag from a mod's page as part of the Search;
