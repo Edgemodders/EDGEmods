@@ -99,11 +99,14 @@ fi
 # ---- prove one sync, then enable ---------------------------------------------------------------------------------
 systemctl stop litestream-edgemods 2>/dev/null || true
 note "one sync to s3://$BUCKET/$PREFIX, before anything is enabled"
-runuser -u "$SVC_USER" -- "$LS" replicate -config "$CONFIG" -once || die "the sync failed; the error above comes from AWS. Usually:
+runuser -u "$SVC_USER" -- "$LS" replicate -config "$CONFIG" -once || die "the sync failed (the error above). Usually:
      no credentials        the instance has no role, or its metadata service is off
      AccessDenied          the role's policy does not name this bucket (docs/deploy.md, step 5)
      bucket region         the bucket does not exist in this account
-   Nothing was enabled."
+     open ltx file ...     local, not AWS: site.db is already backed up somewhere else, and its local state
+                           (/var/lib/edgemods/.site.db-litestream) cannot start a new place. Keep the old place,
+                           or move the backup on purpose (docs/deploy.md, step 5, \"Moving the backup\")
+   Nothing was enabled. If a backup was running before, $CONFIG now names the new place: put the old one back."
 systemctl enable --now litestream-edgemods >/dev/null 2>&1 || die "could not enable litestream-edgemods"
 say "litestream-edgemods enabled and running"
 

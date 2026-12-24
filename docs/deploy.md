@@ -1,6 +1,6 @@
 # Deploy
 
-How to put the EDGEmods website on the server at https://edgemods.ai, and how to update it. It is written to be followed step by step, by a person or by the Claude session that looks after the server. Written 2026-11-22 for R3h. **Steps 1 to 4, 6 and 7 are done on the server (2026-12-18 and 19; step 4 by hand, the site open to the owner's address only, the four signed API addresses open to all); step 5, backups, is not**, so read what each step prints. On 2026-11-22 the scripts ran in an Amazon Linux 2023 container with systemd and Node 22.23 (on a PC, with Docker):
+How to put the EDGEmods website on the server at https://edgemods.ai, and how to update it. It is written to be followed step by step, by a person or by the Claude session that looks after the server. Written 2026-11-22 for R3h. **Steps 1 to 7 are done on the server (2026-12-18 and 19; step 4 by hand, the site open to the owner's address only, the four signed API addresses open to all; step 5's backup to `s3://edgemodders/site.db`)**, so read what each step prints. On 2026-11-22 the scripts ran in an Amazon Linux 2023 container with systemd and Node 22.23 (on a PC, with Docker):
 
 | Tried | Result |
 |---|---|
@@ -148,7 +148,9 @@ sudo BUCKET=<bucket> ./deploy/setup-litestream.sh --dry-run
 sudo BUCKET=<bucket> ./deploy/setup-litestream.sh
 ```
 
-**In a shared bucket (the owner's choice, 2026-12-24):** EDGEmods' backup goes in its own folder of the `edgemodders` bucket, beside EDGEdb's nightly database dumps (`postgres/edgedb/`). The statement then covers only that folder, so it cannot touch the other backups:
+**On the live server (since 2026-12-19):** site.db is backed up to `s3://edgemodders/site.db`, at the top of the shared, versioned `edgemodders` bucket, beside EDGEdb's nightly database dumps (`postgres/edgedb/`). The server session set it up with the owner's yes (`BUCKET=edgemodders`). A restore test passed, and `backup-restore-test.timer` repeats it monthly. It stays there: a working, tested backup is worth more than a tidier folder.
+
+**In a folder of a shared bucket, for a new install:** `PREFIX` puts the backup in its own folder, and this statement covers only that folder, so it cannot touch the other backups:
 
 ```json
 {
@@ -174,6 +176,8 @@ sudo BUCKET=<bucket> ./deploy/setup-litestream.sh
 sudo BUCKET=edgemodders PREFIX=edgemods/site.db ./deploy/setup-litestream.sh --dry-run
 sudo BUCKET=edgemodders PREFIX=edgemods/site.db ./deploy/setup-litestream.sh
 ```
+
+**Moving the backup** of a site that is already backed up is not a re-run with a new `PREFIX`. Litestream's local state (`/var/lib/edgemods/.site.db-litestream`) belongs to the old place, and its first sync to a new, empty place fails with "open ltx file ... no such file or directory" (seen 2026-12-24). It needs the unit stopped, that folder moved aside and a fresh first sync. Do that only on purpose, with the owner's yes, and keep the old backup until the new one has passed a restore.
 
 It writes `/etc/litestream-edgemods.yml` and the `litestream-edgemods` unit. Before enabling anything, it syncs once as the `edgemods` user. After enabling, it looks in the bucket for the backup files; a running unit alone proves nothing. TheLostRealms' `litestream.service` and `/etc/litestream.yml` are not touched.
 
