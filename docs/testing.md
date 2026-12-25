@@ -229,7 +229,7 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
 **Shows:**
 - **Search** (the magnifier) asks EDGEmods and decides what the Mods view lists.
 - **Filter** (the funnel) narrows what it lists, in place.
-- Both show in the view's header, each with its own Clear.
+- Both show at once in the panel's two boxes, each lit with its own Clear. For a view alone in its side bar, as Mods is, the owner ruled that enough on 2026-12-25 (MD17): no line above the rows is needed.
 - An empty list says which of the two emptied it.
 - Clearing one keeps the other.
 
@@ -249,25 +249,26 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
    **Expect:**
    - the Mods view lists both test mods, and the count reads "2 mods";
    - the title bar has **Search...** (magnifier), **Filter...** (funnel), **Refresh** and **Account**, and no Clear button. One Clear button at most shows, directly right of the funnel, with the `clear-all` icon (the owner's one Clear button and its place, 2026-12-23, the same in every tool): **Clear the Filter** while a Filter is on, otherwise **Clear the Search** while a Search is on;
-   - the view's header shows no Search or Filter line. The header line is the view's description. VS Code does not draw it while Mods is EDGEmods' only view (EDGEweb's run, 2026-12-21): the panel's two lit boxes carry the marks, until the owner says what the rule asks of such a view.
+   - neither of the panel's boxes is lit. (VS Code draws no line above the rows for a view alone in its side bar; the boxes carry both states, the owner's rule of 2026-12-25.)
 2. **Filter...** (funnel), type `hud`, Enter.
    **Expect:**
    - the list narrows as you type to EDGEmods Test HUD;
-   - the count reads "Filter: 1 of the 2 shown", and the header reads `Filter: "hud"`;
+   - the count reads "Filter: 1 of the 2 shown";
    - the funnel turns filled, **Clear the Filter** appears in the title bar, and the panel's Filter box is lit with its ×.
 3. **Filter...** again, change it to `clock`, Enter: a word that is not in either name.
    **Expect:** no mods, and the list says "The Filter "clock" hides every mod shown. Clear the Filter to see them.", with **Clear the Filter**.
 4. **Clear the Filter** in the title bar.
-   **Expect:** both mods back; the header line and the Clear button gone.
+   **Expect:** both mods back; the Filter box no longer lit, and the Clear button gone.
 5. **Search...** (magnifier), type `test`, Enter.
    **Expect:**
    - EDGEmods' hits in the view (both test mods), with **Best match** chosen;
-   - the header reads `Search: "test"`, and **Clear the Search** appears in the title bar;
+   - **Clear the Search** appears in the title bar;
    - the panel's Search box is lit, with its magnifier and ×.
 6. **Filter...**, type `hud`, Enter.
-   **Expect:** the hits narrowed to EDGEmods Test HUD; the header reads `Search: "test" · Filter: "hud"`; the title bar's one Clear is now **Clear the Filter** (Clear the Search waits behind it).
+   **Expect:** the hits narrowed to EDGEmods Test HUD; both of the panel's boxes lit, `test` and `hud`, each with its ×; the title bar's one Clear is now **Clear the Filter** (Clear the Search waits behind it).
+   **Look:** is it plain which two are on, and how to clear each? (Yes or no.) The owner: "Yes", 2026-12-25.
 7. **EDGEmods: Clear the Search** from the Command Palette (or the × in the panel's Search box).
-   **Expect:** the Filter stays: the header reads `Filter: "hud"` only, the list is the Updated list narrowed to EDGEmods Test HUD, and the title bar still shows Clear the Filter. Then **Clear the Filter** in the title bar, then **Search...** `test` again: the title bar's Clear is Clear the Search once more.
+   **Expect:** the Filter stays: only the Filter box is lit, with `hud`; the list is the Updated list narrowed to EDGEmods Test HUD, and the title bar still shows Clear the Filter. Then **Clear the Filter** in the title bar, then **Search...** `test` again: the title bar's Clear is Clear the Search once more.
 8. **Search...**, type `zzzzqq`, Enter.
    **Expect:** no mods, and the list says "No mods match the Search "zzzzqq". Clear the Search to see the whole list.", with **Clear the Search**.
 9. **Developer: Reload Window**.
@@ -279,6 +280,8 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
     - Open a mod... opens a picker of mods.
 
 **Report:** the step that went otherwise, with a picture in the HUD theme.
+
+**Passed 2026-12-25.** Every step ran as expected by script on 2026-12-24 (below). The one open point, the header line, was closed by the owner's rule on the panel's boxes (MD17). The owner answered the look in step 6 "Yes" on EDGEweb's results page. Steps 1, 2 and 4 to 7 were reworded the same day for the boxes.
 
 **Scripted run in EDGEkit, 2026-12-24** (EDGEweb's nightly session, on the 0.1.1 VSIX of bc4c3ad; not the owner's run):
 - **The setup:** EDGEkit, signed out, a scratch copy of the built site at `http://localhost:8833` through `edgemods.site`, with the two test mods; not the live site.

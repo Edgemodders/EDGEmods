@@ -4,8 +4,9 @@
 //     what is in the view; a type or a tag picked on a mod's page is part of it. Its hits stay until cleared.
 //   - Filter (the funnel) narrows whatever the view shows, in place: every typed word, in any order, in a mod's name
 //     or id, case ignored. It never adds rows, and stays on until cleared.
-// Both show in the view's header (its description) and in the panel, each with its own Clear; an empty list says
-// which of the two emptied it. Clearing one keeps the other. Both are kept across restarts.
+// Both show in the panel's two boxes, each lit with its own Clear, and in the view's description, which VS Code draws
+// only when Mods shares its side bar with another view (for a view alone, the boxes are enough: the owner, 2026-12-25,
+// MD17). The funnel is filled while a Filter is on (every tool's rule). An empty list says which of the two emptied it. Clearing one keeps the other. Both are kept across restarts.
 // Its script (media/browse.js) draws the mods from data with textContent only; every call to the site is made here.
 
 import * as vscode from 'vscode';
