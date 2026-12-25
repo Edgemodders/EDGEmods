@@ -23,6 +23,23 @@
   const rows = $('.rows');
   const more = $('.more');
 
+  // The site's stylesheet (webview.ts). If the site could not be reached when the panel opened, its colours are
+  // missing (Chrome still gives a failed link an empty sheet, so the test is site.css's own --yellow); once the site
+  // answers again (a list came), load it again in the same place, so the panel needs no Reload Window (EDGEweb's run
+  // of test 10, 2026-12-24).
+  function siteStyleAgain() {
+    const link = document.getElementById('site-css');
+    if (!link || link.dataset.trying || getComputedStyle(document.documentElement).getPropertyValue('--yellow').trim()) return;
+    const fresh = link.cloneNode();
+    link.dataset.trying = '1';
+    fresh.addEventListener('load', () => link.remove());
+    fresh.addEventListener('error', () => {
+      fresh.remove();
+      delete link.dataset.trying;
+    });
+    link.after(fresh);
+  }
+
   const LISTS = [
     ['relevance', 'Best match'],
     ['updated', 'Updated'],
@@ -270,6 +287,7 @@
       if (!m.more) { shown = 'busy'; count.textContent = 'Looking…'; }
       more.disabled = true;
     } else if (m.type === 'results') {
+      siteStyleAgain();
       more.disabled = false;
       shown = 'results';
       cards = m.append ? cards.concat(m.cards) : m.cards;

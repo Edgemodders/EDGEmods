@@ -28,3 +28,7 @@ What changed in each release of the EDGEmods extension for VS Code. The Marketpl
 - Without EDGEdeck, installing offers to get it or to save the files instead.
 - Assistants can install too: `mods_install` asks VS Code, which shows you what the mod brings and waits for your yes.
 - Buttons answer as in every EDGE tool: yellow when you point at them, and a short flash on each click.
+
+### Fixed
+
+- The Mods panel no longer stays unstyled after starting while EDGEmods could not be reached: once the site answers again (Refresh), the panel takes its look back without reloading the window.

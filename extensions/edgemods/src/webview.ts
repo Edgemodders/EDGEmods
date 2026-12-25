@@ -43,7 +43,7 @@ export function shell(webview: vscode.Webview, extensionUri: vscode.Uri, site: s
 <meta http-equiv="Content-Security-Policy" content="${esc(csp)}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <base href="${esc(site)}/">
-<link rel="stylesheet" href="${esc(site)}/assets/site.css">
+<link rel="stylesheet" id="site-css" href="${esc(site)}/assets/site.css">
 <link rel="stylesheet" href="${esc(media('edgemods.css'))}">
 <title>${esc(s.title)}</title>
 </head>

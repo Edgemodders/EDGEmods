@@ -280,6 +280,11 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
 
 **Report:** the step that went otherwise, with a picture in the HUD theme.
 
+**Scripted run in EDGEkit, 2026-12-24** (EDGEweb's nightly session, on the 0.1.1 VSIX of bc4c3ad; not the owner's run):
+- **The setup:** EDGEkit, signed out, a scratch copy of the built site at `http://localhost:8833` through `edgemods.site`, with the two test mods; not the live site.
+- **As expected in all ten steps,** except the header line, as before (the owner's call, MD17): the Filter narrows from the first letter; one Clear directly right of the funnel (the Filter's first, then the Search's); the messages as written; both still on after a reload; the command palette lists each Clear only while it is on; no "Find a mod".
+- **One finding, not a step, fixed the same night:** the panel takes its main stylesheet from the site. When the site could not be reached at the first load, the panel drew unstyled, and after the site came back Refresh brought the mods but not the style; only Reload Window did. Now, when a list comes and site.css's colours are missing, the panel loads the stylesheet again in its place (`siteStyleAgain` in `media/browse.js`; checked in headless Chrome against a site that was down, then up).
+
 **Scripted run in EDGEkit, 2026-12-21** (EDGEweb's nightly session, on the VSIX of a29f752; not the owner's run):
 - **The setup:** unzipped and run as a development build in the installed EDGEkit, with the built-in EDGEmods off; no sign-in.
 - **As expected:** steps 1, 3, 4 and 8 to 10, plus extras:
