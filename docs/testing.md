@@ -101,7 +101,7 @@ Step 2 deploys into the game folder through EDGEdeck; EDGEdeck's undo takes it o
 
 **Needs:** as test 3 (VS Code, the extension's build, EDGEdeck 0.34 or newer, the website on this PC), and Claude Code.
 
-1. In VS Code, **EDGEmods: Connect an assistant (MCP)** › **Copy the Claude Code command**. Paste it in a terminal and run it, once. **Expect:** `claude mcp list` lists `edgemods` as connected.
+1. In VS Code, **EDGEmods: Connect an Assistant (MCP)...** › **Connect Claude Code** (or **Copy the Claude Code command** and run it in a terminal). **Expect:** "EDGEmods is connected to Claude Code", and `claude mcp list` lists `edgemods` as connected.
 2. In a new Claude Code session, ask "Find me a test mod on EDGEmods". **Expect:** it uses `mods_search` and names EDGEmods Test Mod and EDGEmods Test HUD. Claude Code asks before each tool's first use; allow it.
 3. Ask "What does EDGEmods Test Mod need, and what will installing it do?". **Expect:** it uses `mods_info` or `mods_plan`: one mod to install, and Cyber Engine Tweaks to get by hand from Nexus. It does not name the mod's repository.
 4. Ask it to install the mod. **Expect:** `mods_install` says the request was sent to VS Code and the answer shows there. VS Code asks "Install EDGEmods Test Mod 1.0.0?", or, after test 3, says it is in EDGEdeck already. Nothing installs before you answer in VS Code.

@@ -207,7 +207,7 @@
       },
       {
         "command": "edgemods.mcpSetup",
-        "title": "Connect an assistant (MCP)",
+        "title": "Connect an Assistant (MCP)...",
         "category": "EDGEmods"
       },
       {

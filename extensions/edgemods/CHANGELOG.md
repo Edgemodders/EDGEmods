@@ -7,6 +7,7 @@ What changed in each release of the EDGEmods extension for VS Code. The Marketpl
 ### New
 
 - Publish your mod from VS Code: **EDGEmods: Publish this folder as a mod** takes the folder through the website's Add a mod steps, puts it on GitHub with VS Code's own Publish to GitHub if it is not there yet, and opens a Publish tab for the details, card, files, requirements and page. Nothing is published until you press Publish and say yes.
+- **Connect an Assistant (MCP)...** connects Claude Code or Codex in one step, each through its own command, and says how each is connected now; it adds nothing when the EDGE plugin already brings EDGEmods, and says so when EDGEmods is connected twice. Copying the line, a JSON entry or the server file is still there, as in every EDGE tool.
 - Assistants can start publishing too: `mods_publish` opens the same steps in VS Code; only you press Publish.
 - The Mods panel says what is on in a line above the list, both at once: the Search (words, type, tags) and the Filter.
 - The EDGEdb extension can use your EDGEmods sign-in: VS Code asks you once, and EDGEdb then gets a short-lived pass that works only for EDGEdb, never your EDGEmods account.

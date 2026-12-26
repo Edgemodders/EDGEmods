@@ -9,6 +9,7 @@ export {
   type ChooseFiles, type Deck, type DeckInstalled, type DeckItem, type DeckMod, type DeckResult, type Done, type InstallRequest, type Prepared, type Sorted, type Stopped,
 } from './install.js';
 export { installLink, installUri, parseInstallPath, parseLink, publishUri, type InstallLink } from './links.js';
+export { addLine, connect, findAssistants, pluginWith, removeLines, SERVER, stateOf, type Assistant, type Outcome, type Run, type Runner } from './connect.js';
 export { EDGEDB_SCOPE, PASS_MARGIN_MS, PassKeeper, type EdgedbPass } from './edgedb.js';
 export { pageLink, type PageLink } from './pagelinks.js';
 export { findArchives, githubRepoOf, ignoresRaw, PublishClient, publishRemote, type DraftFile, type DraftRequirement, type DraftView, type PublishRepo, type PublishStatus, type ReleaseFile } from './publish.js';

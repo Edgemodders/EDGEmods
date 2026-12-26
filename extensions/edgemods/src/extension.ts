@@ -6,9 +6,12 @@
 // Nothing here calls the network until the person asks for something that needs it: the status bar shows the
 // account EDGEmods last named, from secret storage.
 
+import { exec, execFile } from 'node:child_process';
+import { homedir } from 'node:os';
 import * as vscode from 'vscode';
 import { BrowseView } from './browse.js';
 import { Api, ApiError, EDGEDB_SCOPE, EDITOR_SCHEMES, PassKeeper, parseInstallPath, parseLink, Session, siteOf, SignedOutError, SIGN_IN_WAIT_MS, USERNAME_PATTERN, USERNAME_RULE, type Account, type InstallLink, type Me, type Method } from './core/index.js';
+import { addLine, connect, findAssistants, SERVER, stateOf, type Assistant, type Run, type Runner } from './core/index.js';
 import { Downloads } from './downloads.js';
 import { Installer } from './install.js';
 import { ModPanels } from './modPanel.js';
@@ -66,7 +69,7 @@ export function activate(context: vscode.ExtensionContext): EdgemodsApi {
       panels.refreshAll();
     }),
     ...registerMcp(context, () => accounts.api.site),
-    vscode.commands.registerCommand('edgemods.mcpSetup', () => mcpSetup(context, accounts.api.site)),
+    vscode.commands.registerCommand('edgemods.mcpSetup', () => connectAssistant(context, accounts.api.site)),
     // Publishing from VS Code (src/publish.ts): the folder's mod, through the website's Add a mod steps.
     vscode.commands.registerCommand('edgemods.publish', (uri?: unknown) => publisher.publishFolder(uri)),
     log,
@@ -147,33 +150,97 @@ function registerMcp(context: vscode.ExtensionContext, site: () => string): vsco
   ];
 }
 
-/** "EDGEmods: Connect an assistant (MCP)": the one line Claude Code needs, or a JSON entry for other clients. */
-async function mcpSetup(context: vscode.ExtensionContext, site: string): Promise<void> {
+/** Node 20 or later on the PATH, for an assistant to run the server with; else VS Code's own binary as Node. */
+function serverRunner(): Promise<Runner> {
+  return new Promise((resolve) => {
+    execFile('node', ['--version'], { windowsHide: true, timeout: 10000 }, (err, out) => {
+      const major = Number(/^v(\d+)/.exec(String(out).trim())?.[1] ?? 0);
+      resolve(!err && major >= 20 ? { command: 'node', env: {} } : { command: process.execPath, env: { ELECTRON_RUN_AS_NODE: '1' } });
+    });
+  });
+}
+
+/**
+ * "EDGEmods: Connect an Assistant (MCP)...": a "Connect ..." row for each assistant found on the PC (Claude Code and
+ * Codex, each through its own command), a "Copy the ... command" row for each, then the rows for any MCP client,
+ * last. The pattern every EDGE tool follows (the owner, 2026-12-26; built in EDGEfx first, src/core/connect.ts is its
+ * copy): a plugin that already carries the server is said, and nothing is added beside it. EDGEMODS_CONNECT_HOME
+ * points it at a scratch home folder, for tests.
+ */
+async function connectAssistant(context: vscode.ExtensionContext, site: string): Promise<void> {
   const args = mcpArgs(context, site);
-  const claude = `claude mcp add edgemods -- node ${args.map((a) => `"${a}"`).join(' ')}`;
-  const json = JSON.stringify({ edgemods: { command: 'node', args } }, null, 2);
-  const inVsCode = (vscode as unknown as { lm?: { registerMcpServerDefinitionProvider?: unknown } }).lm?.registerMcpServerDefinitionProvider
-    ? 'Agents inside this VS Code already see the EDGEmods tools.'
-    : 'This VS Code is older than 1.101, so agents inside it do not see MCP servers.';
-  const picked = await vscode.window.showQuickPick(
-    [
-      { label: '$(terminal) Copy the Claude Code command', description: 'claude mcp add edgemods ...', detail: 'Paste it in a terminal once. Claude Code then has mods_search, mods_info, mods_plan and mods_install.', action: 'claude' },
-      { label: '$(json) Copy a JSON entry', description: 'for other MCP clients', detail: 'The server entry for a client\'s MCP settings file.', action: 'json' },
-      { label: '$(file) Reveal the server file', description: 'dist/mcp.js', detail: 'Any MCP client can run it with Node: node mcp.js --site <EDGEmods site>.', action: 'reveal' },
-    ],
-    { title: 'EDGEmods: Connect an assistant (MCP)', placeHolder: inVsCode },
-  );
+  const file = args[0];
+  const home = process.env.EDGEMODS_CONNECT_HOME || homedir();
+  const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  const shell: Run = (line, cwd) =>
+    new Promise((resolve) => exec(line, { windowsHide: true, timeout: 60000, ...(cwd ? { cwd } : {}) }, (err, stdout, stderr) => resolve({ ok: !err, out: `${stdout}${stderr}`.trim() })));
+  const [run, found] = await Promise.all([serverRunner(), findAssistants(home, shell, folder)]);
+  const editorsNode = run.command === process.execPath;
+  // What the editor's own registration gives, said only where it is true: VS Code's own chat reads it, and only with
+  // AI features on (EDGEkit turns them off: chat.disableAIFeatures). Claude Code never reads it, in any editor.
+  const editorMcp = !!(vscode as unknown as { lm?: { registerMcpServerDefinitionProvider?: unknown } }).lm?.registerMcpServerDefinitionProvider;
+  const chatOn = editorMcp && vscode.workspace.getConfiguration('chat').get<boolean>('disableAIFeatures') !== true;
+  const inEditor = chatOn ? "VS Code's own chat already sees EDGEmods' tools. For any other assistant, pick one below." : "Pick how to connect an assistant to EDGEmods' tools.";
+  type Row = vscode.QuickPickItem & { act: 'connect' | 'copy' | 'json' | 'reveal'; who?: Assistant };
+  const rows: Row[] = [
+    ...found.map((a): Row => ({
+      label: `$(plug) Connect ${a.name}`,
+      description: stateOf(a),
+      detail: a.connected.plugin && (a.connected.user || a.connected.here)
+        ? 'Every tool runs twice. Pick it for the line that removes EDGEmods\' own entry, leaving the plugin\'s.'
+        : a.connected.plugin
+        ? `Nothing to do: the plugin brings EDGEmods' tools to ${a.name}. A second registration would run every tool twice.`
+        : `Registers EDGEmods for every ${a.name} session, replacing an older registration. Then start a new ${a.name} session.`,
+      act: 'connect', who: a,
+    })),
+    ...found.filter((a) => !a.connected.plugin).map((a): Row => ({ label: `$(terminal) Copy the ${a.name} command`, description: 'to run it yourself', detail: 'The same registration, as one line to paste in a terminal.', act: 'copy', who: a })),
+    { label: '$(json) Copy a JSON entry', description: 'for other MCP clients', detail: 'The server entry for a client\'s MCP settings file.', act: 'json' },
+    { label: '$(file) Reveal the server file', description: file, detail: `Any MCP client can run it with Node 20 or later: node mcp.js --site ${site}.`, act: 'reveal' },
+  ];
+  const picked = await vscode.window.showQuickPick(rows, { title: 'EDGEmods: Connect an Assistant (MCP)', placeHolder: inEditor });
   if (!picked) return;
-  if (picked.action === 'claude') {
-    await vscode.env.clipboard.writeText(claude);
-    void vscode.window.showInformationMessage('Copied. Paste it in a terminal, then ask Claude Code to search EDGEmods for a mod.');
-  } else if (picked.action === 'json') {
-    await vscode.env.clipboard.writeText(json);
-    void vscode.window.showInformationMessage('Copied the JSON entry for the server.');
-  } else {
-    await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(args[0]));
+  const node = editorsNode ? " It runs with VS Code's own Node, since Node 20 or later isn't on the PATH: connect again if VS Code moves." : '';
+  // The server's file is inside the extension's own folder, which changes with each update.
+  const moves = ' Connect again after the EDGEmods extension updates: its server moves with it.';
+
+  if (picked.act === 'reveal') {
+    await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(file));
+    return;
   }
-  log.appendLine(`MCP: ${claude}`);
+  if (picked.act === 'json') {
+    await vscode.env.clipboard.writeText(JSON.stringify({ [SERVER]: { command: run.command, args, ...(Object.keys(run.env).length ? { env: run.env } : {}) } }, null, 2));
+    void vscode.window.showInformationMessage(`Copied the JSON entry for EDGEmods' server.${node}${moves}`);
+    return;
+  }
+  const a = picked.who!;
+  const line = addLine(a.id, run, args);
+  if (picked.act === 'copy') {
+    await vscode.env.clipboard.writeText(line);
+    void vscode.window.showInformationMessage(`Copied. Paste it in a terminal, then start a new ${a.name} session.${node}`);
+    log.appendLine(`MCP: ${line}`);
+    return;
+  }
+
+  log.appendLine(`MCP: ${line}`);
+  const result = await connect(a, shell, run, args, folder);
+  if (result.removed.length) log.appendLine(`MCP: removed EDGEmods' earlier registration with ${a.name} (${result.removed.join(', ')})`);
+  log.appendLine(`MCP: ${result.said}`);
+  if (result.ok) {
+    void vscode.window.showInformationMessage(`${result.said}${node}${moves}`);
+    return;
+  }
+  if (a.connected.plugin) {
+    if (!result.copy) {
+      void vscode.window.showInformationMessage(result.said);
+      return;
+    }
+    // Connected twice: the modder's own entry is theirs to remove, so the line is only copied.
+    if ((await vscode.window.showWarningMessage(`EDGEmods: ${result.said}`, 'Copy the Remove Command')) === 'Copy the Remove Command') await vscode.env.clipboard.writeText(result.copy);
+    return;
+  }
+  const choice = await vscode.window.showWarningMessage(`EDGEmods: ${result.said}`, 'Copy the Command', 'Show Log');
+  if (choice === 'Copy the Command') await vscode.env.clipboard.writeText(line);
+  if (choice === 'Show Log') log.show();
 }
 
 /** EDGEdeck hands over an edgemods: link (the website's Mod manager button): the mod's tab, then the install. */
