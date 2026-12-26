@@ -12,6 +12,7 @@ import { Api, ApiError, EDGEDB_SCOPE, EDITOR_SCHEMES, PassKeeper, parseInstallPa
 import { Downloads } from './downloads.js';
 import { Installer } from './install.js';
 import { ModPanels } from './modPanel.js';
+import { Publisher } from './publish.js';
 
 const PROVIDER = 'edgemods';
 const DEFAULT_SITE = 'https://edgemods.ai';
@@ -44,6 +45,7 @@ export function activate(context: vscode.ExtensionContext): EdgemodsApi {
     browse: (f) => browse.show(f),
   });
   const browse = new BrowseView(context.extensionUri, { ...host, openMod: (id) => panels.open(id) }, context.globalState);
+  const publisher = new Publisher(context, host);
   context.subscriptions.push(
     accounts.onDidChangeAccount(() => {
       panels.refreshAll();
@@ -65,6 +67,8 @@ export function activate(context: vscode.ExtensionContext): EdgemodsApi {
     }),
     ...registerMcp(context, () => accounts.api.site),
     vscode.commands.registerCommand('edgemods.mcpSetup', () => mcpSetup(context, accounts.api.site)),
+    // Publishing from VS Code (src/publish.ts): the folder's mod, through the website's Add a mod steps.
+    vscode.commands.registerCommand('edgemods.publish', (uri?: unknown) => publisher.publishFolder(uri)),
     log,
     accounts,
     vscode.authentication.registerAuthenticationProvider(PROVIDER, 'EDGEmods', accounts, { supportsMultipleAccounts: false }),
@@ -76,6 +80,16 @@ export function activate(context: vscode.ExtensionContext): EdgemodsApi {
           log.appendLine(`install link: ${link ? `${link.mod} ${link.version}` : 'not understood'}`);
           if (!link) void vscode.window.showErrorMessage('That EDGEmods install link is not one this version of the EDGEmods extension understands. Updating the extension may help.');
           else void panels.open(link.mod, 'files').then(() => install(link));
+          return;
+        }
+        // vscode://edgemodders.edgemods/publish?folder=<path>, from mods_publish: a request only. A folder that is not
+        // open in VS Code is not taken (the modder picks one); every step after asks the modder.
+        if (uri.path === '/publish') {
+          const asked = new URLSearchParams(uri.query).get('folder');
+          const folder = asked ? vscode.Uri.file(asked) : undefined;
+          const open = folder && vscode.workspace.getWorkspaceFolder(folder) ? folder : undefined;
+          log.appendLine(`publish link: ${asked ? (open ? 'a folder open in VS Code' : 'a folder not open in VS Code, so the modder picks') : 'no folder'}`);
+          void publisher.publishFolder(open);
           return;
         }
         void accounts.handleUri(uri);

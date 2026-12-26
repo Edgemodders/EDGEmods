@@ -8,10 +8,11 @@ export {
   carryOut, choicesOf, defaultFiles, describe, failureWords, prepare, requiresOf, safeName, sortOut,
   type ChooseFiles, type Deck, type DeckInstalled, type DeckItem, type DeckMod, type DeckResult, type Done, type InstallRequest, type Prepared, type Sorted, type Stopped,
 } from './install.js';
-export { installLink, installUri, parseInstallPath, parseLink, type InstallLink } from './links.js';
+export { installLink, installUri, parseInstallPath, parseLink, publishUri, type InstallLink } from './links.js';
 export { EDGEDB_SCOPE, PASS_MARGIN_MS, PassKeeper, type EdgedbPass } from './edgedb.js';
 export { pageLink, type PageLink } from './pagelinks.js';
-export { bytes, htmlText, installPlan, INSTRUCTIONS, modInfo, modReviews, requestInstall, searchMods, type ToolResult } from './tools.js';
+export { findArchives, githubRepoOf, ignoresRaw, PublishClient, publishRemote, type DraftFile, type DraftRequirement, type DraftView, type PublishRepo, type PublishStatus, type ReleaseFile } from './publish.js';
+export { bytes, htmlText, installPlan, INSTRUCTIONS, modInfo, modReviews, requestInstall, requestPublish, searchMods, type ToolResult } from './tools.js';
 export { EDITOR_SCHEMES, Session, SIGN_IN_WAIT_MS, type Account, type SecretStore } from './session.js';
 export { USERNAME_PATTERN, USERNAME_RULE } from './usernames.js';
 export { emptySearch, filterKeeps, filterWords, headerMarks, likedKeeps, searchOn, TYPE_WORDS, type SearchState } from './viewstate.js';

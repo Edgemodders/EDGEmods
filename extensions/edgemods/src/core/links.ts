@@ -44,6 +44,15 @@ export function installUri(editor: string, mod: string, version: string): string
   return `${editor}://edgemodders.edgemods/install/${encodeURIComponent(mod)}/${encodeURIComponent(version)}`;
 }
 
+/**
+ * The editor link that asks the EDGEmods extension to start publishing a folder (mods_publish): the folder rides in
+ * the query, and the extension takes it only if it is open in VS Code.
+ */
+export function publishUri(editor: string, folder?: string): string {
+  if (!EDITOR_SCHEMES.includes(editor)) throw new Error(`${editor} is not an editor EDGEmods knows.`);
+  return `${editor}://edgemodders.edgemods/publish${folder ? `?folder=${encodeURIComponent(folder)}` : ''}`;
+}
+
 /** The request in such an address's path (/install/<mod>/<version>, as VS Code hands it over), or undefined. */
 export function parseInstallPath(path: string): InstallLink | undefined {
   const m = /^\/install\/([^/]+)\/([^/]+)\/?$/.exec(String(path ?? ''));

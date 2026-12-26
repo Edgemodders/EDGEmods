@@ -79,3 +79,13 @@ body.side [hidden], body.modtab [hidden] { display: none !important; }
    drawn outside it, so its ring sits just inside the edge; the others keep EDGEfx's gap outside. */
 button:focus-visible, select:focus-visible, .pill:focus-visible, .side .chip:focus-visible { outline: 1px solid var(--cyan); outline-offset: 2px; }
 .btn:focus-visible { outline: 1px solid var(--cyan); outline-offset: -4px; }
+
+/* The Publish tab (media/publish.js): the website's Add a mod classes from site.css, and these. */
+body.pubtab { padding-bottom: 32px; }
+body.pubtab [hidden] { display: none !important; }
+.pubtab .busy { min-height: 1.4em; margin: 8px 0 0; font-family: var(--mono); font-size: 12px; letter-spacing: .06em; }
+.pubtab .pub-found { list-style: none; padding: 0; margin: 4px 0 10px; display: grid; gap: 6px; }
+.pubtab .pub-found li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pubtab .pub-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pubtab .foot { margin-top: 18px; }
+.pubtab .pub-files + .btn { margin-bottom: 14px; }

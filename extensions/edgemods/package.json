@@ -114,6 +114,17 @@
         {
           "command": "edgemods.clearFilter",
           "when": "edgemods.filterOn"
+        },
+        {
+          "command": "edgemods.publish",
+          "when": "workbenchState != empty"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "edgemods.publish",
+          "when": "explorerResourceIsRoot",
+          "group": "7_edgemods"
         }
       ]
     },
@@ -198,6 +209,12 @@
         "command": "edgemods.mcpSetup",
         "title": "Connect an assistant (MCP)",
         "category": "EDGEmods"
+      },
+      {
+        "command": "edgemods.publish",
+        "title": "Publish this folder as a mod",
+        "category": "EDGEmods",
+        "icon": "$(cloud-upload)"
       }
     ],
     "mcpServerDefinitionProviders": [

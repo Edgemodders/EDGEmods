@@ -12,7 +12,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
 import { Api, EDITOR_SCHEMES, siteOf, SORTS } from './core/index.js';
-import { INSTRUCTIONS, installPlan, modInfo, modReviews, requestInstall, REVIEW_SORTS, searchMods, type ToolResult } from './core/tools.js';
+import { INSTRUCTIONS, installPlan, modInfo, modReviews, requestInstall, requestPublish, REVIEW_SORTS, searchMods, type ToolResult } from './core/tools.js';
 
 const DEFAULT_SITE = 'https://edgemods.ai';
 const args = process.argv.slice(2);
@@ -149,6 +149,28 @@ server.registerTool(
     try {
       const r = await requestInstall(api, q, editor, openUri);
       return { ...(r.sent ? {} : { isError: true }), content: [{ type: 'text' as const, text: `${r.text}\n\n${JSON.stringify(r.data, null, 2)}` }] };
+    } catch (err) {
+      return { isError: true, content: [{ type: 'text' as const, text: err instanceof Error ? err.message : String(err) }] };
+    }
+  },
+);
+
+server.registerTool(
+  'mods_publish',
+  {
+    title: 'Publish a mod',
+    description: 'Asks the EDGEmods extension in VS Code to start publishing a mod\'s folder on EDGEmods, through the same steps as the website\'s Add a mod. VS Code asks the modder at every step and shows a Publish tab; nothing is published until the modder presses Publish there and says yes. The answer shows in VS Code, not here. Use it only when the modder asked to publish their mod.',
+    inputSchema: {
+      folder: z.string().max(1000).optional().describe('The mod\'s folder, an absolute path that is open in VS Code; left out, the modder picks one'),
+    },
+    // It publishes nothing by itself: the modder does, in VS Code.
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+  },
+  async (q) => {
+    try {
+      const folder = q.folder && path.isAbsolute(q.folder) ? path.normalize(q.folder) : undefined;
+      const r = await requestPublish(editor, folder, openUri);
+      return { content: [{ type: 'text' as const, text: r.text }] };
     } catch (err) {
       return { isError: true, content: [{ type: 'text' as const, text: err instanceof Error ? err.message : String(err) }] };
     }

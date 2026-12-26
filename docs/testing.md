@@ -341,3 +341,28 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
   - **More** showed on the last page, because `site.css`'s `.btn` display beat the `hidden` attribute;
   - a filled box did not say whether it was the Search or the Filter, so each box now has its magnifier or funnel.
 - **Not in that run:** the title bar, the header line and Reload. They need VS Code: steps 1, 2 and 4 to 10.
+
+## 11. Publish a mod from VS Code
+
+**Phases:** VP1 to VP3 ([the design](design.html#publishing-from-vs-code-decided-the-owner-2026-12-26)). **Shows:** a mod's folder in VS Code becomes a mod on EDGEmods through the website's Add a mod steps: the folder put on GitHub by VS Code's own Publish to GitHub, then the Publish tab, then Publish. **Time:** about 20 minutes.
+
+**Needs:**
+- the EDGEmods GitHub App made and its lines in `.env`, as for test 7 (MD13);
+- the site on this PC (`http://localhost:8800`) and the extension's build from main, with `"edgemods.site": "http://localhost:8800"`, signed in to EDGEmods in VS Code with the same account as on the website;
+- a small test mod's folder on this PC that is **not** on GitHub yet, with a `.zip` in it laid out like the game folder, and a 2:1 picture (1280 × 640 is best). Publish to GitHub makes a new public repository under your account.
+
+1. Open the test mod's folder in VS Code, then **EDGEmods: Publish this folder as a mod** (Command Palette, or the folder's right-click menu in the Explorer). **Expect:** if the folder has `source/raw`, a question offering to leave it out (say **Leave it out**: `.gitignore` gains `source/raw/`); then "… is not on GitHub yet" with **Publish to GitHub**.
+2. **Publish to GitHub**: VS Code's own steps. Pick a **public** repository and the files. **Expect:** the repository on GitHub. If VS Code asks for a GitHub sign-in, that is VS Code's, not EDGEmods'.
+3. Run the command again if it did not go on by itself. **Expect:** "Connect your GitHub account to EDGEmods first" if it is not connected (**Open Add a mod**, connect there, then **I have connected it**); then "Give the EDGEmods App access to …" (**Open GitHub**, add the repository to the App, then **I have given it access**).
+4. **Expect:** a **Publish** tab with the name, id and summary filled in from the repository, the zip listed under **In this folder**, and **6 · Publish** asking for a card, files and the page.
+5. Section 1: check the fields, **Save**. Section 2: **Pick a picture…**, the 2:1 picture. **Expect:** "Card picture: 1280 × 640" (another size: the site says why, in words).
+6. Section 3: **Add** on the folder's zip. **Expect:** it is listed as Required, Main file; on GitHub, the repository has a draft release with it.
+7. Section 5: **Write the page**. **Expect:** a markdown file opens beside the tab. Write a few lines, then **Add a picture…** in the tab, pick a picture. **Expect:** a picture line is added to the page; save the page (Ctrl+S). **Expect:** the tab says the page's word count, and **6 · Publish** says Ready.
+8. **Publish**, then **Publish** in VS Code's question. **Expect:** "Published … on EDGEmods" with **Open its page** and **Get the new commit**. The page on the site is marked **New: checking files**, with your page text and picture. On GitHub: a commit "Publish … on EDGEmods" and the release `v<version>`.
+9. **Get the new commit**. **Expect:** the folder now has `edgemods.json`, `edgemods/page.md` and the pictures under `images/`, with no conflict.
+10. **EDGEmods: Publish this folder as a mod** again. **Expect:** "… is on EDGEmods already, as <id>", with **Open its page**.
+11. In Claude Code with the EDGEmods MCP server (test 4, step 1), ask it to publish another folder that is open in VS Code. **Expect:** `mods_publish` says it was sent, and VS Code starts step 1 for that folder. Press Escape: nothing is published.
+
+**After:** as test 7: `node packages/server/bin/edgemods-registry.mjs remove <id>` takes the test mod off this PC's registry; the repository stays yours to delete on GitHub.
+
+**Report:** the step that went otherwise, the EDGEmods output channel's last lines, and a screenshot in the HUD theme.

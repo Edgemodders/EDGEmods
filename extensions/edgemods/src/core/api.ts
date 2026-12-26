@@ -350,12 +350,16 @@ export class Api {
     return `${this.site}${path}`;
   }
 
-  async call<T>(method: 'GET' | 'POST', path: string, body?: unknown, signed = true): Promise<T> {
+  /**
+   * A call to the site. `body` is JSON, or a FormData sent as multipart (files: publishing). `timeoutMs` for calls
+   * that carry big files.
+   */
+  async call<T>(method: 'GET' | 'POST', path: string, body?: unknown, signed = true, timeoutMs = TIMEOUT_MS): Promise<T> {
     const token = signed ? await this.token?.(false) : undefined;
-    let res = await this.send(method, path, body, token);
+    let res = await this.send(method, path, body, token, timeoutMs);
     if (res.status === 401 && token) {
       const again = await this.token?.(true);
-      if (again) res = await this.send(method, path, body, again);
+      if (again) res = await this.send(method, path, body, again, timeoutMs);
     }
     const data = (await res.json().catch(() => undefined)) as Record<string, unknown> | undefined;
     if (!res.ok) {
@@ -367,18 +371,19 @@ export class Api {
     return data as T;
   }
 
-  private async send(method: string, path: string, body: unknown, token: string | undefined): Promise<Response> {
+  private async send(method: string, path: string, body: unknown, token: string | undefined, timeoutMs = TIMEOUT_MS): Promise<Response> {
+    const form = body instanceof FormData;
     try {
       return await this.fetchFn(`${this.site}${path}`, {
         method,
         headers: {
           accept: 'application/json',
-          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+          ...(body === undefined || form ? {} : { 'content-type': 'application/json' }),
           ...(token ? { authorization: `Bearer ${token}` } : {}),
         },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: body === undefined ? undefined : form ? body : JSON.stringify(body),
         redirect: 'error',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (err) {
       throw new ApiError(0, 'offline', `${this.site} did not answer${err instanceof Error && err.name === 'TimeoutError' ? ' in time' : ''}. Check your connection, or the edgemods.site setting.`);

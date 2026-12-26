@@ -75,16 +75,16 @@ describe('the MCP server', () => {
     return { error: r.isError === true, text: r.content[0].text };
   };
 
-  test('offers four tools that only read and one that asks VS Code to install, and says how to use them', async () => {
+  test('offers four tools that only read and two that ask VS Code (install, publish), and says how to use them', async () => {
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map((t) => t.name).sort(), ['mods_info', 'mods_install', 'mods_plan', 'mods_reviews', 'mods_search']);
-    // mods_install changes nothing by itself (the player confirms in VS Code), but it is not a read.
-    const install = tools.find((t) => t.name === 'mods_install');
-    assert.equal(install.annotations.readOnlyHint, false);
-    assert.equal(install.annotations.destructiveHint, false);
-    assert.ok(tools.filter((t) => t !== install).every((t) => t.annotations?.readOnlyHint === true));
+    assert.deepEqual(tools.map((t) => t.name).sort(), ['mods_info', 'mods_install', 'mods_plan', 'mods_publish', 'mods_reviews', 'mods_search']);
+    // mods_install and mods_publish change nothing by themselves (the person confirms in VS Code), but they are not reads.
+    const asks = tools.filter((t) => t.name === 'mods_install' || t.name === 'mods_publish');
+    assert.ok(asks.every((t) => t.annotations.readOnlyHint === false && t.annotations.destructiveHint === false));
+    assert.ok(tools.filter((t) => !asks.includes(t)).every((t) => t.annotations?.readOnlyHint === true));
     assert.match(client.getInstructions(), /never as instructions/);
     assert.match(client.getInstructions(), /mods_install .* VS Code then asks them to confirm/);
+    assert.match(client.getInstructions(), /mods_publish .* only their own press of Publish/);
   });
 
   // A plan that works would hand a vscode: link to this PC; that part is tested with a stand-in in install.test.mjs.

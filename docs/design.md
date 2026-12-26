@@ -164,8 +164,8 @@ The owner: "Build publishing from VS Code: the EDGEmods extension puts a mod on 
 | Slice | Builds | State |
 |---|---|---|
 | VP1 | The server: Add a mod as JSON for the extension's token (`src/publish-api.ts`), the same `Publishing` steps as the website | Built 2026-12-26 |
-| VP2 | The extension: **EDGEmods: Publish this folder as a mod**, a Publish tab with the website's fields, the page as `edgemods/page.md` written in VS Code | Next |
-| VP3 | `mods_publish` for assistants: opens the Publish tab; only the modder's press publishes | After VP2 |
+| VP2 | The extension: **EDGEmods: Publish this folder as a mod**, a Publish tab with the website's fields, the page written in VS Code | Built 2026-12-26 |
+| VP3 | `mods_publish` for assistants: starts the command for a folder open in VS Code; only the modder's press publishes | Built 2026-12-26 |
 | Later | REDcode's Publish button calls the extension's command (a `request` to REDcode once the owner agrees its shape) | |
 
 ### The API (VP1, built 2026-12-26)
@@ -184,6 +184,21 @@ All under `/api/v1/publish`, through the extension's access token only (a cookie
 | `POST /:draft/discard` | The draft and its draft release go |
 
 Connecting GitHub stays on the website (its sign-in needs the browser); the extension opens `connectUrl` when `github` is null. Tested in `packages/server/test/publish-api.test.mjs` against the stand-ins. The owner's hand test waits on the GitHub App (MD13), as test 7 does.
+
+### The extension (VP2 and VP3, built 2026-12-26)
+
+| Step | What the extension does |
+|---|---|
+| The command | **EDGEmods: Publish this folder as a mod**, in the Command Palette and on a workspace folder's right-click menu in the Explorer; signs in first if needed |
+| On GitHub | The folder's git remote through VS Code's Git extension (`origin` first, any GitHub remote else). None: if the folder has `source/raw` and `.gitignore` does not leave it out, it asks (recommended: leave it out, which adds `source/raw/` to `.gitignore`), then runs VS Code's own **Publish to GitHub** (`github.publish`), saying to pick a public repository |
+| Not pushed | Commits not pushed: **Push, then go on**. Changes not committed: **Open Source Control**. Either may be skipped: EDGEmods reads the mod from GitHub, and says so |
+| Connect and access | `GET /api/v1/publish`: not connected, it opens the website's Add a mod to connect GitHub; the repository not reachable, it opens the App's install page; then **I have …** asks again. A repository on EDGEmods already says so, with its page |
+| The Publish tab | The website's six sections, drawn from data (`media/publish.js`, textContent only) with the website's classes and words: details, card (a file dialog; the site checks 2:1), files (the folder's `.zip`/`.7z`, two folders deep, an **Add** each; any file by dialog; a file from an earlier release), requirements, the page, the checklist with **Publish** and **Discard the draft**. Only archives the extension found may be uploaded by name from the tab; anything else goes through VS Code's file dialog |
+| The page | A markdown file the extension keeps in its own storage, one per draft, opened beside the tab; saving it sends it to the draft. **Add a picture…** uploads a picture and adds its line. The page is never written into the mod's folder, so the pull after Publish brings `edgemods/page.md` without a conflict. VS Code's preview cannot show the uploaded pictures; the site does |
+| Publish | VS Code's own question, saying what will happen (one commit, the release `v<version>`, listed at once as New: checking files); then **Open its page** and **Get the new commit** (a pull) |
+| `mods_publish` | The MCP tool sends `<editor>://edgemodders.edgemods/publish?folder=<path>`. The extension takes the folder only if it is open in VS Code (else the modder picks one) and runs the same command; every step asks the modder |
+
+Tested: `extensions/edgemods/test/publish.test.mjs` (remotes, `source/raw`, the folder's archives, the client's calls, `mods_publish`'s link) and `test/mcp.test.mjs`; by script on 2026-12-26, the extension's client against the server's real code with the stand-ins (the card, a 300 KB zip and a page picture as multipart from files on disk, Publish's commit and release, a second start refused), and the Publish tab drawn in headless Chrome with that draft (12 checks: the sections, Publish off until ready, the folder's zip offered, the website's field names, a draft's text never HTML). VS Code itself, Publish to GitHub and a real GitHub are [hand test 11](testing.html#11-publish-a-mod-from-vs-code), after the GitHub App (MD13).
 
 ## A mod's repository
 
