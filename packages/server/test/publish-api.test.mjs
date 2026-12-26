@@ -90,6 +90,11 @@ describe('publishing from VS Code', () => {
     assert.equal(draft.ready, false);
     assert.ok(draft.issues.some((i) => i.path === 'images.card'));
     assert.equal(draft.data.base, undefined, 'the repository\'s own edgemods.json stays on the server');
+    assert.deepEqual(draft.choices.types[1], ['visual', 'Visual']);
+    assert.deepEqual(draft.choices.roles.map((r) => r[0]), ['required', 'optional', 'choose-one']);
+    assert.deepEqual(draft.choices.links[1], ['nexus', 'Nexus Mods page']);
+    const readme = await j(await api(`/${draft.id}/readme`, { method: 'POST' }));
+    assert.equal(readme.body.page, '# Neon Signs\n', 'Copy my README in');
     const again = await j(await api('/start', { method: 'POST', body: { repo: '9001' } }));
     assert.equal(again.body.id, draft.id, 'the same draft, not a second one');
     const missing = await j(await api('/start', { method: 'POST', body: { fullName: 'nomad-rae/not-there' } }));

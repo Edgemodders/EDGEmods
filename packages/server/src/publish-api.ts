@@ -5,7 +5,7 @@
 
 import { join } from 'node:path';
 import express, { type Express, type Request, type Response } from 'express';
-import type { Issue } from '@edgemodders/edgemods-format';
+import { LINK_KEYS, MOD_TYPES, type Issue } from '@edgemodders/edgemods-format';
 import type { Accounts } from './accounts.js';
 import type { Config } from './config.js';
 import { GitHubAppError, type GitHubApp } from './github-app.js';
@@ -13,6 +13,7 @@ import type { GitHubLinks } from './github-links.js';
 import { readUpload, UploadError } from './multipart.js';
 import { PublishError, type Draft, type Publishing } from './publish.js';
 import type { User } from './site-store.js';
+import { typeLabel } from './words.js';
 
 export interface PublishApiDeps {
   config: Config;
@@ -32,6 +33,12 @@ export function draftJson(draft: Draft, p: Publishing): Record<string, unknown> 
     issues: issues.map((i: Issue) => ({ level: i.level, path: i.path, message: i.message })),
     ready: !issues.some((i) => i.level === 'error'),
     manifest,
+    // The website's words for the form's choices, so VS Code shows the same.
+    choices: {
+      types: MOD_TYPES.map((t) => [t, typeLabel(t)]),
+      roles: [['required', 'Required'], ['optional', 'Optional'], ['choose-one', 'Choose one of a group']],
+      links: LINK_KEYS.map((k) => [k, { homepage: 'Homepage', nexus: 'Nexus Mods page', discord: 'Discord', donate: 'Support or donate' }[k]]),
+    },
   };
 }
 
@@ -150,6 +157,12 @@ export function publishApiRoutes(app: Express, d: PublishApiDeps): void {
     const draft = draftOf(req, user, p);
     const f = fields(req);
     p.savePage(draft, f.page ?? '', f.source ?? 'editor');
+    answer(res, draft, p);
+  }));
+
+  app.post('/api/v1/publish/:draft/readme', step(async (req, res, user, p) => {
+    const draft = draftOf(req, user, p);
+    await p.copyReadme(user, draft);
     answer(res, draft, p);
   }));
 

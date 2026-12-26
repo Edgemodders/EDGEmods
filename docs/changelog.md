@@ -14,6 +14,7 @@ How to keep it (the convention in every Edgemodders repo, 2026-10-19):
 
 ### New
 
+- Publishing from VS Code: the website's Add a mod steps are open to the EDGEmods extension too, so a modder can publish a mod from VS Code the same way as on the website.
 - EDGEdb, the game-file database, uses your EDGEmods sign-in: on the website at /edgedb/ once it is set up, and from VS Code through the EDGEmods extension. Admins only while it is being built.
 - Connect Steam, on your Account page: sign in on Steam's own page, and EDGEmods shows whether Cyberpunk 2077 is in your Steam library (Steam shows it only when your game details are public). Nothing needs it yet. Disconnect Steam deletes what EDGEmods kept.
 
