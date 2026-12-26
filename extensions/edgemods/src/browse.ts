@@ -96,6 +96,7 @@ export class BrowseView implements vscode.WebviewViewProvider {
     <button class="clear" id="fx" type="button" title="Clear the Filter" aria-label="Clear the Filter" hidden>×</button></div>
   <div class="pills" role="tablist" aria-label="Which mods"></div>
   <div class="chips"></div>
+  <p class="state" aria-live="polite"></p>
   <p class="count dim" role="status"></p>
   <div class="rows"></div>
   <button class="btn sm more" type="button" hidden>More</button>

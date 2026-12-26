@@ -32,7 +32,8 @@ body.side [hidden], body.modtab [hidden] { display: none !important; }
 .pill:hover { color: var(--cyan); border-color: var(--cyan); }
 .pill[aria-selected="true"] { color: #08090d; background: var(--yellow); border-color: var(--yellow); }
 .side .chips { display: flex; gap: 4px; flex-wrap: wrap; }
-.side .chips:empty, .side .count:empty { display: none; }
+.side .chips:empty, .side .count:empty, .side .state:empty { display: none; }
+.side .state { margin: 0; color: var(--yellow); font-size: 13px; overflow-wrap: anywhere; }
 .side .chip { font-family: var(--mono); font-size: 11px; padding: 2px 8px; border: 1px solid rgba(25,243,255,.5); background: none; color: var(--cyan); cursor: pointer; }
 .side .count { margin: 0; font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
 .rows { display: flex; flex-direction: column; gap: 6px; }

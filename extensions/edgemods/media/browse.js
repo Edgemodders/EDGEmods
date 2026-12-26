@@ -19,6 +19,7 @@
   const fx = $('#fx');
   const pills = $('.pills');
   const chips = $('.chips');
+  const state = $('.state');
   const count = $('.count');
   const rows = $('.rows');
   const more = $('.more');
@@ -95,6 +96,11 @@
     q.classList.toggle('on', searching);
     fx.hidden = !filter.trim();
     f.classList.toggle('on', Boolean(filter.trim()));
+    // Both states at once on a line above the rows (every tool's rule, 2026-12-26), as the view's header has them.
+    const parts = [];
+    if (searching) parts.push('Search: ' + [filters.q.trim() ? '"' + filters.q.trim() + '"' : '', ...filters.type.map(typeWord), ...filters.tag].filter(Boolean).join(', '));
+    if (filter.trim()) parts.push('Filter: "' + filter.trim() + '"');
+    state.textContent = parts.join(' · ');
   }
 
   function drawPills() {

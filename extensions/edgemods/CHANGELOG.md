@@ -6,6 +6,7 @@ What changed in each release of the EDGEmods extension for VS Code. The Marketpl
 
 ### New
 
+- The Mods panel says what is on in a line above the list, both at once: the Search (words, type, tags) and the Filter.
 - The EDGEdb extension can use your EDGEmods sign-in: VS Code asks you once, and EDGEdb then gets a short-lived pass that works only for EDGEdb, never your EDGEmods account.
 - Sign in to EDGEmods from VS Code with GitHub, Google or an email address: the same account as on the website. Your browser opens Auth0's page and hands the sign-in back to VS Code; you stay signed in.
 - Your EDGEmods username in the status bar and in VS Code's Accounts menu, with your account, a username change and Sign out one click away.

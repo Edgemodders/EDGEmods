@@ -281,6 +281,8 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
 
 **Report:** the step that went otherwise, with a picture in the HUD theme.
 
+**Added 2026-12-26, after the pass:** every tool's rule now puts the full state, both at once, on a line above the rows (EDGEweb's `CLAUDE.md`, 2ecd7b8; the lit boxes stay). The Mods panel has it: a yellow line above the count, such as `Search: "test" · Filter: "hud"`, gone when neither is on. Checked by script in headless Chrome on the panel alone (nothing on, a Search, both, the Search cleared with the Filter kept, both cleared); not yet in VS Code.
+
 **Passed 2026-12-25.** Every step ran as expected by script on 2026-12-24 (below). The one open point, the header line, was closed by the owner's rule on the panel's boxes (MD17). The owner answered the look in step 6 "Yes" on EDGEweb's results page. Steps 1, 2 and 4 to 7 were reworded the same day for the boxes.
 
 **Scripted run in EDGEkit, 2026-12-24** (EDGEweb's nightly session, on the 0.1.1 VSIX of bc4c3ad; not the owner's run):
