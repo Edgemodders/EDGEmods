@@ -129,7 +129,7 @@ Until Publish, everything is a **draft** in `site.db`, one per person and reposi
 
 **The release check, started by the website.** On Publish and on the App's release webhook. Where it runs is a setting, `EDGEMODS_RELEASE_CHECK`: `github` starts `release-check.yml` on GitHub's runner (the live site), `local` runs it on the same machine (a PC, without a malware scan unless ClamAV is there), `off` leaves it to the hourly rebuild.
 
-**Not in this first build:** creating a brand-new repository from the website (the extension does that for REDcode projects), a gallery editor, editing the files of a published release, and the MCP tools for publishing (they come with the extension's Publish).
+**Not in this first build:** creating a brand-new repository from the website (in VS Code, the editor's own Publish to GitHub does it: "Publishing from VS Code"), a gallery editor, editing the files of a published release, and the MCP tools for publishing (they come with the extension's Publish).
 
 ### Slices (Proposed (built))
 
@@ -156,6 +156,34 @@ Until Publish, everything is a **draft** in `site.db`, one per person and reposi
 | New: checking files | A release with no check result shows when the mod has no passing release; download, install and the install plan wait for a pass. A failed check takes the mod down; My mods says which step failed and why |
 | The release check on Publish | `EDGEMODS_RELEASE_CHECK`: `github` starts `release-check.yml` (token `EDGEMODS_DISPATCH_TOKEN`), `local` runs it on the same machine without a scan unless `EDGEMODS_CLAMSCAN` names ClamAV, `off` waits for the hourly rebuild |
 | Uploads | Up to `EDGEMODS_UPLOAD_MAX_MB` (2048), written to a temporary file under the data folder, streamed to GitHub, then deleted. Nothing in them is opened or run |
+
+## Publishing from VS Code (Decided, the owner, 2026-12-26)
+
+The owner: "Build publishing from VS Code: the EDGEmods extension puts a mod on EDGEmods, through the same steps as the website's Add a mod." And for a mod folder that is not on GitHub yet, the owner chose VS Code's own **Publish to GitHub** (2026-12-26, "Go with your recommendation"): VS Code creates the repository with its own GitHub sign-in, and the EDGEmods App is then given that one repository, so the App asks for no wider permission. The details below are Claude's, **Proposed** until the owner says otherwise.
+
+| Slice | Builds | State |
+|---|---|---|
+| VP1 | The server: Add a mod as JSON for the extension's token (`src/publish-api.ts`), the same `Publishing` steps as the website | Built 2026-12-26 |
+| VP2 | The extension: **EDGEmods: Publish this folder as a mod**, a Publish tab with the website's fields, the page as `edgemods/page.md` written in VS Code | Next |
+| VP3 | `mods_publish` for assistants: opens the Publish tab; only the modder's press publishes | After VP2 |
+| Later | REDcode's Publish button calls the extension's command (a `request` to REDcode once the owner agrees its shape) | |
+
+### The API (VP1, built 2026-12-26)
+
+All under `/api/v1/publish`, through the extension's access token only (a cookie gets 401: a browser uses the website's forms). Fields have the website's names, so one set of rules reads both; files and pictures come as multipart, as on the website. Every step answers the draft: its fields, page, `issues` (what is still wrong, with the format's paths), `ready`, and the `edgemods.json` Publish would write.
+
+| Call | Does |
+|---|---|
+| `GET /api/v1/publish` | GitHub connected (`github.login`) or not (`connectUrl`, the website's Add a mod, where Connect GitHub is), the App's install page, the repositories the App reaches with why one cannot be added, the drafts |
+| `POST /start` `{ fullName }` or `{ repo }` | The draft for a repository, by `owner/name` as the folder's git remote says (capitals ignored) or by id; the same draft again if one is started |
+| `GET /:draft`, `GET /:draft/release-files` | The draft; the repository's own releases' files to copy from |
+| `POST /:draft/details`, `/requirements`, `/files`, `/page` | JSON with the website's field names |
+| `POST /:draft/card`, `/upload`, `/images` | Multipart (`card`, `file`, `image`); `/images` answers the address to put in the page |
+| `POST /:draft/copy` `{ asset }` | A file from one of the repository's releases |
+| `POST /:draft/publish` | `{ id, url }`: the same one commit, release, registry entry, index and release check as the website |
+| `POST /:draft/discard` | The draft and its draft release go |
+
+Connecting GitHub stays on the website (its sign-in needs the browser); the extension opens `connectUrl` when `github` is null. Tested in `packages/server/test/publish-api.test.mjs` against the stand-ins. The owner's hand test waits on the GitHub App (MD13), as test 7 does.
 
 ## A mod's repository
 

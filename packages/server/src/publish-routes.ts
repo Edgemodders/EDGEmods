@@ -14,6 +14,7 @@ import type { Html } from './html.js';
 import { readUpload, UploadError } from './multipart.js';
 import type { PageContext } from './pages/layout.js';
 import { draftPage, editPage, PUBLISH_NOTES, publishHome, publishProblem, type PublishNote } from './pages/publish.js';
+import { publishApiRoutes } from './publish-api.js';
 import { PublishError, Publishing, type Draft } from './publish.js';
 import type { Registry } from './registry.js';
 import { releaseCheckStarter } from './release-check.js';
@@ -325,6 +326,9 @@ export function publishRoutes(app: Express, d: PublishRouteDeps): Publishing | u
     res.status(202).json({ ok: true });
     work?.catch((err) => console.error(`webhook ${event} for repository ${repoId}: ${err instanceof Error ? err.message : err}`));
   });
+
+  // The same steps as JSON, for the VS Code extension (src/publish-api.ts).
+  publishApiRoutes(app, { config, accounts, publishing, links, ghApp: ghApp || undefined });
 
   return publishing;
 }
