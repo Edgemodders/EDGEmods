@@ -8,10 +8,11 @@
 
 import { exec, execFile } from 'node:child_process';
 import { homedir } from 'node:os';
+import { basename } from 'node:path';
 import * as vscode from 'vscode';
 import { BrowseView } from './browse.js';
 import { Api, ApiError, EDGEDB_SCOPE, EDITOR_SCHEMES, PassKeeper, parseInstallPath, parseLink, Session, siteOf, SignedOutError, SIGN_IN_WAIT_MS, USERNAME_PATTERN, USERNAME_RULE, type Account, type InstallLink, type Me, type Method } from './core/index.js';
-import { addLine, connect, findAssistants, SERVER, stateOf, type Assistant, type Run, type Runner } from './core/index.js';
+import { addLine, connect, findAssistants, SERVER, stateOf, titled, withCommands, type Assistant, type Run, type Runner } from './core/index.js';
 import { Downloads } from './downloads.js';
 import { Installer } from './install.js';
 import { ModPanels } from './modPanel.js';
@@ -162,8 +163,9 @@ function serverRunner(): Promise<Runner> {
 
 /**
  * "EDGEmods: Connect an Assistant (MCP)...": a "Connect ..." row for each assistant found on the PC (Claude Code and
- * Codex, each through its own command), a "Copy the ... command" row for each, then the rows for any MCP client,
- * last. The pattern every EDGE tool follows (the owner, 2026-12-26; built in EDGEfx first, src/core/connect.ts is its
+ * Codex through their own commands; Claude Desktop, Gemini CLI, Cursor, Windsurf and OpenCode by an entry in their own
+ * settings file, after a backup), a "Copy the ..." row for each, then the rows for any MCP client, last. The pattern
+ * every EDGE tool follows (the owner, 2026-12-26 and 2026-12-27; built in EDGEfx first, src/core/connect.ts is its
  * copy): a plugin that already carries the server is said, and nothing is added beside it. EDGEMODS_CONNECT_HOME
  * points it at a scratch home folder, for tests.
  */
@@ -172,8 +174,9 @@ async function connectAssistant(context: vscode.ExtensionContext, site: string):
   const file = args[0];
   const home = process.env.EDGEMODS_CONNECT_HOME || homedir();
   const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-  const shell: Run = (line, cwd) =>
+  const plain: Run = (line, cwd) =>
     new Promise((resolve) => exec(line, { windowsHide: true, timeout: 60000, ...(cwd ? { cwd } : {}) }, (err, stdout, stderr) => resolve({ ok: !err, out: `${stdout}${stderr}`.trim() })));
+  const shell = await withCommands(home, plain);
   const [run, found] = await Promise.all([serverRunner(), findAssistants(home, shell, folder)]);
   const editorsNode = run.command === process.execPath;
   // What the editor's own registration gives, said only where it is true: VS Code's own chat reads it, and only with
@@ -190,10 +193,14 @@ async function connectAssistant(context: vscode.ExtensionContext, site: string):
         ? 'Every tool runs twice. Pick it for the line that removes EDGEmods\' own entry, leaving the plugin\'s.'
         : a.connected.plugin
         ? `Nothing to do: the plugin brings EDGEmods' tools to ${a.name}. A second registration would run every tool twice.`
+        : a.config
+        ? `Writes EDGEmods' entry into ${a.config}, after keeping a copy of the file beside it. Every other entry stays.`
         : `Registers EDGEmods for every ${a.name} session, replacing an older registration. Then start a new ${a.name} session.`,
       act: 'connect', who: a,
     })),
-    ...found.filter((a) => !a.connected.plugin).map((a): Row => ({ label: `$(terminal) Copy the ${a.name} command`, description: 'to run it yourself', detail: 'The same registration, as one line to paste in a terminal.', act: 'copy', who: a })),
+    ...found.filter((a) => !a.connected.plugin).map((a): Row => a.config
+      ? { label: `$(json) Copy the ${a.name} entry`, description: 'to add it yourself', detail: `The same entry, to paste into ${basename(a.config)}.`, act: 'copy', who: a }
+      : { label: `$(terminal) Copy the ${a.name} command`, description: 'to run it yourself', detail: 'The same registration, as one line to paste in a terminal.', act: 'copy', who: a }),
     { label: '$(json) Copy a JSON entry', description: 'for other MCP clients', detail: 'The server entry for a client\'s MCP settings file.', act: 'json' },
     { label: '$(file) Reveal the server file', description: file, detail: `Any MCP client can run it with Node 20 or later: node mcp.js --site ${site}.`, act: 'reveal' },
   ];
@@ -216,12 +223,12 @@ async function connectAssistant(context: vscode.ExtensionContext, site: string):
   const line = addLine(a.id, run, args);
   if (picked.act === 'copy') {
     await vscode.env.clipboard.writeText(line);
-    void vscode.window.showInformationMessage(`Copied. Paste it in a terminal, then start a new ${a.name} session.${node}`);
+    void vscode.window.showInformationMessage(a.config ? `Copied. Add it to ${a.config}, then start ${a.name} again.${node}${moves}` : `Copied. Paste it in a terminal, then start a new ${a.name} session.${node}${moves}`);
     log.appendLine(`MCP: ${line}`);
     return;
   }
 
-  log.appendLine(`MCP: ${line}`);
+  log.appendLine(a.config ? `MCP: EDGEmods' entry for ${a.config}` : `MCP: ${line}`);
   const result = await connect(a, shell, run, args, folder);
   if (result.removed.length) log.appendLine(`MCP: removed EDGEmods' earlier registration with ${a.name} (${result.removed.join(', ')})`);
   log.appendLine(`MCP: ${result.said}`);
@@ -235,11 +242,12 @@ async function connectAssistant(context: vscode.ExtensionContext, site: string):
       return;
     }
     // Connected twice: the modder's own entry is theirs to remove, so the line is only copied.
-    if ((await vscode.window.showWarningMessage(`EDGEmods: ${result.said}`, 'Copy the Remove Command')) === 'Copy the Remove Command') await vscode.env.clipboard.writeText(result.copy);
+    if ((await vscode.window.showWarningMessage(titled(result.said), 'Copy the Remove Command')) === 'Copy the Remove Command') await vscode.env.clipboard.writeText(result.copy);
     return;
   }
-  const choice = await vscode.window.showWarningMessage(`EDGEmods: ${result.said}`, 'Copy the Command', 'Show Log');
-  if (choice === 'Copy the Command') await vscode.env.clipboard.writeText(line);
+  const copyIt = a.config ? 'Copy the Entry' : 'Copy the Command';
+  const choice = await vscode.window.showWarningMessage(titled(result.said), copyIt, 'Show Log');
+  if (choice === copyIt) await vscode.env.clipboard.writeText(result.copy ?? line);
   if (choice === 'Show Log') log.show();
 }
 

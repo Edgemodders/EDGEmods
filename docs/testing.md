@@ -366,3 +366,19 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
 **After:** as test 7: `node packages/server/bin/edgemods-registry.mjs remove <id>` takes the test mod off this PC's registry; the repository stays yours to delete on GitHub.
 
 **Report:** the step that went otherwise, the EDGEmods output channel's last lines, and a screenshot in the HUD theme.
+
+## 12. Connect an Assistant
+
+**Phase:** R4d, brought to every EDGE tool's pattern (EDGEfx's; the owner, 2026-12-26 and 2026-12-27). **Shows:** **EDGEmods: Connect an Assistant (MCP)...** lists each assistant this PC has with how it reaches EDGEmods now, connects Claude Code and Codex through their own commands, and the five apps (Claude Desktop, Gemini CLI, Cursor, Windsurf, OpenCode) by an entry in their own settings file, after keeping a copy of that file. **Time:** about 10 minutes. **Writes your real settings:** only for the rows you pick, so pick only the assistants you use.
+
+**Needs:** the extension's build from main in VS Code; one or more of the assistants installed.
+
+1. **EDGEmods: Connect an Assistant (MCP)...** from the Command Palette. **Expect:** a **Connect …** row for each assistant you have, each saying how it is connected now (empty, "connected", or "its claude command is not on the PATH"); a **Copy the … command** or **Copy the … entry** row for each; then **Copy a JSON entry** and **Reveal the server file** last.
+2. **Connect Claude Code** (if you have it). **Expect:** "EDGEmods is connected to Claude Code", once, not "EDGEmods: EDGEmods …", and that it needs connecting again after an EDGEmods update. `claude mcp list` lists `edgemods`.
+3. **Connect** one app you use, such as **Connect Claude Desktop**. **Expect:** "EDGEmods is connected to Claude Desktop: its entry is in …", naming the copy kept beside the file (`….edgemods-backup`). In the file, an `edgemods` entry with `--site` and `--editor` among its arguments, and every other entry as it was.
+4. Start that app again as the message says, and ask it to find a mod on EDGEmods. **Expect:** its EDGEmods tools answer (`mods_search`).
+5. Open the list again. **Expect:** the rows you connected say "connected".
+
+**After:** each backup can be deleted once the app works; to undo, put the backup back in place of the file.
+
+**Report:** the step that went otherwise, and the EDGEmods output channel's lines starting `MCP:`.
