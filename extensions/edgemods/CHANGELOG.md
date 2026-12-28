@@ -37,4 +37,6 @@ What changed in each release of the EDGEmods extension for VS Code. The Marketpl
 
 - The Mods panel no longer stays unstyled after starting while EDGEmods could not be reached: once the site answers again (Refresh), the panel takes its look back without reloading the window. Until then it keeps its own colours, so the chosen list and the boxes stay readable.
 - The Mods panel's foot link names the site it opens (the `edgemods.site` setting), not always edgemods.ai.
+- With the site down and nothing cached, the panel's boxes stay inside it and its buttons keep the HUD look, on a mod's tab too.
+- A mod's tab and the Publish tab show the EDGEmods icon in yellow on a dark theme, not nearly black.
 - The gap above the Search and Filter line is the same with a type or tag chip on.

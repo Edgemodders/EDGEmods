@@ -208,7 +208,7 @@ class PublishPanel {
   ) {
     this.pageFile = join(context.globalStorageUri.fsPath, 'publish', draft.id.replace(/[^A-Za-z0-9_-]/g, '_'), 'page.md');
     this.panel = vscode.window.createWebviewPanel(Publisher.viewType, `Publish ${draft.data.name || draft.repo}`, vscode.ViewColumn.Active, webviewOptions(context.extensionUri));
-    this.panel.iconPath = vscode.Uri.joinPath(context.extensionUri, 'images', 'activity.svg');
+    this.panel.iconPath = { light: vscode.Uri.joinPath(context.extensionUri, 'images', 'tab-light.svg'), dark: vscode.Uri.joinPath(context.extensionUri, 'images', 'tab-dark.svg') };
     const site = host.api().site;
     this.panel.webview.html = shell(this.panel.webview, context.extensionUri, site, {
       title: 'Publish', script: 'publish.js', bodyClass: 'pubtab',

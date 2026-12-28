@@ -12,8 +12,13 @@ body.side { padding: 8px 10px 24px; font-size: 15px; background-image: none; }
 /* Until the site's stylesheet has come (the site down at the first load, with nothing cached), its colours are missing;
    these fallbacks give the panel the same colours from the start, and site.css's own values win once it loads
    (EDGEweb's run, 2026-12-28: the chosen list was dark on dark and both boxes white). */
-body.side { background-color: var(--bg, #08090d); color: var(--fg, #e3e6ee); }
-.side .search { color: var(--fg, #e3e6ee); background: var(--panel, #10131b); border: 1px solid var(--line, #262c3d); }
+body.side, body.modtab, body.pubtab { background-color: var(--bg, #08090d); color: var(--fg, #e3e6ee); }
+.side .search { color: var(--fg, #e3e6ee); background: var(--panel, #10131b); border: 1px solid var(--line, #262c3d); width: 100%; min-width: 0; }
+/* The same for every EDGEmods webview, as site.css has them (its box sizing and buttons): without it the boxes ran past
+   the panel's edge and the buttons were plain white (EDGEweb's recheck of f12b8eb, 2026-12-28). */
+body.side *, body.modtab *, body.pubtab * { box-sizing: border-box; }
+.btn { color: var(--fg, #e3e6ee); background: var(--panel, #10131b); border: 1px solid var(--line, #262c3d); }
+.btn.go { color: #08090d; background: var(--yellow, #fcee0a); border-color: var(--yellow, #fcee0a); }
 .sidebox { display: flex; flex-direction: column; gap: 8px; }
 .side .search { font-size: 14px; padding: 5px 10px; }
 /* Something hidden stays hidden: site.css's .btn sets a display that would beat the hidden attribute (More showed on

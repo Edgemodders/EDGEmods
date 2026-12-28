@@ -14,6 +14,11 @@ const mcp = { ...common, entryPoints: ['src/mcp.ts'], outfile: 'dist/mcp.js', mi
 fs.mkdirSync('images', { recursive: true });
 fs.copyFileSync('../../tools/brand/activity.svg', 'images/activity.svg');
 fs.copyFileSync('../../docs/assets/brand/icon.png', 'images/icon.png');
+// An editor tab's icon is drawn as it is, without the activity bar's colouring, so currentColor came out nearly black
+// on a dark tab (EDGEweb's run, 2026-12-28). A coloured pair instead: HUD yellow on dark themes, near-black on light.
+const activity = fs.readFileSync('../../tools/brand/activity.svg', 'utf8');
+fs.writeFileSync('images/tab-dark.svg', activity.replace('stroke="currentColor"', 'stroke="#fcee0a"'));
+fs.writeFileSync('images/tab-light.svg', activity.replace('stroke="currentColor"', 'stroke="#08090d"'));
 
 if (watch) {
   const contexts = await Promise.all([esbuild.context(extension), esbuild.context(core), esbuild.context(mcp)]);

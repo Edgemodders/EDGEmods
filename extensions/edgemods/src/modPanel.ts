@@ -62,7 +62,7 @@ export class ModPanels implements vscode.WebviewPanelSerializer<State> {
   private adopt(panel: vscode.WebviewPanel, state: State): void {
     const { id } = state;
     this.panels.set(id, panel);
-    panel.iconPath = vscode.Uri.joinPath(this.extensionUri, 'images', 'activity.svg');
+    panel.iconPath = { light: vscode.Uri.joinPath(this.extensionUri, 'images', 'tab-light.svg'), dark: vscode.Uri.joinPath(this.extensionUri, 'images', 'tab-dark.svg') };
     panel.onDidDispose(() => {
       if (this.panels.get(id) === panel) this.panels.delete(id);
     });
