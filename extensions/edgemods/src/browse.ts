@@ -100,7 +100,7 @@ export class BrowseView implements vscode.WebviewViewProvider {
   <p class="count dim" role="status"></p>
   <div class="rows"></div>
   <button class="btn sm more" type="button" hidden>More</button>
-  <p class="foot"><a href="#" data-act="site">Open edgemods.ai</a></p>
+  <p class="foot"><a href="#" data-act="site">Open ${esc(new URL(site).host)}</a></p>
 </div>`,
     });
   }

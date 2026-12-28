@@ -9,6 +9,11 @@ body.modtab { padding-bottom: 32px; }
 
 /* ---- the side panel ---- */
 body.side { padding: 8px 10px 24px; font-size: 15px; background-image: none; }
+/* Until the site's stylesheet has come (the site down at the first load, with nothing cached), its colours are missing;
+   these fallbacks give the panel the same colours from the start, and site.css's own values win once it loads
+   (EDGEweb's run, 2026-12-28: the chosen list was dark on dark and both boxes white). */
+body.side { background-color: var(--bg, #08090d); color: var(--fg, #e3e6ee); }
+.side .search { color: var(--fg, #e3e6ee); background: var(--panel, #10131b); border: 1px solid var(--line, #262c3d); }
 .sidebox { display: flex; flex-direction: column; gap: 8px; }
 .side .search { font-size: 14px; padding: 5px 10px; }
 /* Something hidden stays hidden: site.css's .btn sets a display that would beat the hidden attribute (More showed on
@@ -28,12 +33,12 @@ body.side [hidden], body.modtab [hidden] { display: none !important; }
 .side .clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; padding: 0; border: 1px solid transparent; background: none; color: var(--dim); font-size: 16px; line-height: 1; cursor: pointer; }
 .side .clear:hover { color: var(--yellow); border-color: var(--yellow); }
 .pills { display: flex; gap: 4px; flex-wrap: wrap; }
-.pill { font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border: 1px solid var(--line); background: var(--panel); color: var(--dim); cursor: pointer; }
+.pill { font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border: 1px solid var(--line, #262c3d); background: var(--panel, #10131b); color: var(--dim, #8a93a8); cursor: pointer; }
 .pill:hover { color: var(--cyan); border-color: var(--cyan); }
-.pill[aria-selected="true"] { color: #08090d; background: var(--yellow); border-color: var(--yellow); }
-.side .chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.pill[aria-selected="true"] { color: #08090d; background: var(--yellow, #fcee0a); border-color: var(--yellow, #fcee0a); }
+.side .chips { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 0; }
 .side .chips:empty, .side .count:empty, .side .state:empty { display: none; }
-.side .state { margin: 0; color: var(--yellow); font-size: 13px; overflow-wrap: anywhere; }
+.side .state { margin: 0; color: var(--yellow, #fcee0a); font-size: 13px; overflow-wrap: anywhere; }
 .side .chip { font-family: var(--mono); font-size: 11px; padding: 2px 8px; border: 1px solid rgba(25,243,255,.5); background: none; color: var(--cyan); cursor: pointer; }
 .side .count { margin: 0; font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
 .rows { display: flex; flex-direction: column; gap: 6px; }

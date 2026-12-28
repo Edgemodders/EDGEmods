@@ -35,4 +35,6 @@ What changed in each release of the EDGEmods extension for VS Code. The Marketpl
 
 ### Fixed
 
-- The Mods panel no longer stays unstyled after starting while EDGEmods could not be reached: once the site answers again (Refresh), the panel takes its look back without reloading the window.
+- The Mods panel no longer stays unstyled after starting while EDGEmods could not be reached: once the site answers again (Refresh), the panel takes its look back without reloading the window. Until then it keeps its own colours, so the chosen list and the boxes stay readable.
+- The Mods panel's foot link names the site it opens (the `edgemods.site` setting), not always edgemods.ai.
+- The gap above the Search and Filter line is the same with a type or tag chip on.
