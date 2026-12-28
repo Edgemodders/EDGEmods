@@ -168,7 +168,7 @@ export class Accounts {
 
   /** Whether a person may open EDGEdb: by the setting, as an admin or on EDGEdb's own allow list. */
   edgedbWhy(user: User): 'ok' | 'off' | 'admins-only' {
-    const listed = Boolean(user.email && user.emailVerified && (this.config.edgedbUsers ?? []).includes(user.email));
+    const listed = Boolean(user.email && user.emailVerified && (this.config.edgedbUsers ?? []).includes(user.email.toLowerCase()));
     return mayUseEdgedb(this.config.edgedbAccess ?? 'admins', this.isAdmin(user), listed);
   }
 

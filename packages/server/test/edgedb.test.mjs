@@ -135,12 +135,13 @@ describe('EDGEdb passes and the check', () => {
 describe("EDGEdb's own allow list", () => {
   const LISTED = { sub: 'auth0|9', nickname: 'Dbkeeper', name: 'Database Keeper', email: 'db@example.com', email_verified: true };
   const UNVERIFIED = { sub: 'auth0|10', nickname: 'Notyet', name: 'Not Yet', email: 'late@example.com', email_verified: false };
+  const CAPITALS = { sub: 'auth0|11', nickname: 'Capitals', name: 'Cap Itals', email: 'Second.Keeper@Example.COM', email_verified: true };
   let t;
   let tenant;
   before(async () => {
     tenant = fakeTenant();
-    for (const p of [ADMIN, PLAYER, LISTED, UNVERIFIED]) tenant.profiles[p.sub] = p;
-    t = await start({ tenant, admins: ['boss@example.com'], edgedbUsers: ['db@example.com', 'late@example.com'] });
+    for (const p of [ADMIN, PLAYER, LISTED, UNVERIFIED, CAPITALS]) tenant.profiles[p.sub] = p;
+    t = await start({ tenant, admins: ['boss@example.com'], edgedbUsers: ['db@example.com', 'late@example.com', 'second.keeper@example.com'] });
   });
   after(() => t.close());
 
@@ -152,6 +153,12 @@ describe("EDGEdb's own allow list", () => {
     assert.equal(res.headers.get('x-edgedb-admin'), '0', 'the SQL console stays the admins\'');
     const { cookie } = await signIn(t, tenant, LISTED, { method: 'email' });
     assert.equal((await t.get('/api/v1/edgedb/check', { headers: { cookie } })).status, 204);
+  });
+
+  test('an address counts whatever its capitals, in the setting or from Auth0', async () => {
+    assert.deepEqual(loadConfig({ EDGEMODS_DATA: 'data', EDGEMODS_EDGEDB_USERS: ' Db@Example.com, other@example.com ' }).edgedbUsers, ['db@example.com', 'other@example.com']);
+    const res = await t.get('/api/v1/edgedb/pass', { method: 'POST', headers: bearer(tenant.access(CAPITALS.sub)) });
+    assert.equal(res.status, 200);
   });
 
   test('an address Auth0 has not verified does not count, as for admins', async () => {
