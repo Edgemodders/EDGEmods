@@ -70,6 +70,8 @@ export interface Config {
   edgedbAccess: EdgedbAccess;
   /** EDGEdb's address, given with each pass. Default: <publicUrl>/edgedb. */
   edgedbUrl: string;
+  /** EDGEdb's allow list: email addresses (counted once Auth0 verified them) that may use EDGEdb besides the admins. */
+  edgedbUsers: string[];
 }
 
 export interface GitHubAppConfig {
@@ -144,6 +146,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     editorOrigins: env.EDGEMODS_EDITOR_ORIGINS || undefined,
     steamApiKey: env.EDGEMODS_STEAM_API_KEY?.trim() || undefined,
     edgedbAccess: edgedbAccess(env.EDGEMODS_EDGEDB_ACCESS),
+    edgedbUsers: (env.EDGEMODS_EDGEDB_USERS ?? '').split(/[,\s]+/).map((e) => e.trim().toLowerCase()).filter(Boolean),
     edgedbUrl: (env.EDGEMODS_EDGEDB_URL?.trim() || `${(env.EDGEMODS_PUBLIC_URL ?? `http://localhost:${port}`).replace(/\/$/, '')}/edgedb`).replace(/\/$/, ''),
   };
 }

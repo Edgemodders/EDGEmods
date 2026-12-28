@@ -25,7 +25,7 @@ import { ACCOUNT_TABS, accountPage, deletedPage, NOTES, signInPage, welcomePage,
 import { browsePage, defaultSort, homePage } from './pages/browse.js';
 import { Decks, parseDeck } from './decks.js';
 import { SteamLinks, steamOwnership, steamSignInUrl, verifySteamAnswer } from './steam.js';
-import { EdgedbPasses, mayUseEdgedb, passOf } from './edgedb.js';
+import { EdgedbPasses, passOf } from './edgedb.js';
 import { deckPage } from './pages/deck.js';
 import { editorRoutes, editorState } from './editor.js';
 import { editorPage } from './pages/editor.js';
@@ -894,7 +894,7 @@ export function createApp(deps: AppDeps): express.Express {
       return;
     }
     const admin = accounts.isAdmin(user);
-    const why = mayUseEdgedb(config.edgedbAccess, admin);
+    const why = accounts.edgedbWhy(user);
     if (why !== 'ok') {
       res.status(403).json({ error: why });
       return;
@@ -911,7 +911,7 @@ export function createApp(deps: AppDeps): express.Express {
       res.status(401).json({ error: 'sign-in' });
       return;
     }
-    const why = mayUseEdgedb(config.edgedbAccess, accounts.isAdmin(user));
+    const why = accounts.edgedbWhy(user);
     if (why !== 'ok') {
       res.status(403).json({ error: why, message: why === 'off' ? 'EDGEdb is not open on this site.' : 'EDGEdb is open to EDGEmods admins only for now.' });
       return;

@@ -19,6 +19,8 @@ export interface Viewer {
   /** How they signed in, in words: GitHub, Google, Email and password. */
   via?: string;
   admin: boolean;
+  /** EDGEdb's address, for someone who may open it (an admin, or on its allow list); the menu links to it. */
+  edgedb?: string;
   /** Opted in to adult mods in their settings. */
   adult: boolean;
   /** The mods they like. */
@@ -108,6 +110,7 @@ function accountMenu(ctx: PageContext): Html {
       <a href="/me?tab=reviews">My reviews</a>
       <a href="/me?tab=mods">My mods</a>
       <a href="/me?tab=settings">Settings</a>
+      ${v.edgedb ? html`<a href="${v.edgedb}">EDGEdb</a>` : ''}
       ${v.admin ? html`<a href="/admin">Admin</a>` : ''}
       <form method="post" action="/auth/signout"><button type="submit">Sign out</button></form>
     </div></details>`;

@@ -132,6 +132,42 @@ describe('EDGEdb passes and the check', () => {
   });
 });
 
+describe("EDGEdb's own allow list", () => {
+  const LISTED = { sub: 'auth0|9', nickname: 'Dbkeeper', name: 'Database Keeper', email: 'db@example.com', email_verified: true };
+  const UNVERIFIED = { sub: 'auth0|10', nickname: 'Notyet', name: 'Not Yet', email: 'late@example.com', email_verified: false };
+  let t;
+  let tenant;
+  before(async () => {
+    tenant = fakeTenant();
+    for (const p of [ADMIN, PLAYER, LISTED, UNVERIFIED]) tenant.profiles[p.sub] = p;
+    t = await start({ tenant, admins: ['boss@example.com'], edgedbUsers: ['db@example.com', 'late@example.com'] });
+  });
+  after(() => t.close());
+
+  test('someone on the list gets in while EDGEdb is for admins, without being an admin', async () => {
+    const { pass } = await (await t.get('/api/v1/edgedb/pass', { method: 'POST', headers: bearer(tenant.access(LISTED.sub)) })).json();
+    const res = await t.get('/api/v1/edgedb/check', { headers: bearer(pass) });
+    assert.equal(res.status, 204);
+    assert.equal(res.headers.get('x-edgedb-user'), LISTED.sub);
+    assert.equal(res.headers.get('x-edgedb-admin'), '0', 'the SQL console stays the admins\'');
+    const { cookie } = await signIn(t, tenant, LISTED, { method: 'email' });
+    assert.equal((await t.get('/api/v1/edgedb/check', { headers: { cookie } })).status, 204);
+  });
+
+  test('an address Auth0 has not verified does not count, as for admins', async () => {
+    const res = await t.get('/api/v1/edgedb/pass', { method: 'POST', headers: bearer(tenant.access(UNVERIFIED.sub)) });
+    assert.equal(res.status, 403);
+  });
+
+  test("the menu has an EDGEdb link for an admin and for someone on the list, and nobody else's", async () => {
+    const menu = async (who, method) => (await t.get('/me', { headers: { cookie: (await signIn(t, tenant, who, { method })).cookie } })).text();
+    assert.match(await menu(LISTED, 'email'), /<a href="https:\/\/edgemods\.test\/edgedb\/">EDGEdb<\/a>/);
+    assert.match(await menu(ADMIN, 'google'), /<a href="https:\/\/edgemods\.test\/edgedb\/">EDGEdb<\/a>/);
+    assert.doesNotMatch(await menu(PLAYER, 'github'), />EDGEdb<\/a>/);
+    assert.doesNotMatch(await t.text('/'), />EDGEdb<\/a>/, 'not for visitors');
+  });
+});
+
 describe('EDGEdb open to everyone signed in, or off', () => {
   test('signed-in: a player gets a pass, marked not an admin', async () => {
     const tenant = fakeTenant();

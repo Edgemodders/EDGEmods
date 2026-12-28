@@ -39,10 +39,14 @@ export function edgedbAccess(value: string | undefined): EdgedbAccess {
   throw new Error(`EDGEMODS_EDGEDB_ACCESS is "${value}": use admins, signed-in or off.`);
 }
 
-/** Whether a person may use EDGEdb under the setting; why not, if not. */
-export function mayUseEdgedb(access: EdgedbAccess, admin: boolean): 'ok' | 'off' | 'admins-only' {
+/**
+ * Whether a person may use EDGEdb under the setting; why not, if not. `listed`: on EDGEdb's own allow list
+ * (EDGEMODS_EDGEDB_USERS, the owner's yes of 2026-12-28), which lets someone in while EDGEdb is for admins, without
+ * making them an EDGEmods admin: the database admin now, CD Projekt RED later.
+ */
+export function mayUseEdgedb(access: EdgedbAccess, admin: boolean, listed = false): 'ok' | 'off' | 'admins-only' {
   if (access === 'off') return 'off';
-  if (access === 'admins' && !admin) return 'admins-only';
+  if (access === 'admins' && !admin && !listed) return 'admins-only';
   return 'ok';
 }
 

@@ -15,6 +15,7 @@ import type { Request } from 'express';
 import type { Auth0, Method } from './auth0.js';
 import type { Claims } from './jwt.js';
 import type { Config } from './config.js';
+import { mayUseEdgedb } from './edgedb.js';
 import type { Viewer } from './pages/layout.js';
 import type { SignedIn, SiteStore, User } from './site-store.js';
 
@@ -165,6 +166,12 @@ export class Accounts {
     return Boolean(user.email && user.emailVerified && this.config.admins.includes(user.email));
   }
 
+  /** Whether a person may open EDGEdb: by the setting, as an admin or on EDGEdb's own allow list. */
+  edgedbWhy(user: User): 'ok' | 'off' | 'admins-only' {
+    const listed = Boolean(user.email && user.emailVerified && (this.config.edgedbUsers ?? []).includes(user.email));
+    return mayUseEdgedb(this.config.edgedbAccess ?? 'admins', this.isAdmin(user), listed);
+  }
+
   viewerOf(req: Request): Viewer | undefined {
     const user = this.userOf(req);
     if (!user) return undefined;
@@ -177,6 +184,7 @@ export class Accounts {
       githubId: user.githubId,
       via: method ? METHOD_LABELS[method] : 'Auth0',
       admin: this.isAdmin(user),
+      edgedb: this.edgedbWhy(user) === 'ok' ? `${this.config.edgedbUrl ?? '/edgedb'}/` : undefined,
       adult: user.adult,
       liked: this.site.likes(user.id),
       since: user.sessionStartedAt,
