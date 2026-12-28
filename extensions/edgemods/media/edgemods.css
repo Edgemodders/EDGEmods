@@ -28,9 +28,11 @@ body.side [hidden], body.modtab [hidden] { display: none !important; }
 /* Search and Filter (the EDGE tools' rule): each box shows its own state, lit while on, with its own Clear (×), and
    its own sign at the left, the magnifier or the funnel, so a filled box still says which it is. */
 .side .field { position: relative; }
+/* site.css's screen-reader-only labels, so they stay hidden before it loads too (EDGEweb's recheck of 0d5b2a9). */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .side .field .search { width: 100%; padding-left: 28px; padding-right: 30px; }
-.side .field .sign { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; fill: none; stroke: var(--dim); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-.side .field .search.on ~ .sign { stroke: var(--yellow); }
+.side .field .sign { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; fill: none; stroke: var(--dim, #8a93a8); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.side .field .search.on ~ .sign { stroke: var(--yellow, #fcee0a); }
 /* Yellow means on. The keyboard's place in an empty box is the focus cyan, so an empty box never looks on
    (site.css colours every focused .search yellow). */
 .side .search:focus { border-color: var(--cyan); }
