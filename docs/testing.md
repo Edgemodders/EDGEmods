@@ -14,7 +14,7 @@ The automated tests (`npm test` in each package) run against stand-ins for Auth0
 | [6. In the game: EDGEmods for REDnode](#6-in-the-game-edgemods-for-rednode) | RN3, RN4 | Not run |
 | [7. Add a mod on the website](#7-add-a-mod-on-the-website) | PW1 to PW5 | Not run |
 | [8. Browser Deck](#8-browser-deck) | BD1 to BD3 | Passed by EDGEweb's run (2026-12-29, 73e0c7c, a made-up game folder and a throwaway account) and the owner's look (step 10, 2026-12-09); step 6 is optional (Cyber Engine Tweaks in the game). Step 2's ticks to run again for the frameworks fix (below) |
-| [9. Editor](#9-editor) | ED1 | Partly run: steps 1, 2, 4, 5 and 7 by script in headless Chrome (2026-12-09 and 10, below) |
+| [9. Editor](#9-editor) | ED1 | Partly run: steps 1, 2, 5 and 7 by script in headless Chrome (2026-12-09 and 10); steps 3 (Add Folder to Workspace), 4 and 6 passed by EDGEweb's run with Chrome's real folder picker (2026-12-29, below); step 8, the owner's look, open |
 | [10. Search and Filter in the Mods view](#10-search-and-filter-in-the-mods-view) | R4b, the EDGE tools' rule (2026-12-20) | Passed by EDGEweb's run (2026-12-24, VSIX of bc4c3ad) and the owner's look (2026-12-25); steps 5 and 10, with the filled magnifier, passed by EDGEweb's run again on 2026-12-28 (1e00923) |
 | [11. Publish a mod from VS Code](#11-publish-a-mod-from-vs-code) | VP1 to VP3 | Not run: waits for the GitHub App (MD13), as test 7 does |
 | [12. Connect an Assistant](#12-connect-an-assistant) | R4d | Partly run: steps 1, 3 and 4 (the server) passed by EDGEweb's runs (2026-12-28, below); step 2 and step 5's look open |
