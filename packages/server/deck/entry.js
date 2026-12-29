@@ -154,18 +154,28 @@ function start(root) {
       say(`${err.message}. Browser Deck will not touch this folder's files until that file is moved away.`, 'warn');
     }
     folder.frameworks = [];
-    for (const [name, path, kind] of FRAMEWORKS) folder.frameworks.push({ name, found: kind === 'dir' ? await f.isDir(path) : await f.exists(path) });
+    for (const fw of FRAMEWORKS) {
+      let found = false;
+      for (const p of fw.signs) if (!found && await f.exists(p)) found = true;
+      for (const p of fw.dirs ?? []) if (!found && await f.isDir(p)) found = true;
+      folder.frameworks.push({ name: fw.name, found: found ? 'yes' : fw.unsure && await f.isDir(fw.unsure) ? 'unsure' : 'no' });
+    }
   }
-  // Each framework by a file only the framework itself brings, as EDGEdeck finds them (its src/frameworkGet.ts,
-  // `signature`). A folder is no sign: a mod's own files make bin/x64/plugins/cyber_engine_tweaks, and an Undo
-  // leaves it empty (EDGEweb's run, 2026-12-29).
+  // Each framework by a file only the framework itself brings and Chrome lets a page see: Chrome hides .dll files
+  // from a page entirely (not listed; getFileHandle says "Name is not allowed"), so EDGEdeck's .dll signatures cannot
+  // be used (EDGEweb's run, 2026-12-29). The files are from each framework's own release packaging: RED4ext's
+  // CMakeLists.txt install rules and release.yml (its licence files; config.ini and logs come at the first start),
+  // ArchiveXL's tools/dist compose-bundle.ps1, TweakXL's and Codeware's compose-data.ps1. A folder alone is no sign:
+  // a mod's files make bin/x64/plugins/cyber_engine_tweaks and an Undo leaves it empty. `unsure`: a folder that
+  // means the framework may be there with none of its visible files (an older build, a hand install), shown as
+  // "can't tell" rather than a cross. Cyber Engine Tweaks and redscript have none: their files are visible.
   const FRAMEWORKS = [
-    ['RED4ext', 'red4ext/RED4ext.dll', 'file'],
-    ['Cyber Engine Tweaks', 'bin/x64/plugins/cyber_engine_tweaks.asi', 'file'],
-    ['redscript', 'engine/tools/scc.exe', 'file'],
-    ['ArchiveXL', 'red4ext/plugins/ArchiveXL/ArchiveXL.dll', 'file'],
-    ['TweakXL', 'red4ext/plugins/TweakXL/TweakXL.dll', 'file'],
-    ['Codeware', 'red4ext/plugins/Codeware/Codeware.dll', 'file'],
+    { name: 'RED4ext', signs: ['red4ext/LICENSE.txt', 'red4ext/THIRD_PARTY_LICENSES.txt', 'red4ext/config.ini'], dirs: ['red4ext/logs'], unsure: 'red4ext/plugins' },
+    { name: 'Cyber Engine Tweaks', signs: ['bin/x64/plugins/cyber_engine_tweaks.asi'] },
+    { name: 'redscript', signs: ['engine/tools/scc.exe'] },
+    { name: 'ArchiveXL', signs: ['red4ext/plugins/ArchiveXL/Bundle/ArchiveXL.archive'], unsure: 'red4ext/plugins/ArchiveXL' },
+    { name: 'TweakXL', signs: ['red4ext/plugins/TweakXL/Data/ExtraFlats.dat'], unsure: 'red4ext/plugins/TweakXL' },
+    { name: 'Codeware', signs: ['red4ext/plugins/Codeware/Data/KnownHashes.txt'], unsure: 'red4ext/plugins/Codeware' },
   ];
 
   async function pick() {
@@ -723,8 +733,9 @@ function start(root) {
     els.frameworks.replaceChildren(el('span', { class: 'label' }, 'Frameworks in this game'));
     if (!folder?.granted) els.frameworks.append(el('p', { class: 'dim' }, 'Shown once the game folder is connected.'));
     else {
-      els.frameworks.append(el('ul', {}, ...folder.frameworks.map((f) => el('li', { class: f.found ? 'ok' : 'warn' }, `${f.found ? '✓' : '✕'} ${f.name}`))),
-        el('p', { class: 'dim' }, 'Seen by their folders: Chrome hides .dll files. Most mods need these. Browser Deck cannot install them; get them with EDGEdeck or from their pages until the frameworks bundle comes.'));
+      const mark = { yes: ['ok', '✓', ''], unsure: ['note', '?', ": can't tell"], no: ['warn', '✕', ''] };
+      els.frameworks.append(el('ul', {}, ...folder.frameworks.map((f) => { const [cls, sign, more] = mark[f.found]; return el('li', { class: cls }, `${sign} ${f.name}${more}`); })),
+        el('p', { class: 'dim' }, "Seen by files each one brings, since Chrome hides their .dll files from a page. \"Can't tell\": its folder is there but none of the files Browser Deck can see. Most mods need these. Browser Deck cannot install them; get them with EDGEdeck or from their pages until the frameworks bundle comes."));
     }
     drawCache();
     drawSaved();
