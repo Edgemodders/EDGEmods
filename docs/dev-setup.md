@@ -76,9 +76,9 @@ Then open http://localhost:8800 (use `localhost`, not `127.0.0.1`: sign-in retur
 The extension signs in to the website running on this PC. First the website, as above, with the VS Code application's line in `.env` ([Auth0 setup](auth0-setup.html), step 9). Then build the extension into a `.vsix` and install it:
 
 ```powershell
-npm run build
+npm ci
 cd extensions/edgemods
-npm run package                                   # dist/edgemods-<version>.vsix, the version in package.json
+npm run package                                   # builds packages/format and the extension first, then dist/edgemods-<version>.vsix
 code --install-extension dist/edgemods-0.1.1.vsix   # --force to reinstall the same version
 ```
 

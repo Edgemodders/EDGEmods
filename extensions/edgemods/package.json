@@ -264,6 +264,7 @@
     "watch": "node esbuild.mjs --watch",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run typecheck && npm run build && node --test \"test/*.test.mjs\"",
+    "prepackage": "npm run build --workspace=@edgemodders/edgemods-format && npm run build",
     "package": "vsce package --no-dependencies --out dist/"
   },
   "dependencies": {

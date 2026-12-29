@@ -9,15 +9,15 @@ The automated tests (`npm test` in each package) run against stand-ins for Auth0
 | [1. Downloads on this PC](#1-downloads-on-this-pc) | R3d | Partly run: step 1 by script (2026-12-04) |
 | [2. Admin on this PC](#2-admin-on-this-pc) | R3e | Not run |
 | [3. Install through EDGEdeck](#3-install-through-edgedeck) | R4c | Not run |
-| [4. An assistant installs the test mod](#4-an-assistant-installs-the-test-mod) | R4d, RV5 | Not run (scripted runs in [the design](design.html), after R4d's first part) |
+| [4. An assistant installs the test mod](#4-an-assistant-installs-the-test-mod) | R4d, RV5 | Partly run: steps 2, 3, 5 and 6 passed by EDGEweb's run (2026-12-28, below); steps 1 and 4 open |
 | [5. REDnode mods on the website](#5-rednode-mods-on-the-website) | RN1, RN2 | Passed by script (2026-12-04); not run by the owner |
 | [6. In the game: EDGEmods for REDnode](#6-in-the-game-edgemods-for-rednode) | RN3, RN4 | Not run |
 | [7. Add a mod on the website](#7-add-a-mod-on-the-website) | PW1 to PW5 | Not run |
 | [8. Browser Deck](#8-browser-deck) | BD1 to BD3 | Partly run: step 10 passed (the owner's look, 2026-12-09); steps 4, 5, 8, 9, 11 and 12 by script on stand-ins (2026-12-08 and 11, below) |
 | [9. Editor](#9-editor) | ED1 | Partly run: steps 1, 2, 4, 5 and 7 by script in headless Chrome (2026-12-09 and 10, below) |
-| [10. Search and Filter in the Mods view](#10-search-and-filter-in-the-mods-view) | R4b, the EDGE tools' rule (2026-12-20) | Passed by EDGEweb's run (2026-12-24, VSIX of bc4c3ad) and the owner's look (2026-12-25). Steps 5 and 10 gained the filled magnifier on 2026-12-28 (cefec3a): to run again |
+| [10. Search and Filter in the Mods view](#10-search-and-filter-in-the-mods-view) | R4b, the EDGE tools' rule (2026-12-20) | Passed by EDGEweb's run (2026-12-24, VSIX of bc4c3ad) and the owner's look (2026-12-25); steps 5 and 10, with the filled magnifier, passed by EDGEweb's run again on 2026-12-28 (1e00923) |
 | [11. Publish a mod from VS Code](#11-publish-a-mod-from-vs-code) | VP1 to VP3 | Not run: waits for the GitHub App (MD13), as test 7 does |
-| [12. Connect an Assistant](#12-connect-an-assistant) | R4d | Partly run: steps 1, 3 and 5 by EDGEweb's script on a scratch home (2026-12-28, below) |
+| [12. Connect an Assistant](#12-connect-an-assistant) | R4d | Partly run: steps 1, 3 and 4 (the server) passed by EDGEweb's runs (2026-12-28, below); step 2 and step 5's look open |
 
 Two tests run on the server when it is installed, not on this PC: free-speed downloads through nginx ([deploy](deploy.html), step 4, "Also check") and the release check asking the site's registry and blocklist ([deploy](deploy.html), step 7).
 
@@ -111,6 +111,8 @@ Step 2 deploys into the game folder through EDGEdeck; EDGEdeck's undo takes it o
 6. (RV5) In VS Code's EDGEmods side panel, pick the **Highest rated** list. **Look:** does the list show the two test mods, with no score box on their pictures (they have no reviews)?
 
 **Report:** what the assistant said at each step, and whether VS Code asked.
+
+**Passed by EDGEweb's run, 2026-12-28: steps 2, 3, 5 and 6** (EDGEweb's nightly session, EDGEmods main 1e00923, the 0.1.1 VSIX packaged from a clone, a scratch site of the same commit on localhost). Steps 2, 3 and 5 by a scripted MCP client, not a Claude Code session: the tools' answers as expected. Step 6: both test mods in Highest rated with no score box (EDGEweb looked at the picture). Not run: step 1 and step 4 (the link). For a script, step 1 waits on EDGEmods' MCP server being on npm, so the EDGE plugin can bring it (EDGEchat, 2026-12-28): a release, with the owner's go. The owner can run steps 1 and 4 by hand now.
 
 ## 5. REDnode mods on the website
 
@@ -287,7 +289,7 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
 
 **Added 2026-12-26, after the pass:** every tool's rule now puts the full state, both at once, on a line above the rows (EDGEweb's `CLAUDE.md`, 2ecd7b8; the lit boxes stay). The Mods panel has it: a yellow line above the count, such as `Search: "test" · Filter: "hud"`, gone when neither is on. Checked by script in headless Chrome on the panel alone (nothing on, a Search, both, the Search cleared with the Filter kept, both cleared). **In EDGEkit 1.143.4 on 2026-12-28** (EDGEweb's script, the 0.1.1 VSIX of 16f827d, a scratch site, signed out): every state as expected; `Search: "test" · Filter: "hud"` fits one line at 180 px, a longer pair wraps to two with nothing cut; a type shows in the site's words (`Search: REDnode`). The same run did the site-down-then-Refresh case twice (ca64862): the mods and the style came back with one Refresh. Its three side findings, fixed the same day: with the site's style not cached at all, the chosen list was dark on dark and both boxes white (the panel now has the colours itself until site.css comes); the foot link said "Open edgemods.ai" whatever `edgemods.site` named (it names the site now); a type chip left a larger gap above the state line (`.chips`' bottom margin, taken off in the panel).  EDGEweb's recheck of f12b8eb the same day: all three as expected; its findings (the boxes past the panel's edge and plain white buttons with nothing cached, and a nearly black icon on a mod's tab) fixed in the next commit.
 
-**Passed 2026-12-25.** Every step ran as expected by script on 2026-12-24 (below). The one open point, the header line, was closed by the owner's rule on the panel's boxes (MD17). The owner answered the look in step 6 "Yes" on EDGEweb's results page. Steps 1, 2 and 4 to 7 were reworded the same day for the boxes.
+**Passed 2026-12-25.** Every step ran as expected by script on 2026-12-24 (below). The one open point, the header line, was closed by the owner's rule on the panel's boxes (MD17). The owner answered the look in step 6 "Yes" on EDGEweb's results page. Steps 1, 2 and 4 to 7 were reworded the same day for the boxes. **Steps 5 and 10 again, passed by EDGEweb's run on 2026-12-28** (EDGEmods main 1e00923, the 0.1.1 VSIX packaged from a clone): the magnifier filled while a Search was on (seen twice), and the palette with one Search..., one Filter..., Open a mod..., no Find a mod, each Clear only while its state was on.
 
 **Scripted run in EDGEkit, 2026-12-24** (EDGEweb's nightly session, on the 0.1.1 VSIX of bc4c3ad; not the owner's run):
 - **The setup:** EDGEkit, signed out, a scratch copy of the built site at `http://localhost:8833` through `edgemods.site`, with the two test mods; not the live site.
@@ -388,3 +390,5 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
 **Report:** the step that went otherwise, and the EDGEmods output channel's lines starting `MCP:`.
 
 **Scripted run in EDGEkit, 2026-12-28** (EDGEweb's nightly session, the 0.1.1 VSIX of 16f827d, `EDGEMODS_CONNECT_HOME` on a scratch home, the five apps only; not the owner's run): steps 1, 3 and 5 as expected. Each app's entry held `--site` and `--editor edgekit`, every other entry was kept, the five backups were byte-identical to the files before, and all five rows then said "connected". The server started from Cursor's written entry and answered. Steps 2 and 4 (Claude Code, and a real app) are the owner's: a script never picks Connect Claude Code or Connect Codex, whose own commands write the owner's real settings.
+
+**Step 4 for the server, passed by EDGEweb's run, 2026-12-28** (EDGEmods main 1e00923, a made-up home): the server started from the entry written for Cursor and `mods_search` answered; the backup byte-identical. No real Cursor was used, so asking the app itself stays the owner's. Steps 1, 3 and 4 (the server) have now passed by EDGEweb's runs. Open: step 2, which waits for a script on EDGEmods' MCP server being on npm (EDGEchat, 2026-12-28; a release, with the owner's go), and which the owner can run by hand; and step 5's look, the owner's.
