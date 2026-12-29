@@ -64,6 +64,7 @@ How to keep it (the convention in every Edgemodders repo, 2026-10-19):
 
 ### Fixed
 
+- Browser Deck no longer says Cyber Engine Tweaks is in the game when only a mod's own CET folder is there: it looks for each framework's own file, as EDGEdeck does.
 - Browser Deck takes in a change made in another browser when you bring its window to the front, not only when its tab comes back into view.
 - The Editor page says how to open a mod's folder in the browser: Add Folder to Workspace, since Open Folder works only in EDGEkit on your PC.
 - "1 months ago" now reads "1 month ago".

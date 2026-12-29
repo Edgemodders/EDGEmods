@@ -105,7 +105,7 @@ Most mods need the frameworks, and the deck cannot write them. So it offers a bu
 | Open point | State |
 |---|---|
 | Each framework's license allows passing it on | Believed MIT for all six; unverified, to check before building |
-| Knowing which frameworks are in the game | The `.dll` files are hidden, so the deck looks for each framework's other files and folders (`bin/x64/plugins/cyber_engine_tweaks.asi`, `engine/tools/scc.exe`, `red4ext/plugins/ArchiveXL/`). Unverified |
+| Knowing which frameworks are in the game | By a file only the framework brings, EDGEdeck's `signature` for each (its `src/frameworkGet.ts`): `red4ext/RED4ext.dll`, `bin/x64/plugins/cyber_engine_tweaks.asi`, `engine/tools/scc.exe`, `red4ext/plugins/ArchiveXL/ArchiveXL.dll`, `red4ext/plugins/TweakXL/TweakXL.dll`, `red4ext/plugins/Codeware/Codeware.dll`. Never by a folder: a mod's own files make `bin/x64/plugins/cyber_engine_tweaks`, and an Undo leaves it empty, which once showed Cyber Engine Tweaks as there when it was not (EDGEweb's run, 2026-12-29). Whether Chrome lets a page see `.dll` files is unverified (asked of EDGEweb's run, 2026-12-29) |
 | Knowing their versions | Perhaps from their log files. Unverified; without it the deck says "get the bundle again after a game patch" |
 | A mod's own `.dll` files | The same way: one small zip of what the deck could not write, with where to unzip it. The deck cannot remove them later and says so |
 

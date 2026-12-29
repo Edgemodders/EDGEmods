@@ -156,13 +156,16 @@ function start(root) {
     folder.frameworks = [];
     for (const [name, path, kind] of FRAMEWORKS) folder.frameworks.push({ name, found: kind === 'dir' ? await f.isDir(path) : await f.exists(path) });
   }
+  // Each framework by a file only the framework itself brings, as EDGEdeck finds them (its src/frameworkGet.ts,
+  // `signature`). A folder is no sign: a mod's own files make bin/x64/plugins/cyber_engine_tweaks, and an Undo
+  // leaves it empty (EDGEweb's run, 2026-12-29).
   const FRAMEWORKS = [
-    ['RED4ext', 'red4ext', 'dir'],
-    ['Cyber Engine Tweaks', 'bin/x64/plugins/cyber_engine_tweaks', 'dir'],
+    ['RED4ext', 'red4ext/RED4ext.dll', 'file'],
+    ['Cyber Engine Tweaks', 'bin/x64/plugins/cyber_engine_tweaks.asi', 'file'],
     ['redscript', 'engine/tools/scc.exe', 'file'],
-    ['ArchiveXL', 'red4ext/plugins/ArchiveXL', 'dir'],
-    ['TweakXL', 'red4ext/plugins/TweakXL', 'dir'],
-    ['Codeware', 'red4ext/plugins/Codeware', 'dir'],
+    ['ArchiveXL', 'red4ext/plugins/ArchiveXL/ArchiveXL.dll', 'file'],
+    ['TweakXL', 'red4ext/plugins/TweakXL/TweakXL.dll', 'file'],
+    ['Codeware', 'red4ext/plugins/Codeware/Codeware.dll', 'file'],
   ];
 
   async function pick() {
