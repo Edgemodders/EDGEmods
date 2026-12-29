@@ -13,9 +13,11 @@ The automated tests (`npm test` in each package) run against stand-ins for Auth0
 | [5. REDnode mods on the website](#5-rednode-mods-on-the-website) | RN1, RN2 | Passed by script (2026-12-04); not run by the owner |
 | [6. In the game: EDGEmods for REDnode](#6-in-the-game-edgemods-for-rednode) | RN3, RN4 | Not run |
 | [7. Add a mod on the website](#7-add-a-mod-on-the-website) | PW1 to PW5 | Not run |
-| [8. Browser Deck](#8-browser-deck) | BD1, BD2 | Not run (a scripted run in headless Chrome on 2026-12-08, below) |
-| [9. Editor](#9-editor) | ED1 | Not run (a scripted run in headless Chrome on 2026-12-09, below) |
-| [10. Search and Filter in the Mods view](#10-search-and-filter-in-the-mods-view) | R4b, the EDGE tools' rule (2026-12-20) | Partly run: by EDGEweb's script in EDGEkit on 2026-12-21, all as expected but the header line, which VS Code does not draw for a view alone in its container (the owner's call, below) |
+| [8. Browser Deck](#8-browser-deck) | BD1 to BD3 | Partly run: step 10 passed (the owner's look, 2026-12-09); steps 4, 5, 8, 9, 11 and 12 by script on stand-ins (2026-12-08 and 11, below) |
+| [9. Editor](#9-editor) | ED1 | Partly run: steps 1, 2, 4, 5 and 7 by script in headless Chrome (2026-12-09 and 10, below) |
+| [10. Search and Filter in the Mods view](#10-search-and-filter-in-the-mods-view) | R4b, the EDGE tools' rule (2026-12-20) | Passed by EDGEweb's run (2026-12-24, VSIX of bc4c3ad) and the owner's look (2026-12-25). Steps 5 and 10 gained the filled magnifier on 2026-12-28 (cefec3a): to run again |
+| [11. Publish a mod from VS Code](#11-publish-a-mod-from-vs-code) | VP1 to VP3 | Not run: waits for the GitHub App (MD13), as test 7 does |
+| [12. Connect an Assistant](#12-connect-an-assistant) | R4d | Partly run: steps 1, 3 and 5 by EDGEweb's script on a scratch home (2026-12-28, below) |
 
 Two tests run on the server when it is installed, not on this PC: free-speed downloads through nginx ([deploy](deploy.html), step 4, "Also check") and the release check asking the site's registry and blocklist ([deploy](deploy.html), step 7).
 
