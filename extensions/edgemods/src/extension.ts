@@ -59,6 +59,8 @@ export function activate(context: vscode.ExtensionContext): EdgemodsApi {
     vscode.window.registerWebviewPanelSerializer(ModPanels.viewType, panels),
     // Search and Filter in the Mods view (src/browse.ts). edgemods.findMod keeps its id; it is Search... now.
     vscode.commands.registerCommand('edgemods.findMod', () => searchCommand(browse)),
+    // The same Search, drawn filled while a search is on, as Filter's funnel is (the owner's rule, 2026-12-28).
+    vscode.commands.registerCommand('edgemods.findModChange', () => searchCommand(browse)),
     vscode.commands.registerCommand('edgemods.clearSearch', () => browse.clearSearch()),
     vscode.commands.registerCommand('edgemods.filter', () => filterCommand(browse)),
     vscode.commands.registerCommand('edgemods.filterChange', () => filterCommand(browse)),

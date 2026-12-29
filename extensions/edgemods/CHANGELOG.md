@@ -17,6 +17,7 @@ What changed in each release of the EDGEmods extension for VS Code. The Marketpl
 - EDGEmods in the activity bar, with a jigsaw puzzle piece for its icon: search mods, and the lists Updated, New, Most downloaded, Most liked and Your likes.
 - A mod's page in an editor tab, in the website's look: About, Files, Versions and Requirements, likes, reporting a mod, and Manual download to a folder you pick, each file checked against the one EDGEmods checked.
 - EDGEmods: Open a mod..., from the Command Palette: type to pick a mod, and open its tab.
+- The Mods view's magnifier is drawn filled while a Search is on, as the funnel is while a Filter is on.
 - Search and Filter in the Mods view, as in every EDGE tool: **Search...** (the magnifier) asks EDGEmods with loose words and keeps its hits in the view until **Clear the Search**; **Filter...** (the funnel) narrows what the view shows by every word you type, in a mod's name or id, until **Clear the Filter**. Both show in the view's header and in its two boxes, and an empty list says which of the two emptied it. Escape in a box clears it; closing the Filter... box keeps what you typed. They are kept when VS Code restarts. Your likes are searched the same way, a type or tag picked on a mod's page included.
 - The More button no longer shows on the last page.
 - After signing in, your browser shows an EDGEmods page that says to go back to VS Code, and VS Code says who you are signed in as.

@@ -45,6 +45,15 @@
     "onWebviewPanel:edgemods.mod"
   ],
   "contributes": {
+    "icons": {
+      "edgemods-search-filled": {
+        "description": "A search is on",
+        "default": {
+          "fontPath": "./media/edge-search-filled.ttf",
+          "fontCharacter": "\\E001"
+        }
+      }
+    },
     "viewsContainers": {
       "activitybar": [
         {
@@ -68,7 +77,12 @@
       "view/title": [
         {
           "command": "edgemods.findMod",
-          "when": "view == edgemods.browse",
+          "when": "view == edgemods.browse && !edgemods.searchOn",
+          "group": "navigation@3"
+        },
+        {
+          "command": "edgemods.findModChange",
+          "when": "view == edgemods.browse && edgemods.searchOn",
           "group": "navigation@3"
         },
         {
@@ -106,6 +120,10 @@
         {
           "command": "edgemods.clearSearch",
           "when": "edgemods.searchOn"
+        },
+        {
+          "command": "edgemods.findModChange",
+          "when": "false"
         },
         {
           "command": "edgemods.filterChange",
@@ -163,6 +181,12 @@
         "title": "Search...",
         "category": "EDGEmods",
         "icon": "$(search)"
+      },
+      {
+        "command": "edgemods.findModChange",
+        "title": "Search...",
+        "category": "EDGEmods",
+        "icon": "$(edgemods-search-filled)"
       },
       {
         "command": "edgemods.clearSearch",

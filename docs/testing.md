@@ -262,6 +262,7 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
 5. **Search...** (magnifier), type `test`, Enter.
    **Expect:**
    - EDGEmods' hits in the view (both test mods), with **Best match** chosen;
+   - the title bar's magnifier turns filled, in the theme's colour and the size of the plain one, still titled **Search...** (the owner's rule of 2026-12-28, as the funnel turns filled for a Filter); pressing it opens the Search box again;
    - **Clear the Search** appears in the title bar;
    - the panel's Search box is lit, with its magnifier and ×.
 6. **Filter...**, type `hud`, Enter.
@@ -277,6 +278,7 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
     **Expect:**
     - **EDGEmods: Search...** and **EDGEmods: Open a mod...** are there, and no **Find a mod**;
     - **EDGEmods: Clear the Search** and **Clear the Filter** show only while each is on;
+    - one **EDGEmods: Search...** and one **EDGEmods: Filter...**: the filled buttons' own commands are not listed;
     - Open a mod... opens a picker of mods.
 
 **Report:** the step that went otherwise, with a picture in the HUD theme.
