@@ -39,6 +39,16 @@ Every test starts here. It takes about 5 minutes the first time and costs nothin
 
 To stop the site, press Ctrl+C in its window.
 
+**A throwaway account for a script** (the owner's yes, 2026-12-29). A scripted run of a step that needs someone signed in, but not the owner or an admin, uses a made-up person on this PC's site instead of a real account. No sign-in service is involved:
+
+```bash
+node packages/server/bin/edgemods-test-account.mjs add            # prints the id, a username Tester<4 hex>, and the cookie
+node packages/server/bin/edgemods-test-account.mjs remove "<id>"  # afterwards: the person, their sessions, likes, reviews and deck go
+node packages/server/bin/edgemods-test-account.mjs list           # any left behind
+```
+
+Put the cookie (`edgemods_session=...`) in the browser for `http://localhost:8800`, or send it as a `Cookie` header. The person is not an admin (Admin answers 403), so test 2 stays the owner's. Their downloads stay counted with no person, as for any deleted account. The script refuses the server's data folder. `--name <username>` picks the username.
+
 **Scripted run, 2026-12-04** (EDGEweb's session, the nightly run, at 9a95e33; not the owner's run). A scratch clone, no `.env` (so the site printed `Sign-in: off.`), `EDGEMODS_CHECKS_SECRET` set for the server and the checks, port 8801. The index had 2 mods and 2 releases; both release checks ended "The passing result is recorded on localhost:8801."; the home page read "2 mods 1 modder". Pages were read with headless Edge on a scratch profile. The same run did test 1's step 1 and test 5, and opened the review site's pages signed out: `/reviews`, `/reviews/edgemods-test-mod` ("Not rated yet, 0 of 3 reviews needed for a score", "No reviews yet.") and `/reviews/recent` ("No reviews here yet."), each with status 200 and no console message.
 
 ## 1. Downloads on this PC

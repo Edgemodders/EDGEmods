@@ -1,0 +1,44 @@
+// bin/edgemods-test-account.mjs: a throwaway account for scripted hand tests on a PC's site (the owner's yes,
+// 2026-12-29). It signs in as an ordinary person, is no admin, and goes away with remove; never on the server.
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { after, before, describe, test } from 'node:test';
+import { fakeTenant, start } from './helpers.mjs';
+
+const BIN = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'edgemods-test-account.mjs');
+
+describe('throwaway accounts for scripted tests', () => {
+  let t;
+  const run = (...args) => execFileSync(process.execPath, ['--no-warnings', BIN, ...args], { env: { ...process.env, EDGEMODS_DATA: t.dir }, encoding: 'utf8' });
+  before(async () => { t = await start({ tenant: fakeTenant() }); });
+  after(() => t.close());
+
+  test('add: signed in with the cookie, an ordinary person, not an admin; remove: gone, and the cookie with it', async () => {
+    const made = JSON.parse(run('add', '--name', 'Scripttester'));
+    assert.match(made.id, /^auth0\|edgemods-test-[0-9a-f]{12}$/);
+    assert.equal(made.username, 'Scripttester');
+    const me = await t.get('/me', { headers: { cookie: made.cookie } });
+    assert.equal(me.status, 200);
+    assert.match(await me.text(), /Scripttester/);
+    assert.equal((await t.get('/admin', { headers: { cookie: made.cookie } })).status, 403);
+    assert.match(run('list'), /Scripttester/);
+    assert.match(run('remove', made.id), /removed/);
+    assert.notEqual((await t.get('/me', { headers: { cookie: made.cookie } })).status, 200);
+    assert.match(run('list'), /no throwaway accounts/);
+  });
+
+  test('a username of its own each time, and only throwaway accounts can be removed', () => {
+    assert.match(JSON.parse(run('add')).username, /^Tester[0-9a-f]{4}$/);
+    const other = spawnSync(process.execPath, ['--no-warnings', BIN, 'remove', 'google-oauth2|123'], { env: { ...process.env, EDGEMODS_DATA: t.dir }, encoding: 'utf8' });
+    assert.equal(other.status, 1);
+    assert.match(other.stderr, /only throwaway accounts/);
+  });
+
+  test('never on the server', () => {
+    const server = spawnSync(process.execPath, ['--no-warnings', BIN, 'add'], { env: { ...process.env, EDGEMODS_DATA: t.dir, EDGEMODS_DOWNLOADS: 'nginx' }, encoding: 'utf8' });
+    assert.equal(server.status, 1);
+    assert.match(server.stderr, /PC's site only/);
+  });
+});
