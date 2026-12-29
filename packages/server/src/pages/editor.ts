@@ -16,6 +16,7 @@ export function editorPage(ctx: PageContext, state: EditorState, where: { elsewh
     ? html`<div class="editor-start">
       <a class="btn go" href="/editor/app" target="_blank" rel="noopener">Open the editor</a>
       <p>Opens in a new tab. Use Chrome or Edge on a computer: other browsers show the editor but cannot open a folder.</p>
+      <p>To open a mod's folder, use <b>Add Folder to Workspace...</b> in the File menu, or <b>add a folder</b> in the Explorer. Open Folder works only in EDGEkit on your PC. The folder opens again by itself when you come back.</p>
     </div>`
     : html`<p class="panel warn">The editor is not set up on this server yet.${ctx.viewer?.admin ? html` ${state.problem}` : ''}</p>`;
   return page(ctx, {
@@ -33,7 +34,7 @@ export function editorPage(ctx: PageContext, state: EditorState, where: { elsewh
     <section class="panel">
       <h2>Works in the browser</h2>
       <ul>
-        <li>Open a folder on your PC and edit its files: Lua for Cyber Engine Tweaks, redscript, YAML tweaks, JSON, a mod's <code>edgemods.json</code>.</li>
+        <li>Add a folder on your PC and edit its files: Lua for Cyber Engine Tweaks, redscript, YAML tweaks, JSON, a mod's <code>edgemods.json</code>.</li>
         <li>Search every file, find and replace, side-by-side editors, the command palette.</li>
         <li>The REDnode HUD theme, as in EDGEkit.</li>
         <li>Extensions from Open VSX that are made for the web: themes, languages, linters.</li>

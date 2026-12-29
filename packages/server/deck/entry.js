@@ -361,6 +361,8 @@ function start(root) {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') refresh();
   });
+  // A window brought to the front while both were in view never changes its visibility (EDGEweb's run, 2026-12-29).
+  window.addEventListener('focus', () => refresh());
 
   // ---- search ----
   let searchTimer;
