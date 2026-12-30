@@ -163,6 +163,10 @@ This has never been tried in the game. **The app is in the game since 2026-12-30
 
 **After:** turn the app off or remove it in EDGEdeck (`edgemods-in-game-app-0-1-0-test`) if you do not want to keep it.
 
+**Step 1 failed in EDGEweb's run, 2026-12-30** (about 13:25, app 0.1.0 from 769e401, REDnode 0.106.3, in the owner's game; the owner switched the app on and allowed admin). The window opened but stayed unusable: it said "The EDGEmods mod did not start. Open the Mod log from the launcher to see why.", also after the package was restarted, while REDnode's `apps` said the mod ran and its log said "EDGEmods ready, site https://edgemods.ai", with no crash. The tabs read TAB 1, TAB 2, TAB 3. Steps 2 to 4 were not run; nothing was installed or signed in.
+
+**Mended in app 0.1.1, 2026-12-30** (not yet in the game): the tabs carry their names in `label`, as REDnode's `rn-tab` takes them, and a tab is chosen with `select()`. For the window, the cause is not found from the code: the channel's routing in REDnode 0.106.3 matches what the app does, both ways. The page's start had two flaws that would end in that one message whatever went wrong: it counted each `hello` for one second only, so a slower answer was always thrown away, and an answer that was an error was shown for a moment and then overwritten by "did not start". 0.1.1 takes the first answer to any `hello` however late, says the mod's own error when it answers with one, and says plainly when it never answers in 30 seconds. The mod writes "the window said hello" in its log for each one, and a sign-in that cannot be read is logged and treated as signed out instead of stopping the window. So the next run either works or says which side is silent. To run again from step 1 with 0.1.1.
+
 **Report:** the step that went otherwise, and REDnode's log lines for `edgemods`.
 
 ## 7. Add a mod on the website

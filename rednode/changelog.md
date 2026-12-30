@@ -4,6 +4,11 @@ What changed in each release of EDGEmods for REDnode, the in-game browser. Same 
 
 ## Unreleased
 
+### Fixed
+
+- The window's tabs read Browse, Installed and Account (they read TAB 1, TAB 2, TAB 3 in REDnode 0.106).
+- The window waits for the mod however long it takes to answer, and says what went wrong when it answers with a problem, instead of "did not start".
+
 ### New
 
 - EDGEmods in the game: search the REDnode mods on EDGEmods, open a mod's page, and install it while you play. Windows, HUD widgets and Node mods start a moment after Install, without restarting the game.

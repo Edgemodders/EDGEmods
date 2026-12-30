@@ -239,7 +239,8 @@ async function installMod(id, version) {
     const p = await ask('plan', { id, version });
     if (p.kind === 'sign-in') {
       if (await question('Installing needs a free EDGEmods account.', ['Sign in once with a code on your phone or PC.'], [['Sign in']])) {
-        $('tabs').querySelectorAll('rn-tab')[2]?.click();
+        // rn-tabs selects through select(): clicking an rn-tab element does nothing. select() emits change, which shows the view.
+        $('tabs').select?.(2);
         show('account');
         signIn();
       }
@@ -353,15 +354,31 @@ $('setsite').addEventListener('click', async () => {
 
 // ---------- start ----------
 await getFolder();
-// The Node mod may start a moment after the page: ask again until it answers.
-let hello;
-for (let i = 0; i < 20 && !hello; i++) {
-  hello = await Promise.race([ask('hello', { folder }), new Promise((r) => setTimeout(r, 1000))]).catch((err) => { say(err.message, 'bad'); return undefined; });
-}
-if (hello) {
-  state = { ...state, installed: hello.installed };
-  drawAccount(hello.account);
+// The Node mod may start a moment after the page: ask once a second, and take the first answer to any of the asks,
+// however late it comes (each used to count for one second only, so a slow answer was always thrown away). An
+// answer that is an error is shown as it is: the mod is running, so "did not start" would be wrong.
+const started = await new Promise((resolve) => {
+  let done = false;
+  let tries = 0;
+  const finish = (r) => {
+    if (done) return;
+    done = true;
+    clearInterval(timer);
+    resolve(r);
+  };
+  const send = () => {
+    if (++tries > 30) return finish({ silent: true });
+    ask('hello', { folder }).then((hello) => finish({ hello }), (error) => finish({ error }));
+  };
+  const timer = setInterval(send, 1000);
+  send();
+});
+if (started.hello) {
+  state = { ...state, installed: started.hello.installed };
+  drawAccount(started.hello.account);
   search();
+} else if (started.error) {
+  say(`The EDGEmods mod answered, with a problem: ${started.error.message}`, 'bad');
 } else {
-  say('The EDGEmods mod did not start. Open the Mod log from the launcher to see why.', 'bad');
+  say('The EDGEmods mod did not answer this window in 30 seconds. Open the Mod log from the launcher: if it says "EDGEmods ready" but no "the window said hello", its messages are not reaching it.', 'bad');
 }

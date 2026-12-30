@@ -229,6 +229,17 @@ test('an update replaces the packages and drops the ones the new release no long
   assert.equal(installed.get('radio').version, '2.0.0');
 });
 
+test("the window's tabs carry their names as REDnode's rn-tab wants them (MD9, 2026-12-30)", () => {
+  // rn-tabs draws each button from the tab's label attribute; text inside an rn-tab is its body, and the button
+  // reads "Tab 1". In the game the window showed TAB 1, TAB 2, TAB 3.
+  const page = readFileSync(join(import.meta.dirname, '..', 'apps', 'edgemods', 'index.html'), 'utf8');
+  const tabs = [...page.matchAll(/<rn-tab\b([^>]*)>([^<]*)<\/rn-tab>/g)];
+  assert.deepEqual(tabs.map((t) => /label="([^"]+)"/.exec(t[1])?.[1]), ['Browse', 'Installed', 'Account']);
+  assert.ok(tabs.every((t) => t[2].trim() === ''), 'no text inside an rn-tab');
+  const app = readFileSync(join(import.meta.dirname, '..', 'apps', 'edgemods', 'app.js'), 'utf8');
+  assert.doesNotMatch(app, /querySelectorAll\('rn-tab'\)\[\d\]\?\.click\(\)/, 'a tab is chosen with select(), not a click on rn-tab');
+});
+
 function readdir(d) {
   return existsSync(d) ? readdirSync(d).sort() : [];
 }

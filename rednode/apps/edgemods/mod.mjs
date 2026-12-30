@@ -74,8 +74,18 @@ function card(c) {
 
 const handlers = {
   async hello({ folder }) {
+    // In the Mod log, so a run can tell a window that never reached the mod from one that did (MD9, 2026-12-30).
+    console.log('EDGEmods: the window said hello');
     if (typeof folder === 'string' && folder) target = folder;
-    return { account: await accountState(), installed: installed.list(), target: target ?? null };
+    let state;
+    try {
+      state = await accountState();
+    } catch (err) {
+      // The window still starts: browsing needs no account. The reason is in the Mod log.
+      console.log(`EDGEmods: could not read the sign-in: ${words(err)}`);
+      state = { site: site.base, signedIn: false };
+    }
+    return { account: state, installed: installed.list(), target: target ?? null };
   },
 
   async search({ q, sort, page }) {

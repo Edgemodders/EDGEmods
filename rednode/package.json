@@ -1,7 +1,7 @@
 {
   "name": "edgemods-rednode",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "EDGEmods for REDnode: the in-game browser for REDnode mods on EDGEmods, as a REDnode app pack. No dependencies.",
   "license": "MIT",
   "type": "module",
