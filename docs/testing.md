@@ -17,7 +17,7 @@ The automated tests (`npm test` in each package) run against stand-ins for Auth0
 | [9. Editor](#9-editor) | ED1 | Partly run: steps 1, 2, 5 and 7 by script in headless Chrome (2026-12-09 and 10); steps 3 (Add Folder to Workspace), 4 and 6 passed by EDGEweb's run with Chrome's real folder picker (2026-12-29, below); step 8, the owner's look, open |
 | [10. Search and Filter in the Mods view](#10-search-and-filter-in-the-mods-view) | R4b, the EDGE tools' rule (2026-12-20) | Passed by EDGEweb's run (2026-12-24, VSIX of bc4c3ad) and the owner's look (2026-12-25); steps 5 and 10, with the filled magnifier, passed by EDGEweb's run again on 2026-12-28 (1e00923) |
 | [11. Publish a mod from VS Code](#11-publish-a-mod-from-vs-code) | VP1 to VP3 | Not run: waits for the GitHub App (MD13), as test 7 does |
-| [12. Connect an Assistant](#12-connect-an-assistant) | R4d | Partly run: steps 1, 3 and 4 (the server) passed by EDGEweb's runs (2026-12-28, below); step 2 and step 5's look open |
+| [12. Connect an Assistant](#12-connect-an-assistant) | R4d | Partly run: steps 1, 3 and 4 (the server) passed by EDGEweb's runs (2026-12-28, below); step 2 and step 5's look open. Codex, Gemini CLI, Cursor, Windsurf and OpenCode skipped, not tried (the owner has none of them) |
 
 Two tests run on the server when it is installed, not on this PC: free-speed downloads through nginx ([deploy](deploy.html), step 4, "Also check") and the release check asking the site's registry and blocklist ([deploy](deploy.html), step 7).
 
@@ -401,12 +401,12 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
 
 **Phase:** R4d, brought to every EDGE tool's pattern (EDGEfx's; the owner, 2026-12-26 and 2026-12-27). **Shows:** **EDGEmods: Connect an Assistant (MCP)...** lists each assistant this PC has with how it reaches EDGEmods now, connects Claude Code and Codex through their own commands, and the five apps (Claude Desktop, Gemini CLI, Cursor, Windsurf, OpenCode) by an entry in their own settings file, after keeping a copy of that file. **Time:** about 10 minutes. **Writes your real settings:** only for the rows you pick, so pick only the assistants you use.
 
-**Needs:** the extension's build from main in VS Code; one or more of the assistants installed.
+**Needs:** the extension's build from main in VS Code; one or more of the assistants installed. On the owner's PC: Claude Code and Claude Desktop. **Codex, Gemini CLI, Cursor, Windsurf and OpenCode are skipped, not tried:** the owner has none of them ("I Don't have Codex, we can skip", "I don't have any of those, we can skip", on REDcode's Current Tests page, 2026-12-30). Their entries were written and read back only on a made-up home by script (below); no real copy of those apps has been tried.
 
 1. **EDGEmods: Connect an Assistant (MCP)...** from the Command Palette. **Expect:** a **Connect …** row for each assistant you have, each saying how it is connected now (empty, "connected", or "its claude command is not on the PATH"); a **Copy the … command** or **Copy the … entry** row for each; then **Copy a JSON entry** and **Reveal the server file** last.
 2. **Connect Claude Code** (if you have it). **Expect:** "EDGEmods is connected to Claude Code", once, not "EDGEmods: EDGEmods …", and that it needs connecting again after an EDGEmods update. `claude mcp list` lists `edgemods`.
-3. **Connect** one app you use, such as **Connect Claude Desktop**. **Expect:** "EDGEmods is connected to Claude Desktop: its entry is in …", naming the copy kept beside the file (`….edgemods-backup`). In the file, an `edgemods` entry with `--site` and `--editor` among its arguments, and every other entry as it was.
-4. Start that app again as the message says, and ask it to find a mod on EDGEmods. **Expect:** its EDGEmods tools answer (`mods_search`).
+3. **Connect Claude Desktop** (quit it from its icon by the clock first). **Expect:** "EDGEmods is connected to Claude Desktop: its entry is in …", naming the copy kept beside the file (`….edgemods-backup`). In the file, an `edgemods` entry with `--site` and `--editor` among its arguments, and every other entry as it was.
+4. Start Claude Desktop again, and ask it to find a mod on EDGEmods. **Expect:** its EDGEmods tools answer (`mods_search`).
 5. Open the list again. **Expect:** the rows you connected say "connected".
 
 **After:** each backup can be deleted once the app works; to undo, put the backup back in place of the file.
