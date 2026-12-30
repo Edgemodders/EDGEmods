@@ -7,7 +7,7 @@ The automated tests (`npm test` in each package) run against stand-ins for Auth0
 | Test | Phase | Status |
 |---|---|---|
 | [1. Downloads on this PC](#1-downloads-on-this-pc) | R3d | Passed by EDGEweb's run (2026-12-29, 73e0c7c, a throwaway account) |
-| [2. Admin on this PC](#2-admin-on-this-pc) | R3e | Not run |
+| [2. Admin on this PC](#2-admin-on-this-pc) | R3e | Passed by EDGEweb's run (2026-12-30, 7a0eaa9, a throwaway admin) |
 | [3. Install through EDGEdeck](#3-install-through-edgedeck) | R4c | Not run |
 | [4. An assistant installs the test mod](#4-an-assistant-installs-the-test-mod) | R4d, RV5 | Partly run: steps 2, 3, 5 and 6 passed by EDGEweb's run (2026-12-28, below); steps 1 and 4 open |
 | [5. REDnode mods on the website](#5-rednode-mods-on-the-website) | RN1, RN2 | Passed by script (2026-12-04); not run by the owner |
@@ -79,7 +79,7 @@ On a PC, a download sends the browser straight to the file on GitHub; the speed 
 
 Everything this test changes is put back by its own steps. It changes only `data/site.db` on this PC, nothing on GitHub.
 
-1. Your name at the top right › **Admin** (http://localhost:8800/admin). **Expect:** tabs Overview, Mods, Users, Reports (0), Blocklist (0), Log. Overview's tiles: Mods live 2, Downloads at least 1, Free speed "not applied: this server sends downloads to GitHub". Spot review lists the test mods' releases that no admin has marked reviewed yet (on a fresh `data/site.db`, both).
+1. Your name at the top right › **Admin** (http://localhost:8800/admin). **Expect:** tabs Overview, Mods, Users, Reviews, Reports (0), Blocklist (0), Log (Reviews since RV4). Overview's tiles: Mods live 2, Downloads at least 1, Free speed "not applied: this server sends downloads to GitHub". Spot review lists the test mods' releases that no admin has marked reviewed yet (on a fresh `data/site.db`, both).
 2. In Spot review, **Reviewed** on EDGEmods Test Mod (skip this step if it is not listed). **Expect:** "Marked as reviewed." and its row leaves the list.
 3. **Mods** tab, EDGEmods Test Mod's row: action **Hide**, reason `hand test`, **Apply**. **Expect:** "The mod is hidden from the site. Its registry entry stays." and Status Hidden. In the private window, http://localhost:8800/mods/edgemods-test-mod says "Nothing here", and the home page shows 1 mod.
 4. The same row: **Show again**, **Apply**. **Expect:** "The mod shows again (if nothing else hides it)." and Status Live; in the private window the page is back.
@@ -91,6 +91,8 @@ Everything this test changes is put back by its own steps. It changes only `data
 10. **Log**. **Expect:** steps 2 to 8 (not the report itself, which a player sends), newest first, each with who did it.
 
 **Report:** the step that went otherwise, and what the page said.
+
+**Passed by EDGEweb's run, 2026-12-30** (EDGEmods main 7a0eaa9, a throwaway admin from `edgemods-test-account.mjs add --admin`, the site started with `EDGEMODS_ADMINS` set to its email only, the account removed afterwards; `handoffs/MD12-2-r1`): all 10 steps as expected. Step 1: Reports (0) and Blocklist (0), Mods live 2, Downloads 4, Free speed "not applied: this server sends downloads to GitHub", Spot review listing both test mods. Steps 3 and 7: signed out, the mod page answered 404 "Nothing here", and the home page said 1 mod while hidden. Step 9: the own row said "You" with no button. Step 10: the six actions, newest first, each with who. The step list showed a Reviews tab too (RV4), which step 1 did not name; it does now. Left in this PC's `data/site.db`: EDGEmods Test Mod 1.0.0 marked reviewed, and the log and the closed report naming the throwaway admin.
 
 ## 3. Install through EDGEdeck
 
