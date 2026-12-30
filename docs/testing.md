@@ -154,14 +154,14 @@ Step 2 deploys into the game folder through EDGEdeck; EDGEdeck's undo takes it o
 - Auth0 step 10, done on 2026-11-28 (`EDGEMODS_AUTH0_REDNODE_CLIENT_ID` is in `.env`);
 - a phone or this PC's browser for the sign-in code.
 
-This has never been tried in the game. Step 1 copies a folder into the game's REDnode apps folder by hand, outside EDGEdeck.
+This has never been tried in the game. **The app is in the game since 2026-12-30** (deployed through EDGEdeck by EDGEweb's session with the owner's yes, library id `edgemods-in-game-app-0-1-0-test`): the zip `E:\Modding\EDGEmods-build\edgemods-rednode-app-0.1.0.zip`, packed from `rednode/apps/edgemods` at 769e401 with the game's layout (`red4ext/plugins/REDnode/apps/edgemods/`).
 
-1. Copy `rednode/apps/edgemods` into the game's `red4ext/plugins/REDnode/apps/`. In REDnode's Mod Manager, switch on **EDGEmods** and allow **admin**. **Expect:** the window lists the REDnode test mod (EDGEmods Test HUD).
+1. In REDnode's Mod Manager, switch on **EDGEmods** and allow **admin** (the owner's press). **Expect:** the window lists the REDnode test mod (EDGEmods Test HUD), from https://edgemods.ai, the app's default site. EDGEweb's session can check the list once the owner has pressed.
 2. **Account**: set the site to `http://localhost:8800`, **Sign in**, enter the code on the PC. **Expect:** the window says who is signed in.
 3. Open the test mod and **Install**. **Expect:** the question names its packages. Seconds later the HUD line with the time shows at the upper right, and `Documents\REDnode\EDGEmods\edgemods-test-hud` exists.
 4. **Installed** › **Remove**. **Expect:** the HUD line goes and its folder is gone.
 
-**After:** delete `red4ext/plugins/REDnode/apps/edgemods` from the game if you do not want to keep the app.
+**After:** turn the app off or remove it in EDGEdeck (`edgemods-in-game-app-0-1-0-test`) if you do not want to keep it.
 
 **Report:** the step that went otherwise, and REDnode's log lines for `edgemods`.
 
