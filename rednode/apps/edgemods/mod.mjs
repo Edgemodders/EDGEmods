@@ -33,7 +33,18 @@ let pending;
 
 function connect() {
   const base = siteAddress(settings.site) ?? DEFAULT_SITE;
-  site = new Site({ base, token: (renew) => account.token(renew) });
+  // A sign-in that cannot be read leaves browsing working, signed out; the reason goes to the Mod log.
+  site = new Site({
+    base,
+    token: async (renew) => {
+      try {
+        return await account.token(renew);
+      } catch (err) {
+        console.log(`EDGEmods: could not read the sign-in: ${words(err)}`);
+        return undefined;
+      }
+    },
+  });
   account = new Account({ site, store: { get: (n) => secrets.get(n), set: (n, v) => secrets.set(n, v), delete: (n) => secrets.delete(n) } });
 }
 connect();

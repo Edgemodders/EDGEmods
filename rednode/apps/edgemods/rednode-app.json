@@ -1,7 +1,7 @@
 {
   "id": "edgemods",
   "name": "EDGEmods",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "author": "Edgemodders",
   "description": "Find REDnode mods on EDGEmods and install them while you play: windows, HUD widgets and Node mods start a moment after Install, without restarting the game.",
   "entry": "index.html",

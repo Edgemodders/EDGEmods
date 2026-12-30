@@ -8,6 +8,7 @@ What changed in each release of EDGEmods for REDnode, the in-game browser. Same 
 
 - The window's tabs read Browse, Installed and Account (they read TAB 1, TAB 2, TAB 3 in REDnode 0.106).
 - The window waits for the mod however long it takes to answer, and says what went wrong when it answers with a problem, instead of "did not start".
+- Browsing and signing in work in the game: the sign-in was kept under a name REDnode does not allow, so every read of it failed and the window stopped with "A secret name is 1 to 64 letters, digits, _ . or -". A sign-in that cannot be read now leaves browsing working, signed out.
 
 ### New
 

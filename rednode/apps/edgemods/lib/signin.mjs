@@ -11,6 +11,19 @@ export class SignInError extends Error {
 
 const EARLY_MS = 60_000;
 
+/** REDnode's rule for a secret's name: 1 to 64 letters, digits, _ . or - (any other character makes the call throw). */
+export const SECRET_NAME = /^[A-Za-z0-9_.-]{1,64}$/;
+
+/**
+ * The secret's name for one site's sign-in: session-<host>, with -<port> when the address has one, such as
+ * session-edgemods.ai or session-localhost-8800. It was session:<address> until 0.1.2, which REDnode refuses
+ * (EDGEweb's run in the game, 2026-12-30).
+ */
+export function sessionKey(base) {
+  const u = new URL(base);
+  return `session-${u.hostname}${u.port ? `-${u.port}` : ''}`.replace(/[^A-Za-z0-9_.-]/g, '-').slice(0, 64);
+}
+
 /**
  * @param {{ site: import('./site.mjs').Site, store: { get(n: string): Promise<string|null>, set(n: string, v: string): Promise<void>, delete(n: string): Promise<void> },
  *   fetch?: typeof fetch, now?: () => number, sleep?: (ms: number, signal?: AbortSignal) => Promise<void> }} o
@@ -26,7 +39,7 @@ export class Account {
   }
 
   get key() {
-    return `session:${this.site.base}`;
+    return sessionKey(this.site.base);
   }
 
   async session() {

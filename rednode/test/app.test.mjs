@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { accepts, carryOut, compareVersions, dependents, describe, Installed, prepare, removeMod } from '../apps/edgemods/lib/install.mjs';
-import { Account } from '../apps/edgemods/lib/signin.mjs';
+import { Account, SECRET_NAME, sessionKey } from '../apps/edgemods/lib/signin.mjs';
 import { Site, siteAddress } from '../apps/edgemods/lib/site.mjs';
 import { htmlToText, scoreWords } from '../apps/edgemods/lib/text.mjs';
 import { unsafePath, unzip, ZipError } from '../apps/edgemods/lib/zip.mjs';
@@ -128,7 +128,9 @@ test('signing in with a code: shown, polled until confirmed, kept, renewed', asy
   const s = standIn({ mods: {}, plans: {}, authorized: () => ++polls >= 2 });
   const site = new Site({ base: SITE, fetch: s.fetch });
   const kept = new Map();
-  const store = { get: async (k) => kept.get(k) ?? null, set: async (k, v) => { kept.set(k, v); }, delete: async (k) => { kept.delete(k); } };
+  // REDnode's secrets refuse a name that breaks their rule, as the game did with session:<address> (2026-12-30).
+  const named = (k) => { if (!SECRET_NAME.test(k)) throw new Error('A secret name is 1 to 64 letters, digits, _ . or -'); return k; };
+  const store = { get: async (k) => kept.get(named(k)) ?? null, set: async (k, v) => { kept.set(named(k), v); }, delete: async (k) => { kept.delete(named(k)); } };
   let clock = 1_000_000;
   const account = new Account({ site, store, fetch: s.fetch, now: () => clock, sleep: async (ms) => { clock += ms; } });
   let shown;
@@ -227,6 +229,16 @@ test('an update replaces the packages and drops the ones the new release no long
   assert.deepEqual(r.closed, ['radio-old']);
   assert.deepEqual(readdir(target), ['radio-win']);
   assert.equal(installed.get('radio').version, '2.0.0');
+});
+
+test("the sign-in's secret name keeps REDnode's rule: one per site, from the host and port (MD9, 2026-12-30)", () => {
+  assert.equal(sessionKey('https://edgemods.ai'), 'session-edgemods.ai');
+  assert.equal(sessionKey('http://localhost:8800'), 'session-localhost-8800');
+  assert.equal(sessionKey('http://127.0.0.1:8800'), 'session-127.0.0.1-8800');
+  assert.notEqual(sessionKey('http://localhost:8800'), sessionKey('http://localhost:8801'));
+  const long = sessionKey(`https://${'a'.repeat(60)}.example.com:4443`);
+  for (const k of [sessionKey('https://edgemods.ai'), sessionKey('http://localhost:8800'), long]) assert.match(k, SECRET_NAME);
+  assert.equal(long.length, 64);
 });
 
 test("the window's tabs carry their names as REDnode's rn-tab wants them (MD9, 2026-12-30)", () => {
