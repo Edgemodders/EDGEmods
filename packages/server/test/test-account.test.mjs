@@ -36,6 +36,20 @@ describe('throwaway accounts for scripted tests', () => {
     assert.match(other.stderr, /only throwaway accounts/);
   });
 
+  test('--admin: an admin only where the site lists that email, and still not without --admin', async () => {
+    const { Accounts } = await import('../dist/index.js');
+    const made = JSON.parse(run('add', '--admin'));
+    assert.match(made.admin, /^start the site with EDGEMODS_ADMINS=.+@example\.invalid$/);
+    const user = t.site.user(made.id);
+    assert.equal(user.emailVerified, true);
+    assert.equal(new Accounts({ admins: [made.email], publicUrl: 'http://localhost:8800' }, t.site).isAdmin(user), true);
+    assert.equal(new Accounts({ admins: ['someone@example.com'], publicUrl: 'http://localhost:8800' }, t.site).isAdmin(user), false);
+    assert.equal((await t.get('/admin', { headers: { cookie: made.cookie } })).status, 403, 'this site does not list it');
+    const plain = JSON.parse(run('add'));
+    assert.equal(t.site.user(plain.id).emailVerified, false);
+    assert.equal(new Accounts({ admins: [plain.email], publicUrl: 'http://localhost:8800' }, t.site).isAdmin(t.site.user(plain.id)), false);
+  });
+
   test('never on the server', () => {
     const server = spawnSync(process.execPath, ['--no-warnings', BIN, 'add'], { env: { ...process.env, EDGEMODS_DATA: t.dir, EDGEMODS_DOWNLOADS: 'nginx' }, encoding: 'utf8' });
     assert.equal(server.status, 1);

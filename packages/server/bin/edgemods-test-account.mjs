@@ -3,13 +3,14 @@
 // session written straight into this PC's site.db, so a script can run the steps that need someone signed in without
 // a real account or any sign-in service. Never on the server: it refuses the server's data folder.
 //
-//   node packages/server/bin/edgemods-test-account.mjs add [--name <username>]   prints the person's id and the cookie
+//   node packages/server/bin/edgemods-test-account.mjs add [--name <username>] [--admin]   prints the id and the cookie
 //   node packages/server/bin/edgemods-test-account.mjs remove <id>               deletes the person and their sessions
 //   node packages/server/bin/edgemods-test-account.mjs list                      the throwaway accounts there are
 //
 // The cookie goes in a browser as edgemods_session on http://localhost:8800 (or sent as a Cookie header). The person
 // signs in with "Email and password" as far as the site can tell, is not an admin (their email is not verified) and
-// has the username given, or Tester<4 hex>. Removing them deletes their likes, reviews, deck and sessions, as deleting
+// has the username given, or Tester<4 hex>. With --admin their email counts as verified, so they are an admin on a
+// site started with EDGEMODS_ADMINS set to that email (printed), and on no other. Removing them deletes their likes, reviews, deck and sessions, as deleting
 // any account does; their downloads stay counted with no person.
 
 import { createHash, randomBytes } from 'node:crypto';
@@ -35,14 +36,16 @@ if (data.replace(/\\/g, '/').startsWith('/var/lib/edgemods') || process.env.EDGE
       fail('--name takes 3 to 20 letters, digits or _, starting with a letter');
     } else {
       const id = `${PREFIX}${randomBytes(6).toString('hex')}`;
-      site.upsertUser({ id, name: `Throwaway tester ${tag}`, email: `${id.slice(6)}@example.invalid`, emailVerified: false });
+      const admin = rest.includes('--admin');
+      const email = `${id.slice(6)}@example.invalid`;
+      site.upsertUser({ id, name: `Throwaway tester ${tag}`, email, emailVerified: admin });
       if (!site.setUsername(id, username, 0)) {
         site.deleteUser(id);
         fail(`the username ${username} is taken`);
       } else {
         const sid = randomBytes(32).toString('base64url');
         site.createSession(createHash('sha256').update(sid).digest('hex'), id, SESSION_LIFE_MS);
-        console.log(JSON.stringify({ id, username, cookie: `${SESSION_COOKIE}=${sid}`, remove: `node packages/server/bin/edgemods-test-account.mjs remove "${id}"` }, null, 2));
+        console.log(JSON.stringify({ id, username, email, ...(admin ? { admin: `start the site with EDGEMODS_ADMINS=${email}` } : {}), cookie: `${SESSION_COOKIE}=${sid}`, remove: `node packages/server/bin/edgemods-test-account.mjs remove "${id}"` }, null, 2));
       }
     }
   } else if (command === 'remove') {
