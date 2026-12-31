@@ -159,7 +159,7 @@ async function search() {
       card.addEventListener('click', () => openMod(c.id));
       grid.append(card);
     }
-    $('count').textContent = r.total ? `${r.total} REDnode ${r.total === 1 ? 'mod' : 'mods'} that install from the game` : 'No REDnode mods found.';
+    $('count').textContent = r.total ? `${r.total} REDnode ${r.total === 1 ? 'mod that installs' : 'mods that install'} from the game` : 'No REDnode mods found.';
     $('pageno').textContent = r.pages > 1 ? `Page ${r.page} of ${r.pages}` : '';
     $('prev').toggleAttribute('disabled', r.page <= 1);
     $('next').toggleAttribute('disabled', r.page >= r.pages);
