@@ -15,6 +15,7 @@ EDGEmods is the EDGE mod registry for Cyberpunk 2077: a website that lists mods 
 | [EDGEmods for REDnode](rednode.html) | The in-game browser: REDnode mods from EDGEmods, installed and running while you play |
 | [Browser Deck](browser-deck.html) | First version built at `/deck` (draft 0.3, 2026-12-08): a mod manager in the browser, for players who want no local tools. What Chrome allows, tested, and the design |
 | [Editor](editor.html) | A prototype at `/editor` (draft 0.1, 2026-12-09): EDGEkit in the browser, Code - OSS's web build with EDGEkit's name and theme, for editing a mod's files with nothing to install |
+| [Themes](themes.html) | Built 2027-01-01 for the owner's look: the website's Yellow HUD and Red HUD themes, how the choice is kept, the red colours and their REDnode source, contrast, and how to add a theme |
 | [GitHub App](github-app-setup.html) | The owner's checklist for the EDGEmods GitHub App behind Add a mod, and its settings |
 | [Auth0 setup](auth0-setup.html) | The owner's checklist for the Auth0 tenant, the GitHub OAuth App and the settings file |
 | [Auth0 for the live site](auth0-prod-setup.html) | The same checklist for the production tenant, with only the production values: the login domain, Google's and GitHub's own keys, email through Amazon SES, the server's settings |
