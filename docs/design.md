@@ -235,6 +235,41 @@ Asked by the owner on 2027-01-01: referrals that only point to a mod hosted else
 | How it meets stored referrals | A card can be turned into a stored referral by an admin or an assistant with one click, which then gets a page like any referral |
 | For the owner | Whether to build it; which search API; the daily cap |
 
+**Stored cards first, live search later (the owner, 2027-01-01):** "store the perplexity results and our own search box searches only what we've stored and not pass through the perplexity until we figure how to add that as a paid tier in the subscription plans"; "We can move forward with storing them and I will get clarification before we go live."
+
+| Point | Decided |
+|---|---|
+| What is stored | One card per web page: its address, title and description as the search gave them, the site's name, the taxonomy entry or entries it was found under, when it was first and last seen. No page text, no pictures. In `site.db` (`web_cards`, with FTS5 over title and description) |
+| How it fills | A scheduled job runs one Perplexity Search query per taxonomy entry (below): "Cyberpunk 2077" plus the entry's words plus "mod". Results from `nexusmods.com`, from the do-not-refer list and (with the adult setting) adult pages are dropped before they are stored, and again when shown. A card not seen for a few runs is hidden, then removed |
+| Cost | About 90 entries: weekly, about 400 searches a month, about $2 at $5 per 1,000; daily, about $14. Weekly to start |
+| What visitors search | Only the stored cards, through the site's own search box and the browse filters (a type and subcategory pick the entries' cards). No visitor search reaches Perplexity |
+| Live search | Later, as part of a paid subscription tier (with R3f), passing a visitor's own words to Perplexity. Mods stay free to download: this is a search feature, not a paywall on mods |
+| Before it shows on edgemods.ai | The owner asks Perplexity whether keeping results and searching them on our own site is allowed (its terms grant display "solely within the Customer Applications" and say nothing on keeping results). Until then it runs on a PC's site only |
+| Exa | Out: its Terms of Service, 4.2(a), forbid copying, storing, displaying or publishing anything obtained through it without written permission, beyond a browser's temporary cache |
+
+#### The taxonomy (Proposed, the owner, 2027-01-01)
+
+"This probably means we need to come up with a lexicon of common mod categories" that "might need to grow into a simple taxonomy", "for example Clothing->Shoes, Clothing->Jackets". Two levels: the format's 14 mod types, then subcategories, each with the words players search with. Each subcategory is one scheduled search, and the same list can become the site's subcategory filter and suggested tags later. It lives in one file when built (`packages/format/src/taxonomy.ts`), as the format's other lists do.
+
+| Type | Subcategories (search words) |
+|---|---|
+| Clothing | Jackets (jacket, coat) · Tops (shirt, top, hoodie) · Pants (pants, jeans, shorts, skirt) · Shoes (shoes, boots, sneakers, heels) · Outfits (outfit, full outfit, set) · Headwear (hat, cap, helmet, mask) · Glasses (glasses, visor, goggles) · Jewellery and accessories (jewellery, earrings, necklace, gloves, bag) · Armor and netrunner suits (armor, netrunner suit) |
+| Characters | V's body (body, body mod) · Faces and hair (face, hairstyle, hair, beard) · Eyes (eyes, eye colour) · Tattoos and makeup (tattoos, makeup, nails) · Character presets (character preset, V preset) · NPC appearances (NPC appearance, Judy, Panam, Johnny) |
+| Weapons | Guns (pistol, revolver, rifle, shotgun, sniper) · Melee (katana, blade, knife, blunt weapon) · Smart and tech weapons (smart weapon, tech weapon) · Iconic weapons (iconic weapon) · Weapon looks (weapon skin, weapon appearance) · New weapons (new weapon) |
+| Vehicles | Cars (car, new car) · Motorcycles (motorcycle, bike) · Flying (AV, flying car) · Vehicle looks (car paint, vehicle skin) · Handling and driving (vehicle handling, driving) · Garage and summoning (vehicle summon, garage) |
+| Gameplay | Combat (combat, enemies, AI) · Cyberware (cyberware, implants) · Quickhacks (quickhack, netrunning) · Perks and skills (perks, skills, attributes) · Loot and economy (loot, money, vendors) · Crafting (crafting, upgrades) · Police and wanted (police, NCPD, wanted level) · Stealth (stealth) · Difficulty and balance (difficulty, balance, rebalance) |
+| Visual | Lighting and weather (lighting, weather, night) · Graphics presets (ReShade, graphics preset, ray tracing) · Textures (textures, HD textures) · Effects (effects, particles, blood) · Photo mode (photo mode, poses) |
+| World | Apartments and housing (apartment, house, player home) · Locations and interiors (location, interior, new area) · Crowds and traffic (crowds, traffic, NPCs) · Props and furniture (props, furniture, decor) |
+| Quests | New quests (new quest, questline) · Dialogue (dialogue, conversations) · Romance (romance, relationship) · Story changes (story, ending) |
+| Audio | Radio and music (radio station, music) · Sound effects (sound, sound effects) · Voices (voice, voice over) · Ambient (ambience) |
+| UI | HUD (HUD, minimap, crosshair) · Menus and inventory (menu, inventory, UI) · Fonts and text (font, subtitles) · Map (map, fast travel) |
+| Utility | Frameworks (Cyber Engine Tweaks, RED4ext, ArchiveXL, TweakXL, Codeware, redscript) · Fixes and patches (fix, bug fix, patch) · Performance (performance, FPS) · Saves and tools (save editor, tool, mod manager) |
+| Modding resource | Templates and bases (template, base mesh, resource) · Modding tools (modding tool, WolvenKit) |
+| REDnode | Overlay apps (overlay, in-game app) · HUD widgets (HUD widget) · Node mods (Node mod) |
+| Other | (one query: "Cyberpunk 2077 mod") |
+
+Open for the owner: the entries themselves (add, merge, rename), and whether the subcategory becomes a field in `edgemods.json` (it would be optional, like tags) or stays a browse filter only.
+
 **Stored referrals wait on this (the owner, 2027-01-01):** "If the AI category search ends up working well then we might not need the mod referral registration." RF1 and RF2 wait until From the web can be tried; they may be dropped.
 
 **Category searches by meaning (the owner, 2027-01-01):** the AI search services are worth paying for if a browse filter can become a plain-words query ("Clothing" becomes "Cyberpunk 2077 clothing mods") that the service narrows on its side. The site's type filter maps to such a query, one per type, with the visitor's words added.
