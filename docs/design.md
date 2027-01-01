@@ -270,7 +270,9 @@ Asked by the owner on 2027-01-01: referrals that only point to a mod hosted else
 
 **A subcategory is optional (the owner, 2027-01-01):** "A mod doesn't need to use a sub-category, they can just tag Clothing if that's what they want and probably when there is no appropriate sub-category." A mod's type alone is enough; a mod with no subcategory shows under its type and in every filter for the type, not under any subcategory. The scheduled searches keep one query for each type on its own too ("Cyberpunk 2077 clothing mod"), so the cards that fit no subcategory are found.
 
-Open for the owner: the entries themselves (add, merge, rename), and whether a mod's subcategory lives in `edgemods.json` (an optional field beside `type`) or is read from its tags (a tag such as `shoes` puts it under Clothing › Shoes).
+**Subcategories come from tags (the owner, 2027-01-01, "Go with your recommendation"):** no new field in `edgemods.json`. Each subcategory has one or more tags of its own (Clothing › Shoes: `shoes`, `boots`, `sneakers`); a mod of that type carrying one of them shows under the subcategory, and a mod can be under several. The format's tag rules stay as they are. The Publish form and Edit the page suggest the type's subcategory tags, so a modder picks one with a click.
+
+Open for the owner: the entries themselves (add, merge, rename).
 
 **Stored referrals wait on this (the owner, 2027-01-01):** "If the AI category search ends up working well then we might not need the mod referral registration." RF1 and RF2 wait until From the web can be tried; they may be dropped.
 
