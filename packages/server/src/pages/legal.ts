@@ -26,7 +26,7 @@ export function privacyPage(ctx: PageContext): Html {
   return legalPage(ctx, 'Privacy', html`Privacy`, 'What EDGEmods keeps about you, why, who else handles it, and how to see or delete it.', html`
 <h2>The short version</h2>
 <ul>
-  <li>You can browse every mod without an account. Browsing sets no cookies.</li>
+  <li>You can browse every mod without an account. Browsing sets no cookies, unless you pick a theme.</li>
   <li>No ads, no trackers, no analytics. We never sell or rent anything about you.</li>
   <li>We keep what an account needs: who you are when you sign in, your username, your likes, downloads and reports.</li>
   <li>You can download everything we keep about you, and delete your account, from your Profile.</li>
@@ -50,8 +50,9 @@ export function privacyPage(ctx: PageContext): Html {
 </ul>
 
 <h2>Cookies</h2>
-<p>Only these, all needed for signing in or connecting an account. None tracks you anywhere else.</p>
+<p>Only these, all needed for signing in, connecting an account or keeping your theme. None tracks you anywhere else.</p>
 <ul>
+  <li><code>edgemods_theme</code> remembers the colours you picked at the bottom of a page (Yellow HUD or Red HUD) for a year. It is set only when you pick one, and holds nothing else.</li>
   <li><code>edgemods_session</code> keeps you signed in for up to 30 days. We store only a fingerprint of it (SHA-256), so a copy of our database cannot sign anyone in.</li>
   <li><code>edgemods_login</code> lives for 10 minutes while you sign in, and is then removed.</li>
   <li><code>edgemods_github</code> and <code>edgemods_steam</code> live for 10 minutes while you connect GitHub (to publish) or Steam, and are then removed.</li>

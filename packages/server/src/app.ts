@@ -10,7 +10,8 @@ import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { isVersion } from '@edgemodders/edgemods-format';
-import { Accounts, methodOf, safeReturn, sameOrigin, signedInFrom } from './accounts.js';
+import { Accounts, methodOf, parseCookies, safeReturn, sameOrigin, signedInFrom } from './accounts.js';
+import { THEME_COOKIE, themeCookie, themeOf } from './themes.js';
 import { CONNECTIONS, type Fetch, type Method } from './auth0.js';
 import { fetchFromGitHub, serveDownload } from './downloads.js';
 import { ADMIN_NOTES, ADMIN_TABS, adminPage, type AdminNote, type AdminTab } from './pages/admin.js';
@@ -165,6 +166,7 @@ export function createApp(deps: AppDeps): express.Express {
     viewer: viewerOf(req),
     path: req.originalUrl,
     q,
+    theme: themeOf(parseCookies(req.headers.cookie)[THEME_COOKIE]),
   });
   const send = (res: Response, body: Html, status = 200): void => {
     res.status(status).type('html').set('Cache-Control', 'no-cache').send(body.value);
@@ -302,6 +304,20 @@ export function createApp(deps: AppDeps): express.Express {
     res.append('Set-Cookie', accounts.endSession(req));
     // End the Auth0 session too, so the next sign-in can choose another account.
     res.redirect(303, auth0 ? auth0.logoutUrl(`${config.publicUrl}/`) : '/');
+  });
+
+  // The theme picker (themePicker() in pages/layout.ts): a cookie for anyone, signed in or not, kept in this browser.
+  // A form comes back to its page; site.js asks for JSON and switches the page in place.
+  app.post('/theme', form, (req, res) => {
+    if (refuse(req, res)) return;
+    noStore(res);
+    const theme = themeOf(field(req, 'theme'));
+    res.append('Set-Cookie', themeCookie(theme, config.publicUrl.startsWith('https:')));
+    if (req.accepts(['html', 'json']) === 'json') {
+      res.json({ theme });
+      return;
+    }
+    res.redirect(303, safeReturn(field(req, 'return')));
   });
 
   /** The signed-in person for an account page or action; anyone else is sent to sign in. */
@@ -969,7 +985,7 @@ export function createApp(deps: AppDeps): express.Express {
       res.status(404).json({ error: 'not-found' });
       return;
     }
-    res.type('html').send(siteHeader(ctxOf(req), { title: 'Database', nav: 'database' }).value);
+    res.type('html').send(siteHeader(ctxOf(req), { title: 'Database', nav: 'database' }, { themes: false }).value);
   });
 
   app.get('/api/v1/me', (req, res) => {

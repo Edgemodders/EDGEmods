@@ -79,6 +79,24 @@
         .then(function () { if (button) button.disabled = false; });
     });
 
+    // The theme picker (footer and account menu): the server keeps the choice in a cookie; the page switches in place
+    // instead of reloading. If the request fails, the form is sent the plain way.
+    document.addEventListener('submit', function (e) {
+      var form = e.target;
+      var button = e.submitter;
+      if (!form.classList || !form.classList.contains('themepick') || form.hasAttribute('data-plain') || !window.fetch || !button || !button.value) return;
+      e.preventDefault();
+      var body = new URLSearchParams(new FormData(form));
+      body.set('theme', button.value);
+      fetch(form.action, { method: 'POST', body: body, headers: { accept: 'application/json' }, credentials: 'same-origin' })
+        .then(function (res) { if (!res.ok) throw new Error(String(res.status)); return res.json(); })
+        .then(function (r) {
+          document.documentElement.setAttribute('data-theme', r.theme);
+          document.querySelectorAll('form.themepick button[name=theme]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.value === r.theme)); });
+        })
+        .catch(function () { form.setAttribute('data-plain', ''); form.requestSubmit(button); });
+    });
+
     // Small forms whose menus apply as they change (a mod's reviews: version and sort).
     document.querySelectorAll('form[data-autosubmit]').forEach(function (f) {
       f.addEventListener('change', function (e) { if (e.target.matches('select')) f.requestSubmit(); });

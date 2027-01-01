@@ -14,6 +14,7 @@ How to keep it (the convention in every Edgemodders repo, 2026-10-19):
 
 ### New
 
+- Themes: pick Yellow HUD (the usual look) or Red HUD (REDnode's in-game overlay look) at the bottom of any page, or in your account menu. Your browser remembers it; no account needed, and it works without JavaScript.
 - Upkeep without a release: a mod's name, summary, type, tags, links and card now come from its repository's latest commit, like its page, so fixing them needs no new version. Versions, files, requirements and license still change only with a release.
 - Edit the page also edits the mod's name, summary, type, tags, links, adult flag and card, saved with the page in one commit; pictures the page no longer shows are taken out of the repository.
 - Admin › GitHub App: admins make the EDGEmods GitHub App in one step on GitHub (its manifest), and the site keeps its keys itself; the Admin overview says when publishing is off for want of it.
