@@ -1,0 +1,32 @@
+{
+  // F5: an Extension Development Host window with the EDGEmods extension from this repository and, in the first
+  // configuration, the EDGEdb extension from the sibling checkout ../EDGEdb (it signs in through EDGEmods). Both are
+  // built first (.vscode/tasks.json). The window uses your user settings: leave edgemods.site at https://edgemods.ai
+  // and edgedb.url empty for the live site, or set edgemods.site to http://localhost:8800 (and edgedb.url to a PC's
+  // EDGEdb API, such as http://127.0.0.1:8814) for this PC's sites.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "EDGEmods + EDGEdb extensions",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": [
+        "--extensionDevelopmentPath=${workspaceFolder}/extensions/edgemods",
+        "--extensionDevelopmentPath=${workspaceFolder}/../EDGEdb/extension"
+      ],
+      "outFiles": [
+        "${workspaceFolder}/extensions/edgemods/dist/**/*.js",
+        "${workspaceFolder}/../EDGEdb/extension/dist/**/*.js"
+      ],
+      "preLaunchTask": "Build the EDGEmods and EDGEdb extensions"
+    },
+    {
+      "name": "EDGEmods extension only",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": ["--extensionDevelopmentPath=${workspaceFolder}/extensions/edgemods"],
+      "outFiles": ["${workspaceFolder}/extensions/edgemods/dist/**/*.js"],
+      "preLaunchTask": "Build the EDGEmods extension"
+    }
+  ]
+}

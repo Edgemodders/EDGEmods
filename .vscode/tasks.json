@@ -1,0 +1,38 @@
+{
+  // The builds F5 runs first (.vscode/launch.json). The EDGEdb extension is in the sibling checkout ../EDGEdb.
+  // One command per task, so they run in any terminal shell (Windows PowerShell 5.1 has no &&).
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build the edgemods.json format",
+      "type": "shell",
+      "command": "npm run build --workspace=@edgemodders/edgemods-format",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent", "panel": "dedicated" }
+    },
+    {
+      "label": "Build the EDGEmods extension",
+      "type": "shell",
+      "command": "npm run build",
+      "options": { "cwd": "${workspaceFolder}/extensions/edgemods" },
+      "dependsOn": ["Build the edgemods.json format"],
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent", "panel": "dedicated" }
+    },
+    {
+      "label": "Build the EDGEdb extension",
+      "type": "shell",
+      "command": "npm run build",
+      "options": { "cwd": "${workspaceFolder}/../EDGEdb/extension" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent", "panel": "dedicated" }
+    },
+    {
+      "label": "Build the EDGEmods and EDGEdb extensions",
+      "dependsOn": ["Build the EDGEmods extension", "Build the EDGEdb extension"],
+      "dependsOrder": "parallel",
+      "problemMatcher": []
+    }
+  ]
+}
