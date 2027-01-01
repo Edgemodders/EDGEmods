@@ -62,7 +62,9 @@ export function requirementsFields(list: DraftRequirement[]): Record<string, str
 
 /** The files form's fields: each draft file's role, title, note and group, from the assistant's file of the same name. */
 export function filesFields(files: DraftFile[], wanted: AssistFile[]): Record<string, string> {
-  const byName = new Map(wanted.map((w) => [(w.path ? basename(w.path) : String(w.asset ?? '')).toLowerCase(), w]));
+  // A file's name from a Windows or a POSIX path, whatever system this runs on.
+  const nameOf = (p: string) => p.split(/[\\/]/).pop() ?? p;
+  const byName = new Map(wanted.map((w) => [(w.path ? nameOf(w.path) : String(w.asset ?? '')).toLowerCase(), w]));
   const f: Record<string, string> = {};
   files.forEach((file, i) => {
     const w = byName.get(file.name.toLowerCase());
