@@ -62,6 +62,15 @@ interface ModRecord {
   pageHtml: string;
   /** Each picture EDGEmods may serve, and the commit or tag it is read at. */
   images: { path: string; size: number; ref: string }[];
+  /**
+   * The manifest the mod's face comes from (name, summary, type, tags, links, credits, card, gallery, page): the
+   * default branch's newest edgemods.json when it is good, so a commit shows without a release (the owner,
+   * 2027-01-01: a modder releases when they mean to; commits to the page or edgemods.json are upkeep); else the
+   * newest release's. Version, files, requirements, license and game version always come from each release.
+   */
+  face: Manifest;
+  /** Adult if the face or the newest release says so: marking a mod adult takes effect at once. */
+  adult: boolean;
 }
 
 interface ReleaseRecord {
@@ -170,20 +179,41 @@ async function readMod(mod: RegistryMod, github: IndexGitHub, problems: Problem[
     r.notesFrom = source;
   }
 
-  // The card and gallery, from the newest release's tag, so they match what is downloaded. The page, and the pictures
-  // it shows, from the default branch's newest commit (docs/design.md, "Publishing on the website"), so a page edited
-  // on EDGEmods or pushed shows without a release; the newest release's tag when the default branch has no page.
+  // The mod's face (name, summary, type, tags, links, credits, card, gallery, page) from the default branch's newest
+  // commit, so upkeep shows without a release (the owner, 2027-01-01): its edgemods.json when it is good, and the card,
+  // gallery, page and the page's pictures at that commit. A head edgemods.json with problems is said, and the newest
+  // release's face stays. Without a head commit (an older GitHub client), the newest release's tag.
   const { files: tree } = await github.tree(repo.fullName, latest.release.tag);
   const sizes = new Map(tree.map((f) => [f.path, f.size]));
-  const pagePath = latest.manifest.page ?? 'README.md';
   const head = github.commitOf ? await github.commitOf(repo.fullName, repo.defaultBranch) : undefined;
-  let pageRef = latest.release.tag;
-  let pageBytes = head ? await github.file(repo.fullName, head, pagePath) : undefined;
-  if (pageBytes) pageRef = head!;
-  else pageBytes = await github.file(repo.fullName, latest.release.tag, pagePath);
-  if (!pageBytes) return problem(`Its page, ${pagePath}, is missing at ${latest.release.tag}.`, latest.version);
+  let face = latest.manifest;
+  let faceRef = latest.release.tag;
+  if (head) {
+    const headText = await github.file(repo.fullName, head, MANIFEST_FILE);
+    const parsed = headText ? parseManifest(decode(headText)) : undefined;
+    const m = parsed?.manifest;
+    if (!headText) problem(`The default branch (${repo.defaultBranch}) has no ${MANIFEST_FILE}: the mod shows what its newest release says.`);
+    else if (!m) {
+      const first = parsed?.issues.find((i) => i.level === 'error');
+      problem(`The ${MANIFEST_FILE} on ${repo.defaultBranch} has problems${first ? `, such as: ${first.message.replace(/\.$/, '')}` : ''}. The mod shows what its newest release says until it is fixed.`);
+    } else if (m.id !== mod.id) problem(`The ${MANIFEST_FILE} on ${repo.defaultBranch} is for "${m.id}", not "${mod.id}": the mod shows what its newest release says.`);
+    else if (m.author.github.toLowerCase() !== repo.owner.login.toLowerCase()) problem(`The ${MANIFEST_FILE} on ${repo.defaultBranch} names ${m.author.github} as the author, not ${repo.owner.login}: the mod shows what its newest release says.`);
+    else {
+      face = m;
+      faceRef = head;
+    }
+  }
+  const faceSizes = faceRef === latest.release.tag ? sizes : new Map((await github.tree(repo.fullName, faceRef)).files.map((f) => [f.path, f.size]));
+  const pagePath = face.page ?? 'README.md';
+  let pageRef = faceRef;
+  let pageBytes = await github.file(repo.fullName, faceRef, pagePath);
+  if (!pageBytes && faceRef !== latest.release.tag) {
+    pageBytes = await github.file(repo.fullName, latest.release.tag, pagePath);
+    pageRef = latest.release.tag;
+  }
+  if (!pageBytes) return problem(`Its page, ${pagePath}, is missing.`, latest.version);
   if (pageBytes.length > LIMITS.readmeBytes) return problem(`Its page, ${pagePath}, is larger than ${LIMITS.readmeBytes / 1024} KB.`, latest.version);
-  const pageSizes = pageRef === latest.release.tag ? sizes : new Map((await github.tree(repo.fullName, pageRef)).files.map((f) => [f.path, f.size]));
+  const pageSizes = pageRef === faceRef ? faceSizes : sizes;
   const page = renderMarkdown(decode(pageBytes), { ...ctx, dir: posix.dirname(pagePath).replace(/^\.$/, ''), files: new Set(pageSizes.keys()) });
 
   const images: ModRecord['images'] = [];
@@ -193,11 +223,11 @@ async function readMod(mod: RegistryMod, github: IndexGitHub, problems: Problem[
     if (size === undefined) return void problem(`The image ${path} is missing at ${ref === latest.release.tag ? ref : repo.defaultBranch}.`, latest.version);
     if (size <= LIMITS.imageBytes) images.push({ path, size, ref });
   };
-  for (const path of [latest.manifest.images.card, ...(latest.manifest.images.gallery ?? []).map((g) => g.path)]) add(path, latest.release.tag, sizes);
+  for (const path of [face.images.card, ...(face.images.gallery ?? []).map((g) => g.path)]) add(path, faceRef, faceSizes);
   for (const path of page.images) add(path, pageRef, pageSizes);
-  if (!images.some((i) => i.path === latest.manifest.images.card)) return problem('Its card image is missing or too large.', latest.version);
+  if (!images.some((i) => i.path === face.images.card)) return problem('Its card image is missing or too large.', latest.version);
 
-  return { id: mod.id, repo, latest, releases: usable, pageHtml: page.html, images };
+  return { id: mod.id, repo, latest, releases: usable, pageHtml: page.html, images, face, adult: Boolean(face.adult || latest.manifest.adult) };
 }
 
 /**
@@ -247,7 +277,9 @@ function insertRecords(db: DatabaseSync, records: ModRecord[], problems: Problem
   const insertProblem = db.prepare('INSERT INTO problems VALUES (?, ?, ?)');
 
   for (const r of records) {
-    const m = r.latest.manifest;
+    // The face (name, summary, type, tags, links, credits, pictures) from the default branch when it is good; the
+    // license from the newest release, as the files it covers are the release's.
+    const m = r.face;
     const dates = r.releases.map((x) => x.release.publishedAt).filter((d): d is string => Boolean(d)).sort();
     insertMod.run({
       id: r.id,
@@ -260,8 +292,8 @@ function insertRecords(db: DatabaseSync, records: ModRecord[], problems: Problem
       repo_id: r.repo.id,
       type: m.type,
       tags: JSON.stringify(m.tags ?? []),
-      license: m.license,
-      adult: m.adult ? 1 : 0,
+      license: r.latest.manifest.license,
+      adult: r.adult ? 1 : 0,
       latest: r.latest.version,
       first_published: dates[0] ?? null,
       last_updated: r.latest.release.publishedAt ?? null,

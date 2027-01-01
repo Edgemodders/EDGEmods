@@ -18,7 +18,8 @@ The automated tests (`npm test` in each package) run against stand-ins for Auth0
 | [10. Search and Filter in the Mods view](#10-search-and-filter-in-the-mods-view) | R4b, the EDGE tools' rule (2026-12-20) | Passed by EDGEweb's run (2026-12-24, VSIX of bc4c3ad) and the owner's look (2026-12-25); steps 5 and 10, with the filled magnifier, passed by EDGEweb's run again on 2026-12-28 (1e00923) |
 | [11. Publish a mod from VS Code](#11-publish-a-mod-from-vs-code) | VP1 to VP3 | Not run: waits for the GitHub App (MD13), as test 7 does |
 | [12. Connect an Assistant](#12-connect-an-assistant) | R4d | Partly run: steps 1, 3 and 4 (the server) passed by EDGEweb's runs (2026-12-28, below); step 2 and step 5's look open. Codex, Gemini CLI, Cursor, Windsurf and OpenCode skipped, not tried (the owner has none of them) |
-| [13. An assistant publishes your repositories](#13-an-assistant-publishes-your-repositories) | Publishing through an assistant | Not run: waits for the GitHub App (MD13), as tests 7 and 11 do |
+| [13. An assistant publishes your repositories](#13-an-assistant-publishes-your-repositories) | Publishing through an assistant | Not run. The live site's App exists (2027-01-01); this PC's site needs its own EDGEmods Dev App first (Admin › GitHub App) |
+| [14. Upkeep without a release](#14-upkeep-without-a-release) | Upkeep without a release | Not run |
 
 Two tests run on the server when it is installed, not on this PC: free-speed downloads through nginx ([deploy](deploy.html), step 4, "Also check") and the release check asking the site's registry and blocklist ([deploy](deploy.html), step 7).
 
@@ -443,3 +444,20 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
 6. **Look:** were the two questions plain enough to know what you were agreeing to? (Yes or no, and what to change.)
 
 **Report:** the step that went otherwise, the assistant's answers, and the EDGEmods output channel's lines ("An assistant prepared …", "Published … as an assistant asked and the modder said yes").
+
+## 14. Upkeep without a release
+
+**Phase:** Upkeep without a release ([the design](design.html#upkeep-without-a-release-the-owner-2027-01-01-built-the-same-day)). **Shows:** a published mod's page, details and pictures change in one commit, at once, with no new release or version; on the website and through an assistant. **The owner's**, on a test mod of yours already on EDGEmods (test 7 or 13 makes one). **Time:** about 15 minutes.
+
+**Needs:** a test mod of yours on EDGEmods (the live site, or this PC's with its EDGEmods Dev App) whose page shows at least one picture; for steps 5 to 7, the EDGEmods extension built from main with an assistant connected (test 12).
+
+1. On the mod's page, **Edit the page**. **Expect:** the card picture with **Upload**, then **The mod's details** (name, type, tags, summary, adult, links) above the page's editor, and the words "no release, no new version".
+2. Change the summary, add a tag, fix a word in the page, and delete one picture from the page. **Save**. **Expect:** back on the mod's page, the new summary and words at once; the version the same as before.
+3. On GitHub: **Expect:** one new commit, "Update the mod page and details on EDGEmods", changing `edgemods.json` (only the summary and tags) and the page, and taking the deleted picture out of `images/edgemods/`; no new release or tag.
+4. On GitHub, edit `edgemods.json` yourself and change the summary again, committing to the default branch. **Expect:** the new summary on EDGEmods at the next index (or at once once the webhook is open); still the same version.
+5. Ask the assistant: "Read the EDGEmods page of <mod> and fix any spelling." **Expect:** it calls `mods_page_read`, then `mods_page_edit`; VS Code asks **An assistant asks to update <name> on EDGEmods**, listing what changes and "No new release and no new version".
+6. Press **Show the Page**. **Expect:** the new page in an editor beside, and the question again. Press **Cancel**. **Expect:** the assistant is told nothing was changed; no commit.
+7. Ask again and press **Save**. **Expect:** one commit, the page updated on EDGEmods at once.
+8. **Look:** is it clear on the Edit page which changes wait for a release and which do not? (Yes or no, and what to change.)
+
+**Report:** the step that went otherwise, with the commit's link, and the EDGEmods output channel's lines for steps 5 to 7.

@@ -19,7 +19,7 @@ import {
 import { githubApi, idDistance } from '@edgemodders/edgemods-checks';
 import { indexOne } from '@edgemodders/edgemods-indexer';
 import type { Catalog } from './catalog.js';
-import type { AppRelease, AppRepo, GitHubApp, RepoClient } from './github-app.js';
+import type { AppRelease, AppRepo, CommitFile, GitHubApp, RepoClient } from './github-app.js';
 import type { GitHubLinks } from './github-links.js';
 import { toRegistered, type Registry } from './registry.js';
 import type { SiteStore, User } from './site-store.js';
@@ -582,9 +582,13 @@ export class Publishing {
     const client = await this.client(repo);
     let pagePath = 'README.md';
     const manifestBytes = await client.file(repo.defaultBranch, MANIFEST_FILE);
+    let base: Record<string, any> | undefined;
     try {
       const m = manifestBytes ? JSON.parse(new TextDecoder().decode(manifestBytes)) : undefined;
       if (typeof m?.page === 'string') pagePath = m.page;
+      // The mod's face (name, summary, type, tags, links, adult, card) is edited too, from this edgemods.json, when it
+      // is a good one; a broken one leaves only the page to edit (the owner, 2027-01-01: upkeep is not a release).
+      if (m && typeof m === 'object' && !Array.isArray(m) && validateManifest(m).issues.every((i) => i.level !== 'error')) base = m;
     } catch {
       // The default branch's edgemods.json is broken: edit the README, as the format's default.
     }
@@ -594,10 +598,14 @@ export class Publishing {
       const path = resolveInRepo(pagePath, target);
       return path ? `${before}/mods/${modId}/images/${path}${after}` : all;
     });
+    const str = (v: unknown): string => (typeof v === 'string' ? v : '');
     const data: DraftData = {
-      id: modId, name: modId, summary: '', type: 'other', tags: [], license: '', version: '', authorName: '', adult: false, gameVersion: '', links: {},
+      id: modId, name: str(base?.name) || modId, summary: str(base?.summary), type: str(base?.type) || 'other',
+      tags: Array.isArray(base?.tags) ? base.tags.filter((t: unknown): t is string => typeof t === 'string') : [],
+      license: str(base?.license), version: str(base?.version), authorName: str(base?.author?.name), adult: base?.adult === true, gameVersion: str(base?.gameVersion),
+      links: base?.links && typeof base.links === 'object' ? Object.fromEntries(LINK_KEYS.filter((k) => typeof base!.links[k] === 'string').map((k) => [k, base!.links[k]])) : {},
       files: [], requirements: [], pageSource: pagePath === 'README.md' ? 'readme' : 'editor', hasReadme: pagePath === 'README.md',
-      defaultBranch: repo.defaultBranch, ownerLogin: repo.owner.login, ownerId: repo.owner.id, editOf: modId, pagePath,
+      defaultBranch: repo.defaultBranch, ownerLogin: repo.owner.login, ownerId: repo.owner.id, editOf: modId, pagePath, base,
     };
     const id = randomBytes(12).toString('base64url');
     const at = this.now().toISOString();
@@ -606,7 +614,45 @@ export class Publishing {
     return this.draft(user, id);
   }
 
-  /** Commits the edited page and its new pictures to the default branch, and reads the mod again so it shows now. */
+  /**
+   * The face's fields from an edit form (name, summary, type, tags, links, adult) into the draft, when the draft can
+   * edit them (the default branch's edgemods.json is a good one). The rest of edgemods.json is the release's business.
+   */
+  saveFace(draft: Draft, f: Record<string, string>): void {
+    if (!draft.data.base) return;
+    const d = draft.data;
+    const line = (v: string | undefined, max: number): string => (v ?? '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, max);
+    d.name = line(f.name, LIMITS.name.max);
+    d.summary = line(f.summary, LIMITS.summary.max);
+    d.type = (MOD_TYPES as readonly string[]).includes(f.type) ? f.type : d.type;
+    d.tags = [...new Set((f.tags ?? '').toLowerCase().split(/[,\s]+/).map((t) => t.trim()).filter(Boolean))].slice(0, LIMITS.tags.max);
+    d.adult = f.adult === '1';
+    d.links = Object.fromEntries(LINK_KEYS.map((k) => [k, line(f[`link-${k}`], LIMITS.url.max)]).filter(([, v]) => v));
+    this.save(draft);
+  }
+
+  /**
+   * The default branch's edgemods.json with the face changed (name, summary, type, tags, links, adult, a new card), the
+   * rest as it is; with what is wrong. Undefined when the draft cannot edit the face.
+   */
+  faceManifest(draft: Draft): { manifest: Record<string, any>; changed: boolean; issues: Issue[] } | undefined {
+    const d = draft.data;
+    if (!d.base) return undefined;
+    const ext = d.card ? (d.card.type === 'image/jpeg' ? 'jpg' : d.card.type.slice(6)) : undefined;
+    const m: Record<string, any> = { ...d.base, name: d.name, summary: d.summary, type: d.type };
+    if (d.tags.length) m.tags = d.tags; else delete m.tags;
+    if (Object.keys(d.links).length) m.links = d.links; else delete m.links;
+    if (d.adult) m.adult = true; else delete m.adult;
+    if (ext) m.images = { ...(d.base.images ?? {}), card: `${CARD_BASE}.${ext}` };
+    const issues = validateManifest(m).issues.filter((i) => i.level === 'error');
+    return { manifest: m, changed: JSON.stringify(m) !== JSON.stringify(d.base), issues };
+  }
+
+  /**
+   * Commits the edited page, its new pictures, and the face's changes in edgemods.json (and a new card) to the default
+   * branch in one commit, taking away pictures in images/edgemods/ that nothing shows any more; then reads the mod again
+   * so it shows now. No release and no version: upkeep (the owner, 2027-01-01).
+   */
   async saveEdit(user: User, draft: Draft, markdown: string): Promise<string> {
     const modId = draft.data.editOf;
     const pagePath = draft.data.pagePath;
@@ -615,7 +661,7 @@ export class Publishing {
     const dir = posix.dirname(pagePath);
     const rel = (path: string): string => posix.relative(dir === '.' ? '' : dir, path) || path;
     let page = markdown.replace(/\r\n/g, '\n').slice(0, LIMITS.readmeBytes);
-    const files: { path: string; bytes: Uint8Array }[] = [];
+    const files: CommitFile[] = [];
     const prefix = `/publish/${draft.id}/images/`;
     for (const r of this.db.prepare('SELECT name, bytes FROM draft_images WHERE draft_id = ?').all(draft.id) as Row[]) {
       if (!page.includes(prefix + r.name)) continue;
@@ -625,12 +671,24 @@ export class Publishing {
     // Pictures already in the repository were shown through EDGEmods; back to paths beside the page.
     page = page.split(`/mods/${modId}/images/`).join('\u0000').replace(/\u0000([^\s)"'>]+)/g, (_all, path: string) => rel(decodeURIComponent(path)));
     files.push({ path: pagePath, bytes: new TextEncoder().encode(page.endsWith('\n') ? page : `${page}\n`) });
+    // The face, in edgemods.json: only what changed, the rest as the modder has it.
+    const face = this.faceManifest(draft);
+    if (face?.issues.length) throw new PublishError(`The details are not right yet: ${face.issues[0].message}`);
+    if (face?.changed) {
+      files.push({ path: MANIFEST_FILE, bytes: new TextEncoder().encode(`${JSON.stringify(face.manifest, null, 2)}\n`) });
+      if (draft.data.card) files.push({ path: face.manifest.images.card, bytes: this.image(draft.id, 'card')!.bytes });
+    }
     const client = await this.client(repo);
+    // Pictures EDGEmods saved for the page (images/edgemods/) that the page and the card no longer show: taken away.
+    const keep = new Set([...files.map((f) => f.path), (face?.manifest ?? draft.data.base)?.images?.card, ...((face?.manifest ?? draft.data.base)?.images?.gallery ?? []).map((g: { path: string }) => g.path)]);
+    const shown = (path: string): boolean => keep.has(path) || page.includes(rel(path));
+    for (const path of await client.paths(repo.defaultBranch, PAGE_IMAGES)) if (!shown(path)) files.push({ path, remove: true });
     const link = this.d.links.get(user.id);
     const author = link ? { name: link.login, email: `${link.githubId}+${link.login}@users.noreply.github.com` } : undefined;
-    await client.commit(repo.defaultBranch, files, 'Update the mod page on EDGEmods', author);
+    const removed = files.filter((f) => f.remove).length;
+    await client.commit(repo.defaultBranch, files, face?.changed ? 'Update the mod page and details on EDGEmods' : 'Update the mod page on EDGEmods', author);
     this.db.prepare('DELETE FROM drafts WHERE id = ?').run(draft.id);
-    this.d.site.log(user.username ?? user.id, 'Edited a mod page', `${modId} in ${repo.fullName}`);
+    this.d.site.log(user.username ?? user.id, 'Edited a mod page', `${modId} in ${repo.fullName}${face?.changed ? ', with its details' : ''}${removed ? `, ${removed} unused picture${removed === 1 ? '' : 's'} taken away` : ''}`);
     await this.indexNow(modId, await this.d.app.repoToken(repo.installationId, repo.id));
     return modId;
   }

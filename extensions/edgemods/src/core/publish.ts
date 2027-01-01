@@ -123,6 +123,18 @@ export class PublishClient {
   discard(id: string): Promise<{ discarded: boolean }> {
     return this.api.call('POST', `/api/v1/publish/${enc(id)}/discard`);
   }
+
+  // ---- upkeep of a published mod: its page and face, one commit, no release ----
+
+  /** The edit draft for a published mod, by its id on EDGEmods (the same one again if it is started). */
+  startEdit<T = unknown>(mod: string): Promise<T> {
+    return this.api.call('POST', '/api/v1/publish/edit/start', { mod });
+  }
+
+  /** Saves the page and the face's fields in one commit; answers the mod and its address. */
+  saveEdit(id: string, fields: Record<string, string>): Promise<{ mod: string; url: string }> {
+    return this.api.call('POST', `/api/v1/publish/${enc(id)}/edit`, fields, true, 5 * 60_000);
+  }
 }
 
 const enc = encodeURIComponent;

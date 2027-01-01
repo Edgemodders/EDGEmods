@@ -7,8 +7,8 @@
 
 import * as vscode from 'vscode';
 import {
-  ApiError, checkRepos, detailsFields, draftSummary, filesFields, localFiles, prepareQuestion, PublishClient, publishQuestion,
-  requirementsFields, startBroker, type Api, type AssistRepo, type BrokerAnswer, type DraftView,
+  ApiError, checkRepos, detailsFields, draftSummary, editFields, editQuestion, filesFields, localFiles, pictureFiles, placePictures, prepareQuestion, PublishClient, publishQuestion,
+  requirementsFields, startBroker, type Api, type AssistRepo, type BrokerAnswer, type DraftView, type EditView, type PageEdit,
 } from './core/index.js';
 
 export interface AssistHost {
@@ -135,6 +135,58 @@ export async function startAssistants(context: vscode.ExtensionContext, host: As
     return ok({ published: out });
   }
 
+  // ---- upkeep of a published mod: its page and face, one commit, no release (the owner, 2027-01-01) ----
+
+  /** A published mod's page and details as they are, for the assistant to work from. Reading leaves no draft behind. */
+  async function readPage(body: Record<string, unknown>): Promise<BrokerAnswer> {
+    const mod = typeof body.mod === 'string' ? body.mod.trim().toLowerCase() : '';
+    if (!mod) return no(400, 'Name the mod, by its id on EDGEmods.');
+    if (!(await signedIn(host))) return no(401, 'Not signed in to EDGEmods in VS Code: the modder did not sign in.');
+    const had = new Set((await client().status()).drafts.map((d) => d.id));
+    const v = await client().startEdit<EditView>(mod);
+    if (!had.has(v.id)) await client().discard(v.id).catch(() => undefined);
+    return ok({ mod: v.mod, repo: v.repo, branch: v.branch, pagePath: v.pagePath, page: v.page, canEditDetails: v.canEditDetails, details: v.details, card: v.card });
+  }
+
+  /** An assistant's page edit: the modder sees what changes and says yes in VS Code, then one commit. */
+  async function editPage(body: Record<string, unknown>): Promise<BrokerAnswer> {
+    const e = body as unknown as PageEdit;
+    const mod = typeof e.mod === 'string' ? e.mod.trim().toLowerCase() : '';
+    if (!mod) return no(400, 'Name the mod, by its id on EDGEmods.');
+    let pictures;
+    try {
+      pictures = await pictureFiles(Array.isArray(e.pictures) ? e.pictures.map(String) : []);
+      if (e.card) await localFiles([{ repo: 'x/x', card: e.card }]);
+    } catch (err) {
+      return no(400, message(err));
+    }
+    if (!(await signedIn(host))) return no(401, 'Not signed in to EDGEmods in VS Code: the modder did not sign in.');
+    const v = await client().startEdit<EditView>(mod);
+    if (e.details && !v.canEditDetails) return no(409, `The edgemods.json on ${v.branch} has problems, so only the page can be edited. The modder fixes it on GitHub first.`);
+    const q = editQuestion(v, { ...e, mod }, pictures);
+    for (;;) {
+      const yes = await vscode.window.showWarningMessage(q.title, { modal: true, detail: q.detail }, 'Save', 'Show the Page');
+      if (yes === 'Show the Page') {
+        await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'markdown', content: typeof e.page === 'string' ? e.page : v.page }), { preview: true, viewColumn: vscode.ViewColumn.Beside });
+        continue;
+      }
+      if (yes !== 'Save') {
+        host.log(`An assistant asked to update the page of ${mod}: the modder said no`);
+        return no(403, 'The modder said no in VS Code. Nothing was changed.');
+      }
+      break;
+    }
+    const c = client();
+    if (e.card) await c.card(v.id, e.card);
+    const uploaded: { name: string; url: string }[] = [];
+    for (const p of pictures) uploaded.push({ name: p.name, url: await c.image(v.id, p.path) });
+    const page = placePictures(typeof e.page === 'string' ? e.page : v.page, uploaded);
+    const done = await c.saveEdit(v.id, editFields(v, e, page));
+    host.log(`Updated the page of ${done.mod} (no release), as an assistant asked and the modder said yes`);
+    void vscode.window.showInformationMessage(`EDGEmods: ${v.details.name || done.mod} is updated on EDGEmods. No new release.`);
+    return ok(done);
+  }
+
   try {
     const broker = await startBroker({
       tool: 'edgemods',
@@ -144,6 +196,8 @@ export async function startAssistants(context: vscode.ExtensionContext, host: As
           if (action === 'publish/status') return await status();
           if (action === 'publish/prepare') return await prepare(body);
           if (action === 'publish/confirm') return await publish(body);
+          if (action === 'page/read') return await readPage(body);
+          if (action === 'page/edit') return await editPage(body);
           return no(404, 'No such action.');
         } catch (err) {
           return no(err instanceof ApiError ? err.status || 502 : 500, message(err));

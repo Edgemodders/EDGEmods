@@ -185,19 +185,51 @@ export function draftPage(ctx: PageContext, v: DraftView): Html {
   </main>`);
 }
 
+/** A labelled text field, as the draft page draws them. */
+const field = (name: string, label: string, value: string, hint: string, extra: Html = html``): Html =>
+  html`<label class="pub-field"><span>${label}</span><input name="${name}" value="${value}"${extra}><small>${hint}</small></label>`;
+
 /** Edit page (PW5): a published mod's page in the editor; saving commits it and the site shows it at once. */
 export function editPage(ctx: PageContext, draft: Draft, problem?: string): Html {
   const modId = draft.data.editOf!;
+  const d = draft.data;
+  // The face (name, summary, type, tags, links, adult, card) is upkeep too, when the default branch's edgemods.json is
+  // a good one: saved with the page, no release (the owner, 2027-01-01).
+  const face = d.base
+    ? html`<fieldset class="pub-face"><legend>The mod's details</legend>
+        <p class="dim small">Saved to edgemods.json with the page. They show at once, with no new release or version. The version, files, requirements and license change only with a release.</p>
+        <div class="pub-grid">
+          ${field('name', 'Name', d.name, 'As players will see it.', html` maxlength="${LIMITS.name.max}" required`)}
+          <label class="pub-field"><span>Type</span><select name="type" class="sort">${MOD_TYPES.map((t) => html`<option value="${t}"${t === d.type ? html` selected` : ''}>${typeLabel(t)}</option>`)}</select><small>What the mod mainly is.</small></label>
+          ${field('tags', 'Tags', d.tags.join(', '), 'Up to 10 words players search for, separated by commas.', html` maxlength="300"`)}
+        </div>
+        <label class="pub-field wide"><span>Summary</span><input name="summary" value="${d.summary}" maxlength="${LIMITS.summary.max}" required><small>One or two sentences for the card, 10 to 200 characters.</small></label>
+        <label class="pub-check"><input type="checkbox" name="adult" value="1"${d.adult ? html` checked` : ''}> It has adult content (18+)</label>
+        <details class="pub-more"><summary>Links</summary><div class="pub-grid">
+          ${LINK_KEYS.map((k) => field(`link-${k}`, { homepage: 'Homepage', nexus: 'Nexus Mods page', discord: 'Discord', donate: 'Support or donate' }[k], d.links[k] ?? '', 'https only. Optional.', html` maxlength="${LIMITS.url.max}"`))}
+        </div></details>
+      </fieldset>`
+    : html`<p class="dim small">Only the page can be edited here: the edgemods.json on ${d.defaultBranch} has problems. Fix it on GitHub to edit the mod's details here too.</p>`;
+  const card = d.base
+    ? html`<section class="panel pub-sec"><h2>Card picture</h2><div class="pub-card">
+        ${d.card ? html`<img src="/publish/${draft.id}/images/card" alt="The new card picture" width="640" height="320"><p class="dim small">The new card, saved with the page.</p>` : html`<img src="/mods/${modId}/images/${d.base.images && typeof (d.base.images as { card?: unknown }).card === 'string' ? (d.base.images as { card: string }).card : ''}" alt="The card picture now" width="640" height="320">`}
+        <form method="post" action="/publish/${draft.id}/card" enctype="multipart/form-data" class="pub-form" data-card>
+          <label class="pub-field"><span>A new picture</span><input type="file" name="card" accept="image/png,image/jpeg,image/webp" required>
+            <small>PNG, JPEG or WebP, up to 5 MB, 2:1. Saved with the page, no new release.</small></label>
+          <button class="btn" type="submit">Upload</button></form></div></section>`
+    : '';
   return page(ctx, { title: `Edit the page of ${modId}`, noindex: true, scripts: ['/assets/editor.js', '/assets/publish.js'], styles: ['/assets/editor.css', '/assets/editor-dark.css'] }, html`<main class="wrap pub">
     <div class="crumbs"><a href="/mods/${modId}">${modId}</a> / Edit the page</div>
-    ${head('Edit the page', html`The mod <span>page</span>`, `Saved to ${draft.repo} as ${draft.data.pagePath}, on ${draft.data.defaultBranch}, in one commit. The page on EDGEmods changes at once.`)}
+    ${head('Edit the page', html`The mod <span>page</span>`, `Saved to ${draft.repo} on ${d.defaultBranch}, in one commit: ${d.pagePath}${d.base ? ' and the details in edgemods.json' : ''}. The page on EDGEmods changes at once; no release, no new version.`)}
     ${noteBox(undefined, problem)}
+    ${card}
     <section class="panel pub-sec"><form method="post" action="/publish/${draft.id}/edit" class="pub-form">
+      ${face}
       <div class="pub-editor" data-editor data-images="/publish/${draft.id}/images">
         <textarea name="page" rows="22" maxlength="${LIMITS.readmeBytes}" aria-label="The mod page, in markdown">${draft.page}</textarea>
       </div>
-      <p class="dim small">Without JavaScript, write markdown here. Pictures added in the editor are saved under images/edgemods/ with the page.</p>
-      <div class="pub-row"><button class="btn go" type="submit">Save the page</button></div></form>
+      <p class="dim small">Without JavaScript, write markdown here. Pictures added in the editor are saved under images/edgemods/ with the page; pictures there that the page no longer shows are taken away.</p>
+      <div class="pub-row"><button class="btn go" type="submit">Save</button></div></form>
       <form method="post" action="/publish/${draft.id}/discard"><button class="btn" type="submit">Cancel</button></form></section>
   </main>`);
 }

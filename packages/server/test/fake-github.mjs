@@ -166,7 +166,10 @@ export function fakeGitHub() {
       const body = JSON.parse((await read()).toString());
       const base = r.commits.get(body.base_tree.replace(/^tree-/, ''));
       const tree = new Map(base.tree);
-      for (const e of body.tree) tree.set(e.path, g.blobs.get(e.sha));
+      for (const e of body.tree) {
+        if (e.sha === null) tree.delete(e.path);
+        else tree.set(e.path, g.blobs.get(e.sha));
+      }
       const s = sha(`tree:${next++}`);
       g.trees = g.trees ?? new Map();
       g.trees.set(s, tree);

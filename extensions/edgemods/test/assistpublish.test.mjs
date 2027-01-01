@@ -76,6 +76,43 @@ describe('the plain part', () => {
   });
 });
 
+describe('upkeep: a page edit\'s plain part', () => {
+  const VIEW = {
+    id: 'e1', mod: 'neon-signs', repo: 'alice/neon-signs', branch: 'main', pagePath: 'edgemods/page.md', page: '# Neon Signs\n\nSigns taht glow.\n', canEditDetails: true,
+    details: { name: 'Neon Signs', summary: 'Signs that glow.', type: 'visual', tags: ['neon'], links: { nexus: 'https://www.nexusmods.com/cyberpunk2077/mods/1' }, adult: false },
+    card: 'images/edgemods-card.png', newCard: false,
+  };
+  let dir;
+  before(() => { dir = mkdtempSync(join(tmpdir(), 'edgemods-page-')); });
+  after(() => rmSync(dir, { recursive: true, force: true }));
+
+  test("the form's fields: the assistant's details over the mod's own, links kept", () => {
+    const f = core.editFields(VIEW, { mod: 'neon-signs', details: { summary: 'Signs that glow all night.', tags: ['neon', 'city'], links: { discord: 'https://discord.gg/x' } } }, '# New');
+    assert.deepEqual(f, { page: '# New', name: 'Neon Signs', summary: 'Signs that glow all night.', type: 'visual', tags: 'neon, city', adult: '', 'link-nexus': VIEW.details.links.nexus, 'link-discord': 'https://discord.gg/x' });
+    assert.deepEqual(core.editFields({ ...VIEW, canEditDetails: false }, { mod: 'neon-signs', details: { name: 'x' } }, '# New'), { page: '# New' }, 'only the page when the details cannot be edited');
+  });
+
+  test('pictures from this PC go where the page names them by file name', async () => {
+    const shot = join(dir, 'shot.png');
+    writeFileSync(shot, 'png');
+    const got = await core.pictureFiles([shot]);
+    assert.equal(got[0].name, 'shot.png');
+    await assert.rejects(core.pictureFiles([join(dir, 'notes.txt')]), /PNG, JPEG, WebP or GIF/);
+    await assert.rejects(core.pictureFiles(['shot.png']), /whole path/);
+    const page = core.placePictures('![A street](shot.png)\n![same](./shot.png "title")\n![other](else.png)', [{ name: 'shot.png', url: '/publish/e1/images/shot-abc123.png' }]);
+    assert.equal(page, '![A street](/publish/e1/images/shot-abc123.png)\n![same](/publish/e1/images/shot-abc123.png "title")\n![other](else.png)');
+  });
+
+  test('the question says what changes, and that there is no release', () => {
+    const q = core.editQuestion(VIEW, { mod: 'neon-signs', page: '# Neon Signs\n\nSigns that glow.\n', details: { summary: 'Signs that glow all night.', name: 'Neon Signs' } }, []);
+    assert.match(q.title, /update Neon Signs on EDGEmods/);
+    assert.match(q.detail, /The page \(edgemods\/page\.md\)/);
+    assert.match(q.detail, /Summary: "Signs that glow\." becomes "Signs that glow all night\."/);
+    assert.doesNotMatch(q.detail, /Name:/, 'an unchanged detail is not listed');
+    assert.match(q.detail, /No new release and no new version/);
+  });
+});
+
 describe('the publishing tools, through a stand-in broker', () => {
   let dir;
   let env;
@@ -90,6 +127,8 @@ describe('the publishing tools, through a stand-in broker', () => {
       if (action === 'publish/status') return { status: 200, json: { github: 'alice', repos: [{ repo: 'alice/neon-signs', canAdd: true }] } };
       if (action === 'publish/prepare') return { status: 200, json: { prepared: [{ draft: 'd1', repo: 'alice/neon-signs', ready: true, issues: [], manifest: { id: 'neon-signs' } }] } };
       if (action === 'publish/confirm') return { status: 403, json: { error: 'The modder said no in VS Code. Nothing was published.' } };
+      if (action === 'page/read') return { status: 200, json: { mod: body.mod, page: '# Neon Signs', canEditDetails: true, details: { name: 'Neon Signs' } } };
+      if (action === 'page/edit') return { status: 200, json: { mod: body.mod, url: 'https://edgemods.ai/mods/neon-signs' } };
       return { status: 404, json: { error: 'No such action.' } };
     } });
     client = new Client({ name: 'test', version: '1.0.0' });
@@ -114,6 +153,14 @@ describe('the publishing tools, through a stand-in broker', () => {
     const c = await call('mods_publish_confirm', { drafts: ['d1'] });
     assert.equal(c.error, true);
     assert.match(c.text, /said no/);
+  });
+
+  test('upkeep: read the page, then edit it, through VS Code', async () => {
+    assert.match((await call('mods_page_read', { id: 'neon-signs', mod: 'neon-signs' })).text, /"page": "# Neon Signs"/);
+    const r = await call('mods_page_edit', { mod: 'neon-signs', page: '# Neon Signs\n\nFixed.', details: { summary: 'Signs that glow all night.' } });
+    assert.equal(r.error, false);
+    assert.match(r.text, /edgemods\.ai\/mods\/neon-signs/);
+    assert.deepEqual(asked.at(-1), { action: 'page/edit', body: { mod: 'neon-signs', page: '# Neon Signs\n\nFixed.', details: { summary: 'Signs that glow all night.' } } });
   });
 
   test('without VS Code, a plain "open VS Code"', async () => {

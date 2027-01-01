@@ -52,6 +52,10 @@ function fakeGitHub(repos) {
     async tree(fullName, ref) {
       return { files: Object.entries(at(fullName, ref)).map(([path, text]) => ({ path, size: text.length })), truncated: false };
     },
+    /** The default branch's newest commit: a repo's `head`, whose files are under files[head]. */
+    async commitOf(fullName) {
+      return byName.get(fullName)?.head;
+    },
   };
 }
 
@@ -158,6 +162,44 @@ test('a missing card leaves the mod out; a missing gallery image is only noted',
   assert.equal(result.mods, 1);
   assert.match(result.problems.find((p) => p.mod === 'cars').message, /images\/gone.png is missing/);
   assert.match(result.problems.filter((p) => p.mod === 'radio').at(-1).message, /card image is missing/);
+});
+
+test('upkeep shows without a release: the face from the default branch\'s edgemods.json; version, files, requirements and license from the release', async () => {
+  const r = repo({ id: 8, owner: 'kvane', name: 'neon-signs', mod: 'neon-signs', versions: ['1.0.0'] });
+  const released = JSON.parse(r.files['v1.0.0']['edgemods.json']);
+  const upkeep = { ...released, name: 'Neon Signs', summary: 'Signs that glow, spelled right.', tags: ['neon', 'city'], links: { discord: 'https://discord.gg/neon' }, license: 'GPL-3.0-only', version: '9.9.9', adult: true, images: { card: 'images/card-2.png' }, page: 'edgemods/page.md' };
+  r.head = 'c0ffee';
+  r.files.c0ffee = { 'edgemods.json': JSON.stringify(upkeep), 'edgemods/page.md': '# New words\n\n![shot](shot.png)', 'edgemods/shot.png': 'png', 'images/card-2.png': 'png2' };
+  const { result, db } = await build([r], [entry('kvane', 'neon-signs', 8)]);
+  assert.deepEqual(result.problems, []);
+  const mod = db.prepare('SELECT * FROM mods').get();
+  assert.equal(mod.name, 'Neon Signs');
+  assert.equal(mod.summary, 'Signs that glow, spelled right.');
+  assert.deepEqual(JSON.parse(mod.tags), ['neon', 'city']);
+  assert.deepEqual(JSON.parse(mod.links), { discord: 'https://discord.gg/neon' });
+  assert.equal(mod.card, 'images/card-2.png');
+  assert.equal(mod.adult, 1, 'marking it adult takes effect at once');
+  assert.equal(mod.latest, '1.0.0', 'the version is the release\'s, not the commit\'s');
+  assert.equal(mod.license, released.license, 'the license covers the released files');
+  assert.match(mod.page_html, /<h2>New words<\/h2>/);
+  const images = db.prepare('SELECT path, ref FROM images ORDER BY path').all().map((x) => ({ ...x }));
+  assert.deepEqual(images, [{ path: 'edgemods/shot.png', ref: 'c0ffee' }, { path: 'images/card-2.png', ref: 'c0ffee' }]);
+  assert.equal(JSON.parse(db.prepare('SELECT files FROM releases').get().files).length, released.files.length);
+  assert.deepEqual(db.prepare("SELECT id FROM mods_search WHERE mods_search MATCH 'spelled'").all().map((x) => x.id), ['neon-signs']);
+});
+
+test('a default branch edgemods.json with problems is said, and the release\'s face stays', async () => {
+  const r = repo({ id: 9, owner: 'kvane', name: 'broken-head', mod: 'broken-head', versions: ['1.0.0'] });
+  r.head = 'bad1';
+  r.files.bad1 = { 'edgemods.json': '{ not json', 'README.md': '# Hello' };
+  const other = repo({ id: 10, owner: 'kvane', name: 'other-id', mod: 'other-id', versions: ['1.0.0'] });
+  other.head = 'bad2';
+  other.files.bad2 = { 'edgemods.json': JSON.stringify(manifest('someone-else', '1.0.0', 'kvane')), 'README.md': '# Hello' };
+  const { result, db } = await build([r, other], [entry('kvane', 'broken-head', 9), entry('kvane', 'other-id', 10)]);
+  assert.equal(result.mods, 2);
+  assert.match(result.problems.find((p) => p.mod === 'broken-head').message, /on main has problems.*newest release says until it is fixed/);
+  assert.match(result.problems.find((p) => p.mod === 'other-id').message, /is for "someone-else"/);
+  assert.equal(db.prepare("SELECT name FROM mods WHERE id = 'broken-head'").get().name, 'Mod broken-head');
 });
 
 test('the download size counts required files and the first of each choose-one group', () => {

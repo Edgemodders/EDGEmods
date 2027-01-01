@@ -143,6 +143,82 @@ export function publishQuestion(drafts: DraftView[]): { title: string; detail: s
   };
 }
 
+// ---- Upkeep of a published mod: its page and its face, one commit, no release (the owner, 2027-01-01) ----
+
+/** A published mod's page and face, as the site's edit draft has them (GET /api/v1/publish/<draft>/edit). */
+export interface EditView {
+  id: string; mod: string; repo: string; branch: string; pagePath: string; page: string; canEditDetails: boolean;
+  details: { name: string; summary: string; type: string; tags: string[]; links: Record<string, string>; adult: boolean };
+  card: string | null; newCard: boolean;
+}
+
+/** What the assistant changes; anything left out stays as it is. */
+export interface PageEdit {
+  mod: string;
+  page?: string;
+  details?: { name?: string; summary?: string; type?: string; tags?: string[]; links?: Record<string, string>; adult?: boolean };
+  card?: string;
+  pictures?: string[];
+}
+
+const PICTURE_FILE = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
+const nameOf = (p: string) => p.split(/[\\/]/).pop() ?? p;
+
+/** The edit form's fields: the page, and the face's fields (the assistant's over the mod's own) when it may change them. */
+export function editFields(v: EditView, e: PageEdit, page: string): Record<string, string> {
+  const f: Record<string, string> = { page };
+  if (!v.canEditDetails) return f;
+  const d = { ...v.details, ...(e.details ?? {}) };
+  Object.assign(f, { name: d.name, summary: d.summary, type: d.type, tags: (d.tags ?? []).join(', '), adult: d.adult ? '1' : '' });
+  for (const [k, url] of Object.entries({ ...v.details.links, ...(e.details?.links ?? {}) })) if (url) f[`link-${k}`] = url;
+  return f;
+}
+
+/** Pictures from this PC for the page: whole paths to PNG, JPEG, WebP or GIF files that exist. */
+export async function pictureFiles(paths: string[]): Promise<LocalFile[]> {
+  const out: LocalFile[] = [];
+  for (const p of paths) {
+    if (!isAbsolute(p)) throw new Error(`${p}: give the picture's whole path on this PC.`);
+    if (!PICTURE_FILE.has(extname(p).toLowerCase())) throw new Error(`${p}: a picture must be PNG, JPEG, WebP or GIF.`);
+    const s = await stat(p).catch(() => undefined);
+    if (!s?.isFile()) throw new Error(`${p}: no such file.`);
+    out.push({ path: normalize(p), name: nameOf(p), size: s.size, kind: 'file' });
+  }
+  return out;
+}
+
+/** The page with each picture from this PC, named by its file name, pointed at where EDGEmods keeps it. */
+export function placePictures(markdown: string, uploaded: { name: string; url: string }[]): string {
+  let out = markdown;
+  for (const u of uploaded) {
+    const esc = u.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out.replace(new RegExp(`\\]\\((?:\\./)?${esc}(\\s+"[^"]*")?\\)`, 'g'), (_all, title: string | undefined) => `](${u.url}${title ?? ''})`);
+  }
+  return out;
+}
+
+/** The question before an assistant's page edit: what changes, in words. */
+export function editQuestion(v: EditView, e: PageEdit, pictures: LocalFile[]): { title: string; detail: string } {
+  const lines: string[] = [];
+  if (typeof e.page === 'string' && e.page !== v.page) lines.push(`The page (${v.pagePath}): ${v.page.length} characters now, ${e.page.length} after.`);
+  if (e.details && v.canEditDetails) {
+    const was = v.details as Record<string, unknown>;
+    for (const [k, now] of Object.entries(e.details)) {
+      const before = was[k];
+      if (JSON.stringify(before) === JSON.stringify(now)) continue;
+      const show = (x: unknown) => (Array.isArray(x) ? x.join(', ') : typeof x === 'object' && x ? Object.entries(x).map(([a, b]) => `${a}: ${b}`).join(', ') : String(x ?? ''));
+      lines.push(`${k[0].toUpperCase()}${k.slice(1)}: "${show(before)}" becomes "${show(now)}"`);
+    }
+  }
+  if (e.card) lines.push(`A new card picture: ${e.card}`);
+  for (const p of pictures) lines.push(`A picture for the page, from this PC: ${p.path} (${mb(p.size)})`);
+  if (!lines.length) lines.push('Nothing differs from the mod as it is.');
+  return {
+    title: `An assistant asks to update ${v.details.name || v.mod} on EDGEmods, with your sign-in.`,
+    detail: `${lines.join('\n')}\n\nOne commit to ${v.repo} on ${v.branch}${v.canEditDetails ? ', the details in edgemods.json' : ''}; pictures in images/edgemods/ the page no longer shows are taken away. It shows on EDGEmods at once. No new release and no new version.`,
+  };
+}
+
 /** A draft in words for the assistant: whether it is ready, what is wrong, and the edgemods.json Publish would commit. */
 export function draftSummary(d: DraftView): { draft: string; repo: string; mod: string; version: string; ready: boolean; issues: DraftView['issues']; manifest: Record<string, unknown> } {
   return { draft: d.id, repo: d.repo, mod: d.data.id, version: d.data.version, ready: d.ready, issues: d.issues, manifest: d.manifest };

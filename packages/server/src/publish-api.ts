@@ -96,6 +96,40 @@ export function publishApiRoutes(app: Express, d: PublishApiDeps): void {
     });
   }));
 
+  /**
+   * Upkeep of a published mod (the owner, 2027-01-01): its page and its face (name, summary, type, tags, links, adult,
+   * card), in one commit to the default branch, with no release. The same edit draft as the website's Edit the page.
+   */
+  const editJson = (draft: Draft) => {
+    const d = draft.data;
+    const card = (d.base?.images as { card?: unknown } | undefined)?.card;
+    return {
+      id: draft.id, mod: d.editOf, repo: draft.repo, branch: d.defaultBranch, pagePath: d.pagePath, page: draft.page,
+      canEditDetails: Boolean(d.base),
+      details: { name: d.name, summary: d.summary, type: d.type, tags: d.tags, links: d.links, adult: d.adult },
+      card: typeof card === 'string' ? card : null, newCard: Boolean(d.card),
+    };
+  };
+  app.post('/api/v1/publish/edit/start', json, step(async (req, res, user, p) => {
+    const mod = (fields(req).mod ?? '').trim().toLowerCase();
+    if (!mod) throw new PublishError('Name the mod, by its id on EDGEmods.');
+    res.json(editJson(await p.startEdit(user, mod)));
+  }));
+  app.get('/api/v1/publish/:draft/edit', step((req, res, user, p) => {
+    const draft = draftOf(req, user, p);
+    if (!draft.data.editOf) throw new PublishError('This draft is not an edit of a published mod.', 404);
+    res.json(editJson(draft));
+  }));
+  /** Saves the page and, when given, the face's fields: one commit, the mod read again at once. */
+  app.post('/api/v1/publish/:draft/edit', json, step(async (req, res, user, p) => {
+    const draft = draftOf(req, user, p);
+    if (!draft.data.editOf) throw new PublishError('This draft is not an edit of a published mod.', 404);
+    const f = fields(req);
+    if ('name' in f) p.saveFace(draft, f);
+    const mod = await p.saveEdit(user, draft, f.page ?? draft.page);
+    res.json({ mod, url: `${config.publicUrl}/mods/${encodeURIComponent(mod)}` });
+  }));
+
   /** Starts (or finds) the draft for a repository: by its id, or by `owner/name` as the folder's git remote says. */
   app.post('/api/v1/publish/start', json, step(async (req, res, user, p) => {
     const f = fields(req);

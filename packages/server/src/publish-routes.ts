@@ -182,10 +182,13 @@ export function publishRoutes(app: Express, d: PublishRouteDeps): Publishing | u
     send(res, editPage(ctxOf(req), draft, problemOf(req)));
   }));
 
-  const editForm = express.urlencoded({ extended: false, limit: '700kb', parameterLimit: 10 });
+  const editForm = express.urlencoded({ extended: false, limit: '700kb', parameterLimit: 30 });
   app.post('/publish/:draft/edit', editForm, step(async (req, res, user, p) => {
     const draft = p.draft(user, String(req.params.draft));
-    const id = await p.saveEdit(user, draft, fields(req).page ?? '');
+    // The face's fields come with the page when the form has them (a good edgemods.json on the default branch).
+    const f = fields(req);
+    if ('name' in f) p.saveFace(draft, f);
+    const id = await p.saveEdit(user, draft, f.page ?? '');
     res.redirect(303, `/mods/${encodeURIComponent(id)}?edited=1`);
   }));
 

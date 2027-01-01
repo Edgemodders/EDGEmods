@@ -203,6 +203,43 @@ describe('Add a mod', () => {
     assert.match(gh.head('nomad-rae/neon-signs').tree.get('edgemods/page.md').toString(), new RegExp(`\\(\\.\\./images/edgemods/${name}\\)`));
   });
 
+  test('Edit page: the details too (edgemods.json), pictures no longer shown taken away, all in one commit with no release', async () => {
+    const releasesBefore = gh.repos.get('nomad-rae/neon-signs').releases.filter((r) => !r.draft).length;
+    const before = JSON.parse(gh.head('nomad-rae/neon-signs').tree.get('edgemods.json').toString());
+    const unused = [...gh.head('nomad-rae/neon-signs').tree.keys()].find((p) => p.startsWith('images/edgemods/'));
+    assert.ok(unused, 'a picture the last test saved');
+    const edit = (await t.get('/mods/neon-signs/edit', { headers: { cookie: rae.cookie } })).headers.get('location');
+    const form = await page(edit, rae.cookie);
+    assert.match(form, /The mod's details/);
+    assert.match(form, new RegExp(`name="summary" value="${before.summary.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`));
+    const saved = await post(edit, rae.cookie, {
+      page: '# Neon Signs\n\nBrighter now, and spelled right.\n',
+      name: before.name, summary: 'Signs that glow all over Night City.', type: before.type, tags: 'neon, city', 'link-discord': 'https://discord.gg/neon',
+    });
+    assert.equal(saved.headers.get('location'), '/mods/neon-signs?edited=1');
+    const head = gh.head('nomad-rae/neon-signs');
+    assert.equal(head.message, 'Update the mod page and details on EDGEmods');
+    const after = JSON.parse(head.tree.get('edgemods.json').toString());
+    assert.equal(after.summary, 'Signs that glow all over Night City.');
+    assert.deepEqual(after.tags, ['neon', 'city']);
+    assert.deepEqual(after.links, { discord: 'https://discord.gg/neon' });
+    assert.equal(after.version, before.version, 'the version is the release\'s business');
+    assert.deepEqual(after.files, before.files);
+    assert.ok(!head.tree.has(unused), 'the picture the page no longer shows is taken away');
+    assert.equal(gh.repos.get('nomad-rae/neon-signs').releases.filter((r) => !r.draft).length, releasesBefore, 'no release');
+    const shown = await page('/mods/neon-signs', rae.cookie);
+    assert.match(shown, /Signs that glow all over Night City\./, 'the new summary shows at once');
+    assert.match(shown, /spelled right/);
+  });
+
+  test('Edit page: details that are wrong are refused, and nothing is committed', async () => {
+    const commit = gh.repos.get('nomad-rae/neon-signs').branches.get('main');
+    const edit = (await t.get('/mods/neon-signs/edit', { headers: { cookie: rae.cookie } })).headers.get('location');
+    const r = await post(edit, rae.cookie, { page: '# Neon Signs\n', name: 'Neon Signs', summary: 'short', type: 'visual', tags: '' });
+    assert.notEqual(r.headers.get('location'), '/mods/neon-signs?edited=1');
+    assert.equal(gh.repos.get('nomad-rae/neon-signs').branches.get('main'), commit);
+  });
+
   test('the App\'s webhook: signed, a new release starts its check, other repositories are ignored', async () => {
     const hook = (event, payload, secret = 'hook-secret') => {
       const body = JSON.stringify(payload);

@@ -200,6 +200,23 @@ Connecting GitHub stays on the website (its sign-in needs the browser); the exte
 
 Tested: `extensions/edgemods/test/publish.test.mjs` (remotes, `source/raw`, the folder's archives, the client's calls, `mods_publish`'s link) and `test/mcp.test.mjs`; by script on 2026-12-26, the extension's client against the server's real code with the stand-ins (the card, a 300 KB zip and a page picture as multipart from files on disk, Publish's commit and release, a second start refused), and the Publish tab drawn in headless Chrome with that draft (12 checks: the sections, Publish off until ready, the folder's zip offered, the website's field names, a draft's text never HTML). VS Code itself, Publish to GitHub and a real GitHub are [hand test 11](testing.html#11-publish-a-mod-from-vs-code), after the GitHub App (MD13).
 
+## Upkeep without a release (the owner, 2027-01-01; built the same day)
+
+The owner: "A new commit to edit the edgemods.json file should not count as a new release because a modder needs to manage the release of the mod itself and version separate from minor commits to readmes and metadata files … people don't really think that way in their heads." So a release is the modder's own act (a `v<version>` tag with its files), and commits between releases are upkeep that shows at once.
+
+| From the default branch's newest commit (upkeep, no new version) | From each release (changes only when the modder releases) |
+|---|---|
+| The page and its pictures, **name, summary, type, tags, links, credits, card, gallery** (from its `edgemods.json`) | **Version, files, requirements, license, game version** |
+
+| Point | Built |
+|---|---|
+| The indexer | Reads `edgemods.json` at the default branch's newest commit (`packages/indexer/src/build.ts`, the mod's *face*). A good one (valid, the same id, the owner as author) gives the face; one with problems is recorded as a problem and the newest release's face stays. **Adult** counts if the face or the newest release says so, so marking a mod adult takes effect at once |
+| Edit the page | The website's **Edit the page** also edits the name, summary, type, tags, links, adult and the card, when the default branch's `edgemods.json` is good. **Save** makes one commit: the page, its new pictures, `edgemods.json` with only the face changed, a new card, and the pictures in `images/edgemods/` the page no longer shows taken away. The message says "Update the mod page and details on EDGEmods"; no release |
+| For assistants | `mods_page_read` and `mods_page_edit` (through the broker, as publishing): VS Code shows what changes, with **Show the Page**, and commits only after **Save**. Pictures from this PC are put in the page by file name |
+| The extension's API | `POST /api/v1/publish/edit/start`, `GET`/`POST /api/v1/publish/<draft>/edit`; the card and pictures through the draft's existing steps |
+
+Tested: `packages/indexer/test/build.test.mjs` (the face from the head, a broken head said), `packages/server/test/publish.test.mjs` (the details and a removed picture in one commit with no release, wrong details refused), `publish-api.test.mjs`, the extension's `assistpublish.test.mjs`. Hand test 14.
+
 ## Publishing through an assistant (the owner, 2027-01-01; built the same day)
 
 The owner: "the EDGEmods extension MCP server needs to be able to publish mods so that I can point an assistant at my repos and it will publish them to EDGEmods under my sign in and add the metadata json to each repo". So an assistant fills in the website's Add a mod steps for each repository and asks for the Publish. Their yes stays in VS Code, as the project's rule has it: publishing under someone's account needs their clear yes at the time.

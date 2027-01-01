@@ -157,6 +157,29 @@ describe('publishing from VS Code', () => {
     assert.equal((await j(await api('/start', { method: 'POST', body: { repo: '9001' } }))).status, 409, 'on EDGEmods already');
   });
 
+  test('upkeep of the published mod: its page and details in one commit, with no release', async () => {
+    const started = await j(await api('/edit/start', { method: 'POST', body: { mod: 'neon-signs' } }));
+    assert.equal(started.status, 200, JSON.stringify(started.body));
+    assert.equal(started.body.mod, 'neon-signs');
+    assert.equal(started.body.canEditDetails, true);
+    assert.equal(started.body.details.name, 'Neon Signs');
+    assert.match(started.body.page, /A street/);
+    const releases = gh.repos.get('nomad-rae/neon-signs').releases.length;
+    const saved = await j(await api(`/${started.body.id}/edit`, { method: 'POST', body: {
+      page: '# Neon Signs\n\nSpelled right now.\n', name: 'Neon Signs', summary: 'Neon signs glowing all over Night City.', type: started.body.details.type, tags: 'neon',
+    } }));
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    assert.deepEqual(saved.body, { mod: 'neon-signs', url: 'https://edgemods.test/mods/neon-signs' });
+    const head = gh.head('nomad-rae/neon-signs');
+    assert.equal(head.message, 'Update the mod page and details on EDGEmods');
+    assert.equal(JSON.parse(head.tree.get('edgemods.json').toString()).summary, 'Neon signs glowing all over Night City.');
+    assert.equal(JSON.parse(head.tree.get('edgemods.json').toString()).version, '1.0.0');
+    assert.ok(![...head.tree.keys()].some((k) => /^images\/edgemods\/shot-/.test(k)), 'the picture the page no longer shows is taken away');
+    assert.equal(gh.repos.get('nomad-rae/neon-signs').releases.length, releases, 'no release');
+    assert.equal((await api(`/${started.body.id}/edit`)).status, 404, 'the edit draft is gone once saved');
+    assert.equal((await j(await api('/edit/start', { method: 'POST', body: { mod: 'no-such-mod' } }))).status, 404);
+  });
+
   test('Discard: the draft goes, and its draft release on GitHub with it', async () => {
     const d = (await j(await api('/start', { method: 'POST', body: { fullName: 'nomad-rae/scrap-mod' } }))).body;
     await api(`/${d.id}/upload`, { method: 'POST', body: file('file', 'scrap.zip', Buffer.from('PK')) });

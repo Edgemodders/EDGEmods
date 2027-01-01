@@ -72,10 +72,8 @@ export interface AppRelease {
   assets: DraftAsset[];
 }
 
-export interface CommitFile {
-  path: string;
-  bytes: Uint8Array;
-}
+/** A file written in a commit, or taken away (`remove`, for a picture the page no longer shows). */
+export type CommitFile = { path: string; bytes: Uint8Array; remove?: undefined } | { path: string; remove: true; bytes?: undefined };
 
 const toRepo = (r: any, installationId: number): AppRepo => ({
   id: r.id,
@@ -259,6 +257,16 @@ export class RepoClient {
     return new Uint8Array(await res.arrayBuffer());
   }
 
+  /** The files under a folder at a ref (its whole tree read once), such as the page's pictures. */
+  async paths(ref: string, folder: string): Promise<string[]> {
+    const res = await this.app.request('GET', `/repos/${this.fullName}/git/trees/${encodeURIComponent(ref)}?recursive=1`, this.token);
+    if (res.status === 404) return [];
+    if (!res.ok) throw new GitHubAppError(res.status, `GitHub answered ${res.status} for the files of ${ref}`);
+    const body = (await res.json()) as { tree?: { path: string; type: string }[] };
+    const prefix = `${folder.replace(/\/+$/, '')}/`;
+    return (body.tree ?? []).filter((e) => e.type === 'blob' && e.path.startsWith(prefix)).map((e) => e.path);
+  }
+
   /** Every release, drafts included (the installation may see them), newest first. */
   async releases(): Promise<AppRelease[]> {
     const out: AppRelease[] = [];
@@ -338,6 +346,11 @@ export class RepoClient {
     const base = await this.json<any>('GET', `/git/commits/${parent}`);
     const tree = [];
     for (const f of files) {
+      // A null sha takes the file out of the new tree.
+      if (f.remove) {
+        tree.push({ path: f.path, mode: '100644', type: 'blob', sha: null });
+        continue;
+      }
       const blob = await this.json<any>('POST', '/git/blobs', { content: Buffer.from(f.bytes).toString('base64'), encoding: 'base64' });
       tree.push({ path: f.path, mode: '100644', type: 'blob', sha: blob.sha });
     }

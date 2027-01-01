@@ -19,6 +19,8 @@ Every mod on EDGEmods has an `edgemods.json` at the top of its repository. The E
 
 Each release's tag points at a commit whose `edgemods.json` describes that release, so older versions keep their own files, notes and requirements.
 
+**What shows without a release (since 2027-01-01, the owner: upkeep is not a release).** The mod's face (`name`, `summary`, `type`, `tags`, `links`, `credits`, `images`, `page`, and `adult`, which also counts when the newest release says it) comes from the `edgemods.json` on the default branch's newest commit, so a commit that fixes wording or changes the summary, tags, links or card shows at once. `version`, `files`, `requirements`, `license` and `gameVersion` come from each release. A default branch `edgemods.json` with problems is reported, and the newest release's face stays until it is fixed ([the design](design.html#upkeep-without-a-release-the-owner-2027-01-01-built-the-same-day)).
+
 ## Fields
 
 | Field | Required | What it is | Rules |

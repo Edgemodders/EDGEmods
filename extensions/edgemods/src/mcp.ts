@@ -258,4 +258,40 @@ server.registerTool(
   (q) => viaVsCode('publish/confirm', q, 30 * 60_000),
 );
 
+// ---- Upkeep of a published mod: its page and details, one commit, no release (the owner, 2027-01-01) ----
+server.registerTool(
+  'mods_page_read',
+  {
+    title: 'Upkeep: read a mod\'s page and details',
+    description: 'Through the EDGEmods extension in VS Code, with the modder\'s sign-in: one of their published mods as its repository has it now: the page\'s markdown and the details (name, summary, type, tags, links, adult) from edgemods.json on the default branch, and whether the details can be edited. Read it before mods_page_edit. Changes nothing.',
+    inputSchema: { mod: id },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  },
+  (q) => viaVsCode('page/read', q, 120_000),
+);
+
+server.registerTool(
+  'mods_page_edit',
+  {
+    title: 'Upkeep: edit a mod\'s page and details',
+    description: 'Through the EDGEmods extension in VS Code: updates one of the modder\'s published mods without a release or a new version: its page (markdown: fixed wording, pictures added or removed) and its details (name, summary, type, tags, links, adult), plus a new card picture. Pictures from this PC are named by their whole path in `pictures` and put in the page by file name, as ![what it shows](shot.png). VS Code shows the modder what changes and commits nothing unless they say yes; then one commit to the repository\'s default branch, pictures the page no longer shows are taken away, and EDGEmods shows it at once. The version, files, requirements and license change only with a release. Use it only when the modder asked.',
+    inputSchema: {
+      mod: id,
+      page: z.string().max(100_000).optional().describe('The whole new page, in markdown; left out, the page stays as it is'),
+      details: z.object({
+        name: z.string().max(80).optional(),
+        summary: z.string().max(200).optional(),
+        type: z.string().max(40).optional(),
+        tags: z.array(z.string().max(30)).max(10).optional(),
+        links: z.record(z.string(), z.string().max(300)).optional(),
+        adult: z.boolean().optional(),
+      }).optional().describe('Only the details that change; the rest stay'),
+      card: z.string().max(1000).optional().describe('A new card picture on this PC: PNG, JPEG or WebP, 2:1'),
+      pictures: z.array(z.string().max(1000)).max(20).optional().describe('Pictures on this PC for the page, by whole path: PNG, JPEG, WebP or GIF'),
+    },
+    annotations: changes,
+  },
+  (q) => viaVsCode('page/edit', q as unknown as Record<string, unknown>, 30 * 60_000),
+);
+
 void server.connect(new StdioServerTransport());
