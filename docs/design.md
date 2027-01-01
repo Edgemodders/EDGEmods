@@ -200,9 +200,9 @@ Connecting GitHub stays on the website (its sign-in needs the browser); the exte
 
 Tested: `extensions/edgemods/test/publish.test.mjs` (remotes, `source/raw`, the folder's archives, the client's calls, `mods_publish`'s link) and `test/mcp.test.mjs`; by script on 2026-12-26, the extension's client against the server's real code with the stand-ins (the card, a 300 KB zip and a page picture as multipart from files on disk, Publish's commit and release, a second start refused), and the Publish tab drawn in headless Chrome with that draft (12 checks: the sections, Publish off until ready, the folder's zip offered, the website's field names, a draft's text never HTML). VS Code itself, Publish to GitHub and a real GitHub are [hand test 11](testing.html#11-publish-a-mod-from-vs-code), after the GitHub App (MD13).
 
-## Three more ways onto EDGEmods (Proposed, 2027-01-01)
+## Three more ways onto EDGEmods (Decided, 2027-01-01)
 
-Asked by the owner on 2027-01-01: referrals that only point to a mod hosted elsewhere; mods uploaded straight to EDGEmods and kept in S3; and, in the extension, a Project view with **Publish** filling the form from the open REDcode project. Everything here is Proposed until the owner agrees it.
+Asked by the owner on 2027-01-01: referrals that only point to a mod hosted elsewhere; mods uploaded straight to EDGEmods and kept in S3; and, in the extension, a Project view with **Publish** filling the form from the open REDcode project. The owner agreed the proposal the same day ("I agree with your other suggestions"), with referrals changed as below: from GitHub and from Google's results, never from Nexus Mods.
 
 ### 1. Referrals: a mod that lives elsewhere
 
@@ -210,22 +210,23 @@ Asked by the owner on 2027-01-01: referrals that only point to a mod hosted else
 
 **The word is "referral", not "listing" (the owner, 2027-01-01):** EDGEmods acts as a search engine would, pointing visitors to the mod where it is hosted, the way authors are glad to be found on Google. "Listing" means different things to different people (it can sound like hosting or reselling); "referring" is plainly a pointer. The website, the docs, the code and the tools all say **referral** and **referred**.
 
-| Point | Proposed |
+**Where referrals come from (the owner, 2027-01-01):** mods in the open on GitHub, and mods found through Google, with the links, names and descriptions Google gives. **Nexus Mods is never scanned**: that is against its terms.
+
+| Point | Decided |
 |---|---|
-| What a referral holds | Name; a **summary written fresh** (up to 200 characters, never the author's text copied); type and tags; the mod's address on its site (Nexus Mods, GitHub, ModDB, the author's own); the site's name; the author's name, **always as a link to their profile on that site**; the game version it says, when it says one; when it was referred and last checked |
-| What it never holds | Files, pictures copied from the site, the author's description, or anything behind a sign-in there. A referral has no card picture; a plain card says **Referred · on Nexus Mods**. A picture comes only when the author claims the referral and gives one |
-| On the website | Cards and search like other mods, marked **Referred**; the page: the summary, **Get it on <site> ↗** (a plain link, so the author's site gets the visit and the credit), the author's link, "EDGEmods refers you to this mod on <site> (since <date>). Is this your mod?". No Download, no Install, no reviews (reviews need a download through EDGEmods) |
-| EDGEdeck | For a Nexus Mods referral, **Open in EDGEdeck** may pass the Nexus page to EDGEdeck, which downloads through the player's own Nexus account, as today. The file still comes from Nexus, as the author allows |
-| The author's say | **Is this your mod?** lets the author claim it (by a sign-in that proves the site's account: GitHub now; others where the site allows it) and then edit it, publish it properly on EDGEmods, or remove it. A removal request from the author is honoured at once, and the author or the site can be put on a **do-not-refer** list the assistant checks first |
+| Where they come from | **GitHub**: public repositories, read through GitHub's API (name, description, owner, topics, the last push). **Google**: a search result's link, title and description, as Google shows them. An assistant does the searching (its own web search, or GitHub's API); EDGEmods crawls no site itself. **Never Nexus Mods**, including Nexus pages that turn up in Google's results: `nexusmods.com` is refused by the server, so a referral cannot point there by mistake (proposed; the owner may allow Nexus pages found through Google later) |
+| What a referral holds | Name; the description as the source gave it (GitHub's repository description, or Google's description of the page), up to 300 characters, marked with where it came from; type and tags when known; the mod's address; the site's name; the author's name where the source gives one, **always as a link to their profile on that site**; when it was referred and last checked |
+| What it never holds | Files, pictures, the author's full page text, or anything behind a sign-in. A referral has no card picture; a plain card says **Referred · on GitHub**. A picture comes only when the author claims the referral and gives one |
+| On the website | Cards and search like other mods, marked **Referred**; the page: the description with its source ("From GitHub" or "From Google's results"), **Get it on <site> ↗** (a plain link, so the author's site gets the visit and the credit), the author's link, "EDGEmods refers you to this mod on <site> (since <date>). Is this your mod?". No Download, no Install, no reviews (reviews need a download through EDGEmods) |
+| The author's say | **Is this your mod?** lets the author claim it (by a sign-in that proves the site's account: GitHub now; others where the site allows it) and then edit it, publish it properly on EDGEmods, or remove it. A removal request is honoured at once, and the author or the site can be put on a **do-not-refer** list the assistant checks first |
 | Who makes them | Admins, and people an admin allows. An assistant through new tools (`mods_refer_check`: is it referred already, is its author or site on the do-not-refer list; `mods_refer`: make referrals), with a VS Code question naming every referral before any is made, as publishing has |
-| Reading the sites | Only what a site's terms allow: GitHub through its API; other sites by their public pages as any visitor sees them, within their terms and robots rules, or through their own API where the terms permit it. Sites whose terms forbid it are not referred. **The owner's to decide site by site** (Nexus Mods' terms first) |
-| Keeping them true | A referral whose page is gone or moved is marked and hidden after a few failed checks; the hourly index checks a few each run |
+| Keeping them true | A referral whose page is gone or moved is marked and hidden after a few failed checks; the hourly index checks a few each run (GitHub through its API; other pages by a plain request for the address, nothing more) |
 
 ### 2. Hosted mods: uploaded to EDGEmods, kept in S3
 
 A mod with no GitHub repository: the modder uploads its zips to edgemods.ai, which keeps them in S3. Downloads are a short-lived S3 address made on the fly; free accounts go through the rate-limited endpoint, subscribers straight to S3.
 
-| Point | Proposed |
+| Point | Decided |
 |---|---|
 | Where the files are | A private S3 bucket of their own (proposed `edgemods-files`, the owner's AWS account, encrypted, no public access, versioning on), keys `mods/<mod>/<version>/<file>`. The server writes with its own AWS role; nothing else reads it |
 | The mod's record | What a repository's `edgemods.json` says, kept in `site.db` instead (the same fields and checks, `packages/format`), with the page written in the website's editor and its pictures in S3 too. **Upkeep without a release** holds here as well: details and page change at once; a release is a new version with its files |
@@ -238,7 +239,7 @@ A mod with no GitHub repository: the modder uploads its zips to edgemods.ai, whi
 
 ### 3. The extension: a Project view, and publishing the open project
 
-| Point | Proposed |
+| Point | Decided |
 |---|---|
 | The Project view | A view in EDGEmods' side bar, **Project**, showing the REDcode project open now (REDcode's API: `project()`, `onDidChangeProject`): its name and mod name, folder, the last pack (when, size, the archives), whether it is on GitHub, and whether it is on EDGEmods (and as which mod, with its version and Checking files or Live). Buttons: **Pack** (REDcode's `pack()`), **Publish...**, **Open in REDcode**. Without REDcode or a project: says so, with the way to open one |
 | Publish... | Opens the Publish form **filled in from the project**: the mod id and name from the project's mod name, the version one up from the last (its changelog or tags), the summary from the README's first paragraph, the type guessed from the project's files (meshes, materials, scripts), the license from LICENSE, the card from a picture in the project, the packed zip as the required file. Everything stays editable; nothing is sent until the modder presses Publish and says yes |
@@ -246,7 +247,7 @@ A mod with no GitHub repository: the modder uploads its zips to edgemods.ai, whi
 | Packaging for EDGEmods | The release zip is REDcode's packed output laid out as the game folder, and only that. For the repository (the GitHub way): `source/raw` left out (as decided), and also `*.log` files, WolvenKit's and REDcode's own state (`*.cpmodproj.user`, `.redcode/`, `packed/`), OS files (`Thumbs.db`, `.DS_Store`), the extension's own notes; all written into `.gitignore` after showing the modder the list. For a hosted mod, only the zips go; the project never leaves the PC |
 | For assistants | `mods_project`: the open project as the view shows it; and `mods_publish` opening the filled form for it |
 
-### Slices (proposed)
+### Slices
 
 | Slice | What | Its test |
 |---|---|---|
@@ -256,14 +257,14 @@ A mod with no GitHub repository: the modder uploads its zips to edgemods.ai, whi
 | HS1 | Hosted mods: the bucket, presigned uploads, the record in `site.db`, Add a mod's **Host it on EDGEmods**, the release check from S3 | Automated against a stand-in S3; then on the server with the owner's bucket |
 | HS2 | Hosted downloads: presigned redirects and nginx's free speed from S3; the extension's **Host it on EDGEmods** | Automated; a download at each speed once R3f exists |
 
-### Open, for the owner
+### Answered by the owner (2027-01-01)
 
-| Question | Proposed |
+| Question | Answer |
 |---|---|
-| Which sites referrals may point to, and how they are read | GitHub first (its API). Nexus Mods only if its terms allow it, through its API; else not. Each further site by its terms |
+| Which sites referrals may point to, and how they are read | GitHub (its API) and Google's results (link, name, description as given). Never Nexus Mods |
 | Pictures on referrals | None until the author claims it |
-| The bucket, its region, the per-file and per-modder limits | `edgemods-files` beside the server's region; 2 GB a file; the space limit is the owner's |
-| The order | PV1 first (it builds on what exists and needs no decision), then RF1, then HS1 and HS2 with R3f |
+| The bucket, its region, the per-file and per-modder limits | `edgemods-files` beside the server's region; 2 GB a file; the per-modder space limit still to set when HS1 is built |
+| The order | PV1 first, then RF1, then HS1 and HS2 with R3f |
 
 ## Upkeep without a release (the owner, 2027-01-01; built the same day)
 
