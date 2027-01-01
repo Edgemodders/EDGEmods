@@ -42,6 +42,8 @@ export interface AdminData {
   note?: AdminNote;
   /** The signed-in admin's own user id, so their row has no Block button. */
   me: string;
+  /** The GitHub App publishing uses, by its name in its address; undefined when there is none yet (MD13). */
+  githubApp?: string;
   totals: { accounts: number; downloadsThisMonth: number; downloaders: number; likes: number };
   mods: number;
   downloads: DownloadConfig;
@@ -95,6 +97,9 @@ function overview(d: AdminData, open: number): Html {
       ${tile('Blocked', n(d.blocklist.length), 'accounts and repositories')}
       ${tile('Free speed', speed, d.downloads.mode === 'nginx' ? 'through nginx; EDGEMODS_FREE_SPEED' : 'not applied: this server sends downloads to GitHub')}
     </div>
+    ${d.githubApp
+      ? html`<p class="dim">Publishing uses the GitHub App <a href="/admin/github-app">${d.githubApp}</a>.</p>`
+      : html`<p class="panel warn"><span class="label">Publishing is off</span>No GitHub App yet, so Add a mod, the Publish tab and assistants cannot publish. <a href="/admin/github-app">Make the GitHub App</a>, in one step on GitHub.</p>`}
     ${sec('01', 'Spot review', html`<p class="dim">Mods merge by themselves when every check passes. Look over the newest releases here, then mark each reviewed.</p>
       ${d.spot.length
         ? html`<div class="tw"><table><thead><tr><th>Mod</th><th>Owner</th><th>Released</th><th>Contents</th><th></th></tr></thead><tbody>

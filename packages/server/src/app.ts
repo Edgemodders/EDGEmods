@@ -14,6 +14,8 @@ import { Accounts, methodOf, safeReturn, sameOrigin, signedInFrom } from './acco
 import { CONNECTIONS, type Fetch, type Method } from './auth0.js';
 import { fetchFromGitHub, serveDownload } from './downloads.js';
 import { ADMIN_NOTES, ADMIN_TABS, adminPage, type AdminNote, type AdminTab } from './pages/admin.js';
+import { githubAppDone, githubAppPage } from './pages/github-app.js';
+import { convertManifest, manifestFor, newAppUrl, saveApp, savedApp } from './github-app-setup.js';
 import { githubRepo, githubUser } from './github-lookup.js';
 import { REPORT_REASONS, toUser, type ReportReason, type User } from './site-store.js';
 import { HOLD_MS, USERNAME_PROBLEMS, Usernames } from './usernames.js';
@@ -607,6 +609,43 @@ export function createApp(deps: AppDeps): express.Express {
     return undefined;
   };
 
+  // ---- Admin › GitHub App (github-app-setup.ts; MD13): made on GitHub in one step, its keys kept here ----
+  const APP_STATE_COOKIE = 'edgemods_ghapp';
+  const APP_ORG = 'Edgemodders';
+  app.get('/admin/github-app', (req, res) => {
+    const user = adminOf(req, res);
+    if (!user) return;
+    noStore(res);
+    const state = randomBytes(18).toString('base64url');
+    res.append('Set-Cookie', accounts.sealedCookie(APP_STATE_COOKIE, { state }, 60 * 60_000, '/admin/github-app'));
+    // This page's forms post to GitHub: its policy allows that one address for forms.
+    res.set('Content-Security-Policy', CSP.replace(/form-action [^;]*/, (m) => `${m} https://github.com`));
+    const saved = savedApp(config.dataDir);
+    send(res, githubAppPage(ctxOf(req), {
+      live: config.githubApp ? { slug: config.githubApp.slug } : undefined,
+      saved: saved && !config.githubApp ? saved : undefined,
+      problems: config.githubAppProblems,
+    }, { manifest: JSON.stringify(manifestFor(config.publicUrl)), orgUrl: newAppUrl({ org: APP_ORG }, state), userUrl: newAppUrl({}, state), org: APP_ORG, onPc: !config.publicUrl.startsWith('https://') }));
+  });
+  app.get('/admin/github-app/done', async (req, res) => {
+    const user = adminOf(req, res);
+    if (!user) return;
+    noStore(res);
+    const sealed = accounts.openSealed<{ state: string }>(req, APP_STATE_COOKIE);
+    res.append('Set-Cookie', accounts.clearCookie(APP_STATE_COOKIE, '/admin/github-app'));
+    const done = (r: Parameters<typeof githubAppDone>[1], status = 200) => send(res, githubAppDone(ctxOf(req), r), status);
+    if (!sealed || typeof req.query.state !== 'string' || req.query.state !== sealed.state) return done({ ok: false, why: 'This does not follow the Make button on this site (or it is more than an hour old). Nothing was made here: open the GitHub App page and press the button again.' }, 400);
+    if (config.githubApp || savedApp(config.dataDir)) return done({ ok: false, why: 'This site has a GitHub App already, so GitHub\'s new one was not kept. Delete the extra App on GitHub.' }, 409);
+    try {
+      const made = await convertManifest(String(req.query.code ?? ''), deps.githubAppFetch ?? fetch);
+      saveApp(config.dataDir, made);
+      site.log(user.id, 'github-app', `made ${made.slug} (${made.id})${made.owner?.login ? ` under ${made.owner.login}` : ''}; restart to use it`);
+      done({ ok: true, name: made.name, htmlUrl: made.html_url });
+    } catch (err) {
+      done({ ok: false, why: err instanceof Error ? err.message : String(err) }, 502);
+    }
+  });
+
   app.get('/admin', (req, res) => {
     const user = adminOf(req, res);
     if (!user) return;
@@ -620,7 +659,7 @@ export function createApp(deps: AppDeps): express.Express {
     const bursts = reviews.bursts();
     const modIds = new Set([...reports.map((r) => r.modId), ...reviewReports.map((r) => r.mod), ...reviewList.map((r) => r.mod), ...bursts.map((b) => b.mod)]);
     send(res, adminPage(ctxOf(req), {
-      tab, q, note, me: user.id,
+      tab, q, note, me: user.id, githubApp: config.githubApp?.slug,
       totals: site.totals(), mods: catalog.info().mods, downloads: config.downloads,
       spot: catalog.spotReviews(),
       modList: catalog.adminMods(tab === 'mods' ? q : ''),

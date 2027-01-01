@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { edgedbAccess, type EdgedbAccess } from './edgedb.js';
+import { savedApp } from './github-app-setup.js';
 
 export interface Config {
   /** The address to listen on. 127.0.0.1 behind nginx. */
@@ -142,7 +143,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ...authConfig(env),
     admins: (env.EDGEMODS_ADMINS ?? '').split(/[,\s]+/).map((e) => e.trim().toLowerCase()).filter(Boolean),
     downloads: downloadConfig(env),
-    ...githubAppConfig(env),
+    ...githubAppConfig(env, dataDir),
     releaseCheck: releaseCheckMode(env.EDGEMODS_RELEASE_CHECK),
     dispatchToken: env.EDGEMODS_DISPATCH_TOKEN || undefined,
     uploadMax: uploadMax(env.EDGEMODS_UPLOAD_MAX_MB),
@@ -183,8 +184,13 @@ function uploadMax(value: string | undefined): number {
   return Math.floor(mb * 1024 * 1024);
 }
 
-function githubAppConfig(env: NodeJS.ProcessEnv): { githubApp?: GitHubAppConfig; githubAppProblems: string[] } {
-  const get = (name: string): string => (env[name] ?? '').trim();
+function githubAppConfig(env: NodeJS.ProcessEnv, dataDir: string): { githubApp?: GitHubAppConfig; githubAppProblems: string[] } {
+  // The settings, else the App made from the site's admin page (github-app-setup.ts), kept in the data folder.
+  const saved = savedApp(dataDir);
+  const fromSaved: Record<string, string | null | undefined> = saved
+    ? { EDGEMODS_GITHUB_APP_SLUG: saved.slug, EDGEMODS_GITHUB_APP_CLIENT_ID: saved.clientId, EDGEMODS_GITHUB_APP_CLIENT_SECRET: saved.clientSecret, EDGEMODS_GITHUB_APP_PRIVATE_KEY_FILE: saved.keyFile, EDGEMODS_GITHUB_APP_WEBHOOK_SECRET: saved.webhookSecret }
+    : {};
+  const get = (name: string): string => (env[name] ?? '').trim() || (fromSaved[name] ?? '').trim();
   const needed = {
     EDGEMODS_GITHUB_APP_SLUG: get('EDGEMODS_GITHUB_APP_SLUG'),
     EDGEMODS_GITHUB_APP_CLIENT_ID: get('EDGEMODS_GITHUB_APP_CLIENT_ID'),

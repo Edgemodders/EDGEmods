@@ -4,6 +4,19 @@ Add a mod, on the website, works through a GitHub App: a modder installs it on t
 
 It is a different App from the **EDGEmods registry** App (2026-10-17), which merged the old publish pull requests.
 
+## The one-step way (since 2027-01-01)
+
+GitHub's App manifest flow: the site sends GitHub the App's whole setup, you press **Create GitHub App** on GitHub's own page, and GitHub hands the App's keys straight back to the site, which keeps them in its data folder (`github-app.json` and `github-app.pem`, readable by the service only). No key passes through you, a chat or a settings file.
+
+1. Signed in as an admin, open **Admin › GitHub App** (`/admin/github-app`; the Admin overview links it while publishing is off).
+2. **Make it under Edgemodders** (you must be an owner of the organisation on GitHub), or **Make it under my own account**.
+3. On GitHub's page, check the name and press **Create GitHub App**. GitHub sends you back: "GitHub made EDGEmods, and this server keeps its keys."
+4. Restart the site (on the server: the server session, with your yes). Admin › GitHub App then says **On**, and the start line `Add a mod: on, with the GitHub App <name>`.
+
+What the site asks GitHub for (`src/github-app-setup.ts`, `manifestFor`): **Contents: read and write** (and Metadata: read-only), installable by any account, Connect GitHub's callback `<site>/github/callback`, Add a mod as the setup page (redirect on update), and on edgemods.ai the webhook `<site>/api/v1/github/webhook` with the Release and Push events and a secret GitHub makes. The name is **EDGEmods** on edgemods.ai and **EDGEmods Dev** on a PC (no webhook: GitHub cannot reach a PC), so the PC's App and the live one never mix; make each from its own site. Settings in `.env` or `/etc/edgemods.env`, when set, win over the kept App.
+
+The steps below are the same by hand, for when the one-step way cannot be used.
+
 ## 1. Make the App
 
 On GitHub, in the Edgemodders organisation's settings, so the App belongs to Edgemodders: **https://github.com/organizations/Edgemodders/settings/apps/new**

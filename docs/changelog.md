@@ -14,6 +14,7 @@ How to keep it (the convention in every Edgemodders repo, 2026-10-19):
 
 ### New
 
+- Admin › GitHub App: admins make the EDGEmods GitHub App in one step on GitHub (its manifest), and the site keeps its keys itself; the Admin overview says when publishing is off for want of it.
 - Publishing from VS Code: the website's Add a mod steps are open to the EDGEmods extension too, so a modder can publish a mod from VS Code the same way as on the website.
 - EDGEdb, the game-file database, uses your EDGEmods sign-in: on the website at /edgedb/ once it is set up, and from VS Code through the EDGEmods extension. Admins only while it is being built.
 - EDGEdb has its own allow list, so people besides the admins can use it without EDGEmods admin rights.
