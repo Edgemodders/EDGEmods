@@ -141,12 +141,17 @@ export class Publisher {
       );
       if (!c) return undefined;
       if (c === 'Pack') {
+        const before = facts.pack?.at;
         try {
           await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Packing ${project.name}` }, () => redcode.pack());
         } catch (err) {
           throw new Error(`The pack did not work: ${message(err)}`);
         }
         facts = await readProject(project);
+        // REDcode says nothing in the window when there was nothing to pack (EDGEweb's run of test 15, 2027-01-01).
+        if (!facts.pack || facts.pack.at === before) {
+          void vscode.window.showWarningMessage(`Nothing was packed: ${project.name} has no files in source/archive or source/resources yet.${facts.pack ? ' The Publish tab offers the last pack.' : ' The Publish tab has no zip from the pack: add files in REDcode, Pack, then add the zip.'}`);
+        }
       }
     }
     const { fields, from } = quickFill(draft.data, fullName.split('/')[1] ?? fullName, facts);

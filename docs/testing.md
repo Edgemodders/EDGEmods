@@ -482,3 +482,5 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
 12. **Look:** is the Project view enough that you did not need to go back to REDcode to publish? (Yes or no, and what it lacks.)
 
 **Report:** the step that went otherwise, with the EDGEmods output channel's lines (they name the zip and its size).
+
+**Run:** steps 1 to 3 passed by EDGEweb's script on 2027-01-01 on 3c74d7c (a scratch profile with REDcode and a new project, T15Proj: "Looks like: clothing" after the pack, `packed/` joined the left-out list). Step 4 half: REDcode's Project view came up with nothing picked, because `revealInProject` answers false for the `.cpmodproj`; Open in REDcode reveals the project's `source/archive` folder since (then `resources`, then `raw`). The run also found that Pack on a project with nothing to pack said nothing in the window (only REDcode's log did); the view and Publish now say "Nothing was packed" with why. Step 4 to run again; steps 5 to 12 are the owner's.

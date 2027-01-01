@@ -157,10 +157,17 @@ export class ProjectView implements vscode.TreeDataProvider<Line>, vscode.Dispos
   /** Pack: REDcode's own Pack, with its progress. */
   async pack(): Promise<boolean> {
     if (!this.redcode || !this.project()) return false;
+    const name = this.project()!.name;
+    const before = this.facts?.pack?.at;
     try {
-      const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Packing ${this.project()!.name}` }, () => this.redcode!.pack());
+      const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Packing ${name}` }, () => this.redcode!.pack());
       if (r.warnings?.length) void vscode.window.showWarningMessage(`Packed, with ${r.warnings.length === 1 ? 'a warning' : `${r.warnings.length} warnings`}: ${r.warnings.join(' ')}`);
       await this.refresh(false);
+      // REDcode says nothing in the window when there was nothing to pack, only in its log (EDGEweb's run of test 15).
+      if (!this.facts?.pack || this.facts.pack.at === before) {
+        void vscode.window.showWarningMessage(`Nothing was packed: ${name} has no files in source/archive or source/resources yet. Add files in REDcode's Project view, then Pack again.`, 'Open in REDcode').then((c) => (c ? this.openInRedcode() : undefined));
+        return false;
+      }
       return true;
     } catch (err) {
       void vscode.window.showErrorMessage(`The pack did not work: ${err instanceof Error ? err.message : String(err)}`);
@@ -175,9 +182,18 @@ export class ProjectView implements vscode.TreeDataProvider<Line>, vscode.Dispos
     await this.refresh(true);
   }
 
+  /**
+   * REDcode's Project view with the project picked. Its tree holds the project's source folders, not the .cpmodproj
+   * (revealInProject answered false for that file in EDGEweb's run of test 15, 2027-01-01), so the archive folder is
+   * revealed, then the resources and raw folders; else the view is only focused.
+   */
   async openInRedcode(): Promise<void> {
     const p = this.project();
-    if (p && typeof this.redcode?.revealInProject === 'function' && (await this.redcode.revealInProject(p.file).catch(() => false))) return;
+    if (p && typeof this.redcode?.revealInProject === 'function') {
+      for (const target of [p.archive, p.resources, p.raw]) {
+        if (target && (await this.redcode.revealInProject(target).catch(() => false))) return;
+      }
+    }
     await vscode.commands.executeCommand('redcode.project.focus');
   }
 

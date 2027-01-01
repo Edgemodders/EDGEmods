@@ -6,7 +6,7 @@ What changed in each release of the EDGEmods extension for VS Code. The Marketpl
 
 ### New
 
-- A **Project** view under Mods shows the REDcode project you have open: its version, folder, last pack, what the mod looks like, and whether it is on GitHub and EDGEmods, with **Pack**, **Publish the Project...** and **Open in REDcode** at the top. You need not go back to REDcode to publish.
+- A **Project** view under Mods shows the REDcode project you have open: its version, folder, last pack, what the mod looks like, and whether it is on GitHub and EDGEmods, with **Pack**, **Publish the Project...** and **Open in REDcode** at the top. You need not go back to REDcode to publish. Pack says so when there was nothing to pack.
 - Publishing the project REDcode has open fills the Publish form from it (the name, summary from the README, license from LICENSE, version, type and card picture, only where the form has nothing better), offers a Pack when the project changed since the last one, and zips the pack as the release file, laid out as the game folder. Before it goes to GitHub, it lists what stays out of the repository (`source/raw`, Pack's output, logs, WolvenKit's and REDcode's own files) and writes that into `.gitignore` when you say yes.
 - Assistants can read the open project with `mods_project`.
 
