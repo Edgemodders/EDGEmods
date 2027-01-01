@@ -7,7 +7,7 @@
 
 import * as vscode from 'vscode';
 import {
-  ApiError, checkRepos, detailsFields, draftSummary, editFields, editQuestion, filesFields, localFiles, pictureFiles, placePictures, prepareQuestion, PublishClient, publishQuestion,
+  ApiError, checkRepos, describeProject, detailsFields, draftSummary, type ProjectFacts, editFields, editQuestion, filesFields, localFiles, pictureFiles, placePictures, prepareQuestion, PublishClient, publishQuestion,
   requirementsFields, startBroker, type Api, type AssistRepo, type BrokerAnswer, type DraftView, type EditView, type PageEdit,
 } from './core/index.js';
 
@@ -30,8 +30,31 @@ async function signedIn(host: AssistHost): Promise<boolean> {
   return host.signedIn();
 }
 
-export async function startAssistants(context: vscode.ExtensionContext, host: AssistHost): Promise<void> {
+/** The Project view's facts (src/project.ts), for mods_project. */
+export interface ProjectSource {
+  current(): Promise<{ facts?: ProjectFacts; github?: string; modId?: string; redcode: boolean }>;
+}
+
+export async function startAssistants(context: vscode.ExtensionContext, host: AssistHost, projects?: ProjectSource): Promise<void> {
   const client = () => new PublishClient(host.api());
+
+  /** The REDcode project open in this window, as the Project view shows it. Reads only; asks nothing. */
+  async function project(): Promise<BrokerAnswer> {
+    const c = await projects?.current();
+    if (!c?.redcode) return ok({ project: null, why: 'REDcode is not installed or did not start in this VS Code window.' });
+    if (!c.facts) return ok({ project: null, why: 'No project is open in REDcode in this VS Code window.' });
+    const f = c.facts;
+    return ok({
+      project: {
+        name: f.project.name, modName: f.project.modName, folder: f.project.dir, version: f.version ?? null,
+        lastPack: f.pack ? { at: new Date(f.pack.at).toISOString(), files: f.pack.files, bytes: f.pack.bytes, archives: f.pack.archives } : null,
+        looksLike: f.type, license: f.license ?? null, summary: f.readmeSummary ?? null, card: f.card ?? null,
+        github: c.github ?? null, onEdgemods: c.modId ?? null,
+        leftOutWhenPublished: f.leaveOut.map((r) => ({ path: r.line, why: r.why })),
+      },
+      lines: describeProject(f).map((l) => `${l.label}: ${l.value}`),
+    });
+  }
   // Drafts this window prepared for an assistant, so the Publish question names only those.
   const prepared = new Set<string>();
 
@@ -198,6 +221,7 @@ export async function startAssistants(context: vscode.ExtensionContext, host: As
           if (action === 'publish/confirm') return await publish(body);
           if (action === 'page/read') return await readPage(body);
           if (action === 'page/edit') return await editPage(body);
+          if (action === 'project/read') return await project();
           return no(404, 'No such action.');
         } catch (err) {
           return no(err instanceof ApiError ? err.status || 502 : 500, message(err));

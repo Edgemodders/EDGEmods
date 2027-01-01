@@ -77,7 +77,7 @@ describe('the MCP server', () => {
 
   test('offers the tools that only read and the ones that ask VS Code (install, publish), and says how to use them', async () => {
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map((t) => t.name).sort(), ['mods_info', 'mods_install', 'mods_page_edit', 'mods_page_read', 'mods_plan', 'mods_publish', 'mods_publish_confirm', 'mods_publish_prepare', 'mods_publish_status', 'mods_reviews', 'mods_search']);
+    assert.deepEqual(tools.map((t) => t.name).sort(), ['mods_info', 'mods_install', 'mods_page_edit', 'mods_page_read', 'mods_plan', 'mods_project', 'mods_publish', 'mods_publish_confirm', 'mods_publish_prepare', 'mods_publish_status', 'mods_reviews', 'mods_search']);
     // These change nothing by themselves (the person confirms in VS Code), but they are not reads.
     const asks = tools.filter((t) => ['mods_install', 'mods_publish', 'mods_publish_prepare', 'mods_publish_confirm', 'mods_page_edit'].includes(t.name));
     assert.equal(asks.length, 5);

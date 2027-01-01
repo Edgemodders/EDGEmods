@@ -461,3 +461,24 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
 8. **Look:** is it clear on the Edit page which changes wait for a release and which do not? (Yes or no, and what to change.)
 
 **Report:** the step that went otherwise, with the commit's link, and the EDGEmods output channel's lines for steps 5 to 7.
+
+## 15. The Project view, and publishing the open project
+
+**Phase:** PV1 ([the design](design.html#three-more-ways-onto-edgemods-decided-2027-01-01), section 3). **Shows:** EDGEmods' side bar shows the REDcode project open now, packs it, and publishes it with the Publish form filled in from the project, the pack zipped as the release file and the files nobody needs left out of the repository. **The owner's.** **Time:** about 20 minutes.
+
+**Needs:** the EDGEmods extension built from main; REDcode; a small test project of yours that is not on GitHub yet (a new one is fine), with a README and a LICENSE; signed in to EDGEmods, with GitHub connected (test 7 or 11). Publishing it makes a public repository under your GitHub account: stop at step 9 if you do not want that.
+
+1. Without a project open in REDcode, open EDGEmods in the activity bar. **Expect:** a **Project** view under Mods saying no project is open, with **New Project...** and **Open REDcode**.
+2. Open the test project in REDcode. **Expect:** the Project view fills: project, version, folder, last pack (or Not packed yet), what it looks like, On GitHub: Not yet, On EDGEmods: Not yet, and Left out when published (at least `source/raw/`).
+3. Press **Pack** (the package icon) in the view's title. **Expect:** REDcode packs; Last pack shows now, with the files and size, and the archive's name.
+4. Press **Open in REDcode**. **Expect:** REDcode's Project view, with the project picked.
+5. Change a file in the project's `source/archive` (save it again is enough), then press **Publish the Project...** (the cloud icon). **Expect:** the usual sign-in and folder steps, then a question listing what stays out of the repository (`source/raw/`, `packed/`, and any log), each with why.
+6. Press **Leave them out**. **Expect:** `.gitignore` gains those lines under a comment; then VS Code's own Publish to GitHub. Choose a public repository.
+7. Go on through the App step as in test 11. **Expect:** a question that the project has changed since its last pack, with **Pack** and **Use the last pack**. Press **Pack**.
+8. **Expect:** the Publish tab, with a message "Filled in from the project:" naming the fields and where each came from (the summary from the README, the license from LICENSE, the version from the project); in Files, the first line "Zipped from the pack" with `<ModName>-<version>.zip`.
+9. Check the fields. Press **Add** on the zipped pack. **Expect:** it is sent to the draft release; open the zip from the GitHub draft release and see `archive/pc/mod/...` at its top, and nothing from `source`.
+10. Ask an assistant connected to EDGEmods: "What project do I have open?" **Expect:** it calls `mods_project` and names the project, its version, its last pack and what is left out.
+11. Either **Discard** the draft, or **Publish** it as a test mod. **Expect** after a publish: the Project view's On GitHub shows the repository and, after **Refresh**, On EDGEmods shows **As <id>**.
+12. **Look:** is the Project view enough that you did not need to go back to REDcode to publish? (Yes or no, and what it lacks.)
+
+**Report:** the step that went otherwise, with the EDGEmods output channel's lines (they name the zip and its size).

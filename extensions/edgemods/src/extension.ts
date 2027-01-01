@@ -18,6 +18,7 @@ import { Installer } from './install.js';
 import { ModPanels } from './modPanel.js';
 import { Publisher } from './publish.js';
 import { startAssistants } from './assistants.js';
+import { ProjectView } from './project.js';
 
 const PROVIDER = 'edgemods';
 const DEFAULT_SITE = 'https://edgemods.ai';
@@ -51,8 +52,11 @@ export function activate(context: vscode.ExtensionContext): EdgemodsApi {
   });
   const browse = new BrowseView(context.extensionUri, { ...host, openMod: (id) => panels.open(id) }, context.globalState);
   const publisher = new Publisher(context, host);
+  // The Project view (src/project.ts): REDcode's open project, with Pack, Publish... and Open in REDcode.
+  const projectView = new ProjectView({ ...host, publish: (folder) => publisher.publishFolder(folder) });
+  void projectView.start();
   // Publishing through an assistant: the MCP server asks through the broker, the modder says yes here (assistants.ts).
-  void startAssistants(context, host);
+  void startAssistants(context, host, projectView);
   context.subscriptions.push(
     accounts.onDidChangeAccount(() => {
       panels.refreshAll();
@@ -78,6 +82,12 @@ export function activate(context: vscode.ExtensionContext): EdgemodsApi {
     vscode.commands.registerCommand('edgemods.mcpSetup', () => connectAssistant(context, accounts.api.site)),
     // Publishing from VS Code (src/publish.ts): the folder's mod, through the website's Add a mod steps.
     vscode.commands.registerCommand('edgemods.publish', (uri?: unknown) => publisher.publishFolder(uri)),
+    projectView,
+    vscode.window.registerTreeDataProvider(ProjectView.id, projectView),
+    vscode.commands.registerCommand('edgemods.project.pack', () => projectView.pack()),
+    vscode.commands.registerCommand('edgemods.project.publish', () => projectView.publish()),
+    vscode.commands.registerCommand('edgemods.project.openInRedcode', () => projectView.openInRedcode()),
+    vscode.commands.registerCommand('edgemods.project.refresh', () => projectView.refresh(true)),
     log,
     accounts,
     vscode.authentication.registerAuthenticationProvider(PROVIDER, 'EDGEmods', accounts, { supportsMultipleAccounts: false }),

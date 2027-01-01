@@ -129,6 +129,7 @@ describe('the publishing tools, through a stand-in broker', () => {
       if (action === 'publish/confirm') return { status: 403, json: { error: 'The modder said no in VS Code. Nothing was published.' } };
       if (action === 'page/read') return { status: 200, json: { mod: body.mod, page: '# Neon Signs', canEditDetails: true, details: { name: 'Neon Signs' } } };
       if (action === 'page/edit') return { status: 200, json: { mod: body.mod, url: 'https://edgemods.ai/mods/neon-signs' } };
+      if (action === 'project/read') return { status: 200, json: { project: { name: 'Neon_Signs', folder: 'E:\\Mods\\Neon_Signs' }, lines: ['Project: Neon_Signs'] } };
       return { status: 404, json: { error: 'No such action.' } };
     } });
     client = new Client({ name: 'test', version: '1.0.0' });
@@ -161,6 +162,13 @@ describe('the publishing tools, through a stand-in broker', () => {
     assert.equal(r.error, false);
     assert.match(r.text, /edgemods\.ai\/mods\/neon-signs/);
     assert.deepEqual(asked.at(-1), { action: 'page/edit', body: { mod: 'neon-signs', page: '# Neon Signs\n\nFixed.', details: { summary: 'Signs that glow all night.' } } });
+  });
+
+  test('the open REDcode project, read through VS Code', async () => {
+    const r = await call('mods_project', {});
+    assert.equal(r.error, false);
+    assert.match(r.text, /"name": "Neon_Signs"/);
+    assert.deepEqual(asked.at(-1), { action: 'project/read', body: {} });
   });
 
   test('without VS Code, a plain "open VS Code"', async () => {

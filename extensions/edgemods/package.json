@@ -70,11 +70,48 @@
           "id": "edgemods.browse",
           "name": "Mods",
           "icon": "images/activity.svg"
+        },
+        {
+          "id": "edgemods.project",
+          "name": "Project",
+          "icon": "images/activity.svg"
         }
       ]
     },
+    "viewsWelcome": [
+      {
+        "view": "edgemods.project",
+        "contents": "The REDcode project you have open shows here, ready to pack and publish on EDGEmods. REDcode is not installed in this VS Code.\n[Get REDcode](command:workbench.extensions.search?%22edgemodders.redcode-cyberpunk%22)",
+        "when": "!edgemods.redcode"
+      },
+      {
+        "view": "edgemods.project",
+        "contents": "No project is open in REDcode. Open or make one, and it shows here, ready to pack and publish on EDGEmods.\n[New Project...](command:redcode.newProject)\n[Open REDcode](command:redcode.project.focus)",
+        "when": "edgemods.redcode && !edgemods.hasProject"
+      }
+    ],
     "menus": {
       "view/title": [
+        {
+          "command": "edgemods.project.pack",
+          "when": "view == edgemods.project && edgemods.hasProject",
+          "group": "navigation@1"
+        },
+        {
+          "command": "edgemods.project.publish",
+          "when": "view == edgemods.project && edgemods.hasProject",
+          "group": "navigation@2"
+        },
+        {
+          "command": "edgemods.project.openInRedcode",
+          "when": "view == edgemods.project && edgemods.hasProject",
+          "group": "navigation@3"
+        },
+        {
+          "command": "edgemods.project.refresh",
+          "when": "view == edgemods.project && edgemods.hasProject",
+          "group": "navigation@4"
+        },
         {
           "command": "edgemods.findMod",
           "when": "view == edgemods.browse && !edgemods.searchOn",
@@ -136,6 +173,22 @@
         {
           "command": "edgemods.publish",
           "when": "workbenchState != empty"
+        },
+        {
+          "command": "edgemods.project.pack",
+          "when": "edgemods.hasProject"
+        },
+        {
+          "command": "edgemods.project.publish",
+          "when": "edgemods.hasProject"
+        },
+        {
+          "command": "edgemods.project.openInRedcode",
+          "when": "edgemods.hasProject"
+        },
+        {
+          "command": "edgemods.project.refresh",
+          "when": "false"
         }
       ],
       "explorer/context": [
@@ -239,6 +292,30 @@
         "title": "Publish this folder as a mod",
         "category": "EDGEmods",
         "icon": "$(cloud-upload)"
+      },
+      {
+        "command": "edgemods.project.pack",
+        "title": "Pack the Project",
+        "category": "EDGEmods",
+        "icon": "$(package)"
+      },
+      {
+        "command": "edgemods.project.publish",
+        "title": "Publish the Project...",
+        "category": "EDGEmods",
+        "icon": "$(cloud-upload)"
+      },
+      {
+        "command": "edgemods.project.openInRedcode",
+        "title": "Open in REDcode",
+        "category": "EDGEmods",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "edgemods.project.refresh",
+        "title": "Refresh the Project",
+        "category": "EDGEmods",
+        "icon": "$(refresh)"
       }
     ],
     "mcpServerDefinitionProviders": [
@@ -270,6 +347,7 @@
   "dependencies": {
     "@edgemodders/edgemods-format": "*",
     "@modelcontextprotocol/sdk": "1.32.2",
+    "fflate": "0.8.3",
     "zod": "4.6.7"
   },
   "devDependencies": {

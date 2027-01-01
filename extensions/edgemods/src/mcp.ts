@@ -258,6 +258,18 @@ server.registerTool(
   (q) => viaVsCode('publish/confirm', q, 30 * 60_000),
 );
 
+// ---- The open REDcode project, as the Project view shows it (the owner, 2027-01-01) ----
+server.registerTool(
+  'mods_project',
+  {
+    title: 'The open REDcode project',
+    description: 'Through the EDGEmods extension in VS Code: the REDcode project open there, as EDGEmods\' Project view shows it: its name, mod name, folder, version, last pack (when, files, archives), what the mod looks like, its license and summary, whether it is on GitHub and on EDGEmods, and which files stay out of the repository when it is published. To publish it, call mods_publish with its folder: VS Code then packs it if needed, zips the pack and fills the Publish form from the project. Changes nothing.',
+    inputSchema: {},
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+  () => viaVsCode('project/read', {}, 30_000),
+);
+
 // ---- Upkeep of a published mod: its page and details, one commit, no release (the owner, 2027-01-01) ----
 server.registerTool(
   'mods_page_read',

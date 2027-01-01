@@ -8,11 +8,34 @@
 //   4. Publish, after a yes: the site makes one commit, the release, and puts the mod on EDGEmods.
 // Nothing reaches GitHub but the uploaded files until the modder presses Publish and says yes.
 
-import { mkdir, readFile, stat, writeFile, appendFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+// Publishing the open REDcode project (docs/design.md, "Three more ways onto EDGEmods", section 3; the owner,
+// 2027-01-01): when the folder is the project REDcode has open, the same steps also
+//   - show the files that stay out of the repository (core/project.ts, PACKAGING) before it goes to GitHub;
+//   - offer a Pack when the last one is older than the project's files, and zip the packed folder as the release file;
+//   - fill the form from the project (quickFill: only over the draft's weak defaults) and offer its card picture.
+
+import { mkdir, readFile, stat, writeFile, appendFile, rm } from 'node:fs/promises';
+import { dirname, join, normalize } from 'node:path';
 import * as vscode from 'vscode';
-import { ApiError, findArchives, ignoresRaw, PublishClient, publishRemote, type Api, type DraftView, type PublishRepo } from './core/index.js';
+import {
+  ApiError, detailsFields, findArchives, ignoreBlock, packIsStale, PublishClient, publishRemote, quickFill, readProject, rulesFor, zipName, zipPacked,
+  type Api, type DetailsLike, type DraftView, type ProjectFacts, type PublishRepo, type RedcodeProject,
+} from './core/index.js';
+import { redcodeApi } from './project.js';
 import { esc, shell, webviewOptions } from './webview.js';
+
+/** What the open project adds to a draft's tab: the quick-filled fields, its card and the zip of its pack. */
+interface Prefill {
+  fields: Partial<DetailsLike>;
+  from: Record<string, string>;
+  card?: string;
+  zip?: { path: string; name: string; size: number };
+}
+
+const sameDir = (a: string, b: string): boolean => {
+  const n = (p: string) => normalize(p).replace(/[\\/]+$/, '');
+  return process.platform === 'win32' ? n(a).toLowerCase() === n(b).toLowerCase() : n(a) === n(b);
+};
 
 export interface PublishHost {
   api(): Api;
@@ -70,6 +93,9 @@ export class Publisher {
     }
     const folder = given ?? (await this.pickFolder());
     if (!folder) return;
+    const redcode = await redcodeApi();
+    const open = redcode?.project();
+    const project = open && sameDir(open.dir, folder.fsPath) ? open : undefined;
 
     // 1. The folder on GitHub.
     const git = await gitApi();
@@ -97,9 +123,43 @@ export class Publisher {
     }
     if (choice.why) throw new Error(`${fullName} cannot be published: ${choice.why}`);
 
-    // 3. The draft, in its tab.
+    // 3. The draft, in its tab: filled from the project when it is REDcode's open one.
     const draft = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `EDGEmods: reading ${fullName}` }, () => this.client.start(fullName!));
-    this.open(draft, folder.fsPath, repo);
+    const prefill = project && redcode ? await this.fromProject(project, redcode, draft, fullName) : undefined;
+    if (project && redcode && !prefill) return;
+    this.open(draft, folder.fsPath, repo, prefill);
+  }
+
+  /** The project's part: Pack when it is worth it, the zip of the pack, and the form's fields. Undefined: stopped. */
+  private async fromProject(project: RedcodeProject, redcode: { pack(): Promise<unknown> }, draft: DraftView, fullName: string): Promise<Prefill | undefined> {
+    let facts: ProjectFacts = await readProject(project);
+    if (await packIsStale(project, facts.pack)) {
+      const buttons = facts.pack ? ['Pack', 'Use the last pack'] : ['Pack'];
+      const c = await vscode.window.showInformationMessage(
+        facts.pack ? `${project.name} has changed since its last pack. Pack it now, so the release has the newest files?` : `${project.name} is not packed yet. The release file is made from the pack.`,
+        { modal: true }, ...buttons,
+      );
+      if (!c) return undefined;
+      if (c === 'Pack') {
+        try {
+          await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Packing ${project.name}` }, () => redcode.pack());
+        } catch (err) {
+          throw new Error(`The pack did not work: ${message(err)}`);
+        }
+        facts = await readProject(project);
+      }
+    }
+    const { fields, from } = quickFill(draft.data, fullName.split('/')[1] ?? fullName, facts);
+    let zip: Prefill['zip'];
+    if (facts.pack) {
+      const name = zipName(project.modName || project.name, fields.version ?? draft.data.version ?? '1.0.0');
+      const path = join(this.context.globalStorageUri.fsPath, 'publish', draft.id.replace(/[^A-Za-z0-9_-]/g, '_'), 'zips', name);
+      await rm(dirname(path), { recursive: true, force: true });
+      const made = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `EDGEmods: zipping the pack as ${name}` }, () => zipPacked(project.packed, path));
+      zip = { path, name, size: made.bytes };
+      this.host.log(`publish: zipped ${made.files} packed files of ${project.name} as ${name} (${made.bytes} bytes)`);
+    }
+    return { fields, from, card: facts.card ? join(project.dir, ...facts.card.split('/')) : undefined, zip };
   }
 
   private async pickFolder(): Promise<vscode.Uri | undefined> {
@@ -113,20 +173,24 @@ export class Publisher {
     return (await vscode.window.showWorkspaceFolderPick({ placeHolder: 'Which folder is the mod?' }))?.uri;
   }
 
-  /** A folder not on GitHub: source/raw left out (asked), then VS Code's own Publish to GitHub. */
+  /**
+   * A folder not on GitHub: what stays out of the repository is shown and written into .gitignore (source/raw by the
+   * owner's rule, 2026-12-10; Pack's output, logs, tools' own files; only what the folder has), then VS Code's own
+   * Publish to GitHub.
+   */
   private async toGitHub(folder: vscode.Uri): Promise<boolean> {
     const root = folder.fsPath;
     const ignore = join(root, '.gitignore');
-    if (await exists(join(root, 'source', 'raw'))) {
-      const text = await readFile(ignore, 'utf8').catch(() => '');
-      if (!ignoresRaw(text)) {
-        const c = await vscode.window.showInformationMessage(
-          'Leave source/raw out of the repository? It holds the files exported from the game for editing, and can be large. Recommended: leave it out.',
-          { modal: true }, 'Leave it out', 'Include it',
-        );
-        if (!c) return false;
-        if (c === 'Leave it out') await appendFile(ignore, `${text && !text.endsWith('\n') ? '\n' : ''}# Files exported from the game for editing (EDGEmods leaves them out)\nsource/raw/\n`);
-      }
+    const text = await readFile(ignore, 'utf8').catch(() => '');
+    const rules = await rulesFor(root, text);
+    if (rules.length) {
+      const c = await vscode.window.showInformationMessage(
+        'Leave these out of the mod\'s repository? Recommended: players get the mod from the release zip, and nobody else needs these.',
+        { modal: true, detail: rules.map((r) => `${r.line}  ${r.why}`).join('\n') },
+        'Leave them out', 'Include them',
+      );
+      if (!c) return false;
+      if (c === 'Leave them out') await appendFile(ignore, ignoreBlock(text, rules));
     }
     const c = await vscode.window.showInformationMessage(
       `${vscode.workspace.asRelativePath(folder)} is not on GitHub yet. VS Code's own Publish to GitHub puts it there with your GitHub sign-in. Choose a public repository: mods on EDGEmods live in public ones.`,
@@ -181,10 +245,10 @@ export class Publisher {
     }
   }
 
-  private open(draft: DraftView, folder: string, repo: GitRepository | null): void {
+  private open(draft: DraftView, folder: string, repo: GitRepository | null, prefill?: Prefill): void {
     const known = this.panels.get(draft.id);
-    if (known) return known.reveal();
-    const panel = new PublishPanel(this.context, this.host, () => this.client, draft, folder, repo, () => this.panels.delete(draft.id));
+    if (known) return known.reveal(prefill);
+    const panel = new PublishPanel(this.context, this.host, () => this.client, draft, folder, repo, () => this.panels.delete(draft.id), prefill);
     this.panels.set(draft.id, panel);
   }
 }
@@ -195,7 +259,8 @@ class PublishPanel {
   private readonly pageFile: string;
   private readonly subs: vscode.Disposable[] = [];
   /** Archives found in the mod's folder: the only paths the tab may ask to upload by name. */
-  private archives: { path: string; name: string; size: number }[] = [];
+  private archives: { path: string; name: string; size: number; where: string }[] = [];
+  private prefilled = false;
 
   constructor(
     private readonly context: vscode.ExtensionContext,
@@ -205,6 +270,7 @@ class PublishPanel {
     private readonly folder: string,
     private readonly repo: GitRepository | null,
     private readonly gone: () => void,
+    private prefill?: Prefill,
   ) {
     this.pageFile = join(context.globalStorageUri.fsPath, 'publish', draft.id.replace(/[^A-Za-z0-9_-]/g, '_'), 'page.md');
     this.panel = vscode.window.createWebviewPanel(Publisher.viewType, `Publish ${draft.data.name || draft.repo}`, vscode.ViewColumn.Active, webviewOptions(context.extensionUri));
@@ -227,8 +293,43 @@ class PublishPanel {
     });
   }
 
-  reveal(): void {
+  /** Brings the tab forward; a new prefill (Publish... again from the project) is applied as on opening. */
+  reveal(prefill?: Prefill): void {
     this.panel.reveal();
+    if (prefill) {
+      this.prefill = prefill;
+      void this.applyPrefill();
+    }
+  }
+
+  /**
+   * The project's fields, once: saved as the details section (the site checks them as it does the form's), its card
+   * when the draft has none, then a word on what was filled from where. The zip stays in the tab's list for the modder
+   * to add with one click: nothing goes to GitHub unasked.
+   */
+  private async applyPrefill(): Promise<void> {
+    const p = this.prefill;
+    if (!p) return;
+    this.prefill = { ...p, fields: {}, from: {}, card: undefined };
+    const filled = Object.keys(p.fields);
+    if (filled.length) await this.step('Filling in from the project', () => this.client().save(this.draft.id, 'details', detailsFields(this.draft.data, p.fields)));
+    let card = false;
+    if (p.card && !this.draft.data.card) {
+      try {
+        this.draft = await this.client().card(this.draft.id, p.card);
+        card = true;
+        await this.send();
+      } catch (err) {
+        this.host.log(`publish ${this.draft.repo}: the project's picture ${p.card} was not taken as the card: ${message(err)}`);
+      }
+    }
+    const words = filled.map((k) => `${k === 'authorName' ? 'author' : k} (from ${p.from[k]})`);
+    if (card) words.push('the card picture');
+    if (words.length || p.zip) {
+      void vscode.window.showInformationMessage(
+        `Filled in from the project: ${words.length ? words.join(', ') : 'nothing new'}.${p.zip ? ` The pack is zipped as ${p.zip.name}: add it in the Files section.` : ''} Check everything before you publish.`,
+      );
+    }
   }
 
   private post(m: Record<string, unknown>): void {
@@ -242,8 +343,10 @@ class PublishPanel {
     } catch {
       // The repository's releases could not be read just now: the tab offers the folder's files only.
     }
-    this.archives = await findArchives(this.folder);
-    this.post({ type: 'draft', draft: this.draft, archives: this.archives.map(({ name, size, path }) => ({ name, size, where: vscode.workspace.asRelativePath(path) })), releaseFiles });
+    const zip = this.prefill?.zip;
+    const found = (await findArchives(this.folder)).map(({ path, name, size }) => ({ path, name, size, where: vscode.workspace.asRelativePath(path) }));
+    this.archives = [...(zip ? [{ ...zip, where: 'Zipped from the pack' }] : []), ...found.filter((a) => a.path !== zip?.path)];
+    this.post({ type: 'draft', draft: this.draft, archives: this.archives.map(({ name, size, where }) => ({ name, size, where })), releaseFiles });
   }
 
   /** One step: busy line, the site's call, the draft drawn again; the site's words when it says no. */
@@ -268,7 +371,12 @@ class PublishPanel {
     const fields = (): Record<string, string> => Object.fromEntries(Object.entries((msg.fields as Record<string, unknown>) ?? {}).filter(([, v]) => typeof v === 'string').map(([k, v]) => [k.slice(0, 40), (v as string).slice(0, 2000)]));
     switch (msg.type) {
       case 'ready':
-        return this.send();
+        await this.send();
+        if (!this.prefilled) {
+          this.prefilled = true;
+          await this.applyPrefill();
+        }
+        return;
       case 'details':
       case 'requirements':
       case 'files':
@@ -279,7 +387,7 @@ class PublishPanel {
         return;
       }
       case 'addArchive': {
-        const found = this.archives.find((a) => a.name === msg.name && vscode.workspace.asRelativePath(a.path) === msg.where);
+        const found = this.archives.find((a) => a.name === msg.name && a.where === msg.where);
         if (found) await this.upload(found.path);
         return;
       }

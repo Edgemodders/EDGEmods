@@ -229,11 +229,36 @@ Asked by the owner on 2027-01-01: referrals that only point to a mod hosted else
 | Point | Proposed |
 |---|---|
 | What it is | Below the website's own results, a **From the web** row of cards built for that search: the result's title, its description as the search engine gave it, the site's name. A click goes straight to the author's page; nothing is stored, there is no page on EDGEmods, no score and no Install |
-| How results are got | Only through a paid search API: scraping Google's result pages is against Google's terms. Google's own Programmable Search (its availability to new customers is **unverified**; check before choosing), or another provider's web search API. The key lives on the server, as other secrets do |
+| How results are got | Only through a paid search API: scraping Google's result pages is against Google's terms, and Google's and Bing's own web search APIs are closed (below). The key lives on the server, as other secrets do |
 | Filters | The query is narrowed to Cyberpunk 2077 mods; `nexusmods.com` and the do-not-refer list are taken out as the cards are built; adult results follow the visitor's setting where the provider offers safe search |
-| Cost and speed | Each search costs money (a few dollars per thousand at typical prices, **unverified**) and adds a little delay, so the row loads after the page, and the same query is cached for a day. Signed-in visitors only, or a daily cap, to keep the bill known |
+| Cost and speed | Each search costs money ($1 to $8 per thousand, below) and adds a little delay, so the row loads after the page, and the same query is cached for an hour (the providers' terms, below). Signed-in visitors only, or a daily cap, to keep the bill known |
 | How it meets stored referrals | A card can be turned into a stored referral by an admin or an assistant with one click, which then gets a page like any referral |
 | For the owner | Whether to build it; which search API; the daily cap |
+
+**Stored referrals wait on this (the owner, 2027-01-01):** "If the AI category search ends up working well then we might not need the mod referral registration." RF1 and RF2 wait until From the web can be tried; they may be dropped.
+
+**Category searches by meaning (the owner, 2027-01-01):** the AI search services are worth paying for if a browse filter can become a plain-words query ("Clothing" becomes "Cyberpunk 2077 clothing mods") that the service narrows on its side. The site's type filter maps to such a query, one per type, with the visitor's words added.
+
+**The search APIs (checked 2027-01-01 from the providers' own pages; quality untested, prices as listed that day):**
+
+| Service | Open to new customers | Per 1,000 searches | Showing results on our site | Keeping results | Leaving out nexusmods.com | Narrowing by meaning |
+|---|---|---|---|---|---|---|
+| Google Custom Search JSON API | No: closed, ends 2027-01-01 | | | | | |
+| Bing Web Search | No: retired 2025-08-11 | | | | | |
+| Vertex AI Search (Google) | Yes | $4 (website search needs Enterprise); 10,000 free a month | Unverified | Unverified | Searches only a list of up to 50 sites, not the web | Yes, within its list |
+| Exa | Yes | $4 to $7; $10 free a month | Unverified: the terms are a PDF not yet read | Unverified | Yes, exclude list | **Best**: neural search, a query that describes the page wanted |
+| Perplexity Search | Yes | $1 to $5 | Allowed in our own app (its terms) | Not addressed | Yes, up to 200 allow or deny entries | Good: plain-words queries |
+| You.com Search | Yes | $5 | Unverified | Unverified | Yes, up to 5,000 excluded | Good: plain-words queries |
+| Tavily | Yes | $5 to $8; 1,000 free a month | Terms silent; use in our apps allowed | Not addressed | Yes, up to 150 excluded | Good: built for questions |
+| Brave Search API | Yes | $5; $5 free a month | Allowed; attribution optional | Only for the moment it is used | `site:` and `-word` in the query | No: keywords only |
+| Mojeek | Yes | £2 to £3 | Allowed, no attribution | 1 hour (Startup), any time (Business) | Operators | No: keywords only |
+
+Left out: **Kagi** (its search is said to use scraped Google results through third parties, the terms problem we avoid, unless Kagi says in writing its API serves its own index) and services that resell Google's or Bing's results.
+
+What follows from it:
+- **The pick, proposed:** Exa for the category rows (true meaning-based search, exclude list, an adult filter), once its terms are read for showing and keeping results; Perplexity Search as the plain search or the fallback (its terms allow showing results in our own app; it has no adult filter, so the site filters). Brave is the fallback if both fail on terms.
+- **Cache for an hour, not a day,** until a provider's terms allow longer: Brave allows only use of the moment, Mojeek's Startup plan one hour.
+- **Leave out Nexus twice:** in the call, and again on the server, since some services loosen a filter when nothing matches.
 
 ### 2. Hosted mods: uploaded to EDGEmods, kept in S3
 
@@ -270,6 +295,13 @@ A mod with no GitHub repository: the modder uploads its zips to edgemods.ai, whi
 | HS1 | Hosted mods: the bucket, presigned uploads, the record in `site.db`, Add a mod's **Host it on EDGEmods**, the release check from S3 | Automated against a stand-in S3; then on the server with the owner's bucket |
 | HS2 | Hosted downloads: presigned redirects and nginx's free speed from S3; the extension's **Host it on EDGEmods** | Automated; a download at each speed once R3f exists |
 
+**PV1 built 2027-01-01** (the owner: "Yes"):
+- **The view:** `extensions/edgemods/src/project.ts`, **Project** under Mods in EDGEmods' side bar, a tree of lines: project, mod name, version, folder (reveals it), last pack, archives, what it looks like, on GitHub, on EDGEmods (asked only when signed in; Refresh asks again), and what is left out when published. Buttons: Pack, Publish the Project..., Open in REDcode, Refresh. Without REDcode or a project, a welcome text with Get REDcode, or New Project... and Open REDcode. REDcode only through its API (`project()`, `onDidChangeProject`, `pack()`, `revealInProject`), no dependency on it.
+- **The reading:** `src/core/project.ts` (no VS Code): the `.cpmodproj` (version, author, description), README's first paragraph, LICENSE as an SPDX id, CHANGELOG.md's newest release, `edgemods.json` if there, the packed folder, a picture named card, cover, banner, thumbnail or preview, and the type guessed from the files.
+- **Publishing it:** EDGEmods: Publish the Project... runs the same steps as Publish this folder as a mod; any publish of the folder REDcode has open gets the project's part, so the command, the link from `mods_publish` and the view agree. Before the folder goes to GitHub, the list of what stays out (`PACKAGING`: `source/raw/`, `packed/`, `*.log`, `*.cpmodproj.user`, `.redcode/`, `.wolvenkit/`, `Thumbs.db`, `Desktop.ini`, `.DS_Store`; only what the folder has) is shown and written into `.gitignore` on the modder's yes. A pack older than the project's files is offered a Pack; the pack is zipped (fflate 0.8.3; archives stored, text deflated) into the extension's storage as `<ModName>-<version>.zip`, laid out as the game folder, and heads the Publish tab's file list as "Zipped from the pack", added with one click. The form is filled from the project only over the draft's weak values (empty, the name guessed from the repository, type `other`, a lower version); the card picture is sent when the draft has none; a message says what was filled from where.
+- **For assistants:** `mods_project` (the broker's `project/read`), read-only.
+- **Tested:** `test/project.test.mjs` (15), `mods_project` through the stand-in broker; a real project (EDGEhack_Test1) read and its pack zipped by script. The owner's hand test is `docs/testing.md` test 15.
+
 ### Answered by the owner (2027-01-01)
 
 | Question | Answer |
@@ -277,7 +309,7 @@ A mod with no GitHub repository: the modder uploads its zips to edgemods.ai, whi
 | Which sites referrals may point to, and how they are read | GitHub (its API) and Google's results (link, name, description as given). Never Nexus Mods |
 | Pictures on referrals | None until the author claims it |
 | The bucket, its region, the per-file and per-modder limits | `edgemods-files` beside the server's region; 2 GB a file; the per-modder space limit still to set when HS1 is built |
-| The order | PV1 first, then RF1, then HS1 and HS2 with R3f |
+| The order | PV1 first, then RF1 (now waiting on From the web), then HS1 and HS2 with R3f |
 
 ## Upkeep without a release (the owner, 2027-01-01; built the same day)
 

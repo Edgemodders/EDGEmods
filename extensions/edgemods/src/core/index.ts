@@ -17,5 +17,9 @@ export { bytes, htmlText, installPlan, INSTRUCTIONS, modInfo, modReviews, reques
 export { EDITOR_SCHEMES, Session, SIGN_IN_WAIT_MS, type Account, type SecretStore } from './session.js';
 export { askBroker, BrokerError, brokerFile, startBroker, type BrokerAnswer, type BrokerHandler, type BrokerInfo } from './broker.js';
 export { checkRepos, detailsFields, draftSummary, editFields, editQuestion, filesFields, localFiles, pictureFiles, placePictures, prepareQuestion, publishQuestion, requirementsFields, type AssistDetails, type AssistFile, type AssistRepo, type EditView, type LocalFile, type PageEdit } from './assistpublish.js';
+export {
+  describeProject, findCard, guessType, ignoreBlock, licenseOf, listFiles, missingRules, modIdFrom, modNameFrom, packInfo, packIsStale, PACKAGING, quickFill, readProject,
+  readProjectFile, repoDefaults, rulesFor, summaryFromReadme, zipName, zipPacked, type DetailsLike, type PackagingRule, type PackInfo, type ProjectFacts, type RedcodeProject,
+} from './project.js';
 export { USERNAME_PATTERN, USERNAME_RULE } from './usernames.js';
 export { emptySearch, filterKeeps, filterWords, headerMarks, likedKeeps, searchOn, TYPE_WORDS, type SearchState } from './viewstate.js';
