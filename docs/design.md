@@ -200,6 +200,69 @@ Connecting GitHub stays on the website (its sign-in needs the browser); the exte
 
 Tested: `extensions/edgemods/test/publish.test.mjs` (remotes, `source/raw`, the folder's archives, the client's calls, `mods_publish`'s link) and `test/mcp.test.mjs`; by script on 2026-12-26, the extension's client against the server's real code with the stand-ins (the card, a 300 KB zip and a page picture as multipart from files on disk, Publish's commit and release, a second start refused), and the Publish tab drawn in headless Chrome with that draft (12 checks: the sections, Publish off until ready, the folder's zip offered, the website's field names, a draft's text never HTML). VS Code itself, Publish to GitHub and a real GitHub are [hand test 11](testing.html#11-publish-a-mod-from-vs-code), after the GitHub App (MD13).
 
+## Three more ways onto EDGEmods (Proposed, 2027-01-01)
+
+Asked by the owner on 2027-01-01: listings that only point to a mod hosted elsewhere; mods uploaded straight to EDGEmods and kept in S3; and, in the extension, a Project view with **Publish** filling the form from the open REDcode project. Everything here is Proposed until the owner agrees it.
+
+### 1. Listings: a mod that lives elsewhere
+
+"A mod record that links back to where the mod is hosted elsewhere … much like Google's index": a short summary, then a click through to the author's own page, to bring those authors traffic. An assistant makes them. EDGEmods hosts no files for them, and copies nothing it has no right to.
+
+| Point | Proposed |
+|---|---|
+| What a listing holds | Name; a **summary written fresh** (up to 200 characters, never the author's text copied); type and tags; the mod's address on its site (Nexus Mods, GitHub, ModDB, the author's own); the site's name; the author's name, **always as a link to their profile on that site**; the game version it says, when it says one; when it was listed and last checked |
+| What it never holds | Files, pictures copied from the site, the author's description, or anything behind a sign-in there. A listing has no card picture; a plain card says **Listed · on Nexus Mods**. A picture comes only when the author claims the listing and gives one |
+| On the website | Cards and search like other mods, marked **Listed**; the page: the summary, **Get it on <site> ↗** (a plain link, so the author's site gets the visit and the credit), the author's link, "Listed by EDGEmods from <site> on <date>. Is this your mod?". No Download, no Install, no reviews (reviews need a download through EDGEmods) |
+| EDGEdeck | For a Nexus Mods listing, **Open in EDGEdeck** may pass the Nexus page to EDGEdeck, which downloads through the player's own Nexus account, as today. The file still comes from Nexus, as the author allows |
+| The author's say | **Is this your mod?** lets the author claim it (by a sign-in that proves the site's account: GitHub now; others where the site allows it) and then edit it, publish it properly on EDGEmods, or remove it. A removal request from the author is honoured at once, and the author or the site can be put on a **do-not-list** list the assistant checks first |
+| Who makes them | Admins, and people an admin allows. An assistant through new tools (`mods_list_check`: is it listed already, is its author or site on the do-not-list; `mods_list`: make listings), with a VS Code question naming every listing before any is made, as publishing has |
+| Reading the sites | Only what a site's terms allow: GitHub through its API; other sites by their public pages as any visitor sees them, within their terms and robots rules, or through their own API where the terms permit listing. Sites whose terms forbid it are not listed. **The owner's to decide site by site** (Nexus Mods' terms first) |
+| Keeping them true | A listing whose page is gone or moved is marked and hidden after a few failed checks; the hourly index checks a few each run |
+
+### 2. Hosted mods: uploaded to EDGEmods, kept in S3
+
+A mod with no GitHub repository: the modder uploads its zips to edgemods.ai, which keeps them in S3. Downloads are a short-lived S3 address made on the fly; free accounts go through the rate-limited endpoint, subscribers straight to S3.
+
+| Point | Proposed |
+|---|---|
+| Where the files are | A private S3 bucket of their own (proposed `edgemods-files`, the owner's AWS account, encrypted, no public access, versioning on), keys `mods/<mod>/<version>/<file>`. The server writes with its own AWS role; nothing else reads it |
+| The mod's record | What a repository's `edgemods.json` says, kept in `site.db` instead (the same fields and checks, `packages/format`), with the page written in the website's editor and its pictures in S3 too. **Upkeep without a release** holds here as well: details and page change at once; a release is a new version with its files |
+| Publishing | The same Add a mod steps with a **Host it on EDGEmods** choice instead of a repository: details, card, page, then the zips, uploaded straight to S3 from the browser or the extension through a presigned upload (so large files never pass through the server), then Publish |
+| The release check | The same checks and ClamAV scan on GitHub's runner, which gets a presigned download address for each file (valid for the run only). A hosted mod shows "Checking files" until it passes, as others do |
+| Downloads | `/download/<mod>/<version>/<file>` as today, counted the same. **Subscribers**: a redirect to a presigned S3 address valid for a few minutes, the file name set, so the browser just downloads. **Free**: nginx streams it from S3 at the free speed (`X-Accel-Redirect` to an internal location with `limit_rate`, as GitHub downloads go now). Until the subscription exists (R3f), everyone gets the free speed |
+| What stays free | As decided: every hosted mod downloads and installs for free; the subscription buys speed only (CD Projekt RED's guidelines) |
+| Limits and costs | A per-file size limit (proposed 2 GB, as GitHub's) and a per-modder space limit, the owner's to set; S3 charges for storage and, more, for downloads out: **the owner's cost to weigh** (CloudFront in front is possible later) |
+| Rights | The uploader confirms the files are theirs to share; the terms page says how a takedown is asked; an admin can pull a hosted file at once |
+
+### 3. The extension: a Project view, and publishing the open project
+
+| Point | Proposed |
+|---|---|
+| The Project view | A view in EDGEmods' side bar, **Project**, showing the REDcode project open now (REDcode's API: `project()`, `onDidChangeProject`): its name and mod name, folder, the last pack (when, size, the archives), whether it is on GitHub, and whether it is on EDGEmods (and as which mod, with its version and Checking files or Live). Buttons: **Pack** (REDcode's `pack()`), **Publish...**, **Open in REDcode**. Without REDcode or a project: says so, with the way to open one |
+| Publish... | Opens the Publish form **filled in from the project**: the mod id and name from the project's mod name, the version one up from the last (its changelog or tags), the summary from the README's first paragraph, the type guessed from the project's files (meshes, materials, scripts), the license from LICENSE, the card from a picture in the project, the packed zip as the required file. Everything stays editable; nothing is sent until the modder presses Publish and says yes |
+| Where it goes | The modder picks **Publish through GitHub** (as today: the folder to GitHub, then the Add a mod steps) or **Host it on EDGEmods** (section 2, once built) |
+| Packaging for EDGEmods | The release zip is REDcode's packed output laid out as the game folder, and only that. For the repository (the GitHub way): `source/raw` left out (as decided), and also `*.log` files, WolvenKit's and REDcode's own state (`*.cpmodproj.user`, `.redcode/`, `packed/`), OS files (`Thumbs.db`, `.DS_Store`), the extension's own notes; all written into `.gitignore` after showing the modder the list. For a hosted mod, only the zips go; the project never leaves the PC |
+| For assistants | `mods_project`: the open project as the view shows it; and `mods_publish` opening the filled form for it |
+
+### Slices (proposed)
+
+| Slice | What | Its test |
+|---|---|---|
+| PV1 | The Project view and Publish... filled from the project, through GitHub, with the packaging rules | Automated with stand-ins for REDcode; the owner's hand test on a real project |
+| LS1 | Listings: the record, the website's cards and page, the admin's and the assistant's tools, the do-not-list, **Is this your mod?** with removal | Automated; the owner lists a few mods by hand, then through an assistant |
+| LS2 | Claiming by the author, and the periodic checks | Automated; a real claim |
+| HS1 | Hosted mods: the bucket, presigned uploads, the record in `site.db`, Add a mod's **Host it on EDGEmods**, the release check from S3 | Automated against a stand-in S3; then on the server with the owner's bucket |
+| HS2 | Hosted downloads: presigned redirects and nginx's free speed from S3; the extension's **Host it on EDGEmods** | Automated; a download at each speed once R3f exists |
+
+### Open, for the owner
+
+| Question | Proposed |
+|---|---|
+| Which sites listings may come from, and how they are read | GitHub first (its API). Nexus Mods only if its terms allow listing, through its API; else not. Each further site by its terms |
+| Pictures on listings | None until the author claims it |
+| The bucket, its region, the per-file and per-modder limits | `edgemods-files` beside the server's region; 2 GB a file; the space limit is the owner's |
+| The order | PV1 first (it builds on what exists and needs no decision), then LS1, then HS1 and HS2 with R3f |
+
 ## Upkeep without a release (the owner, 2027-01-01; built the same day)
 
 The owner: "A new commit to edit the edgemods.json file should not count as a new release because a modder needs to manage the release of the mod itself and version separate from minor commits to readmes and metadata files … people don't really think that way in their heads." So a release is the modder's own act (a `v<version>` tag with its files), and commits between releases are upkeep that shows at once.
