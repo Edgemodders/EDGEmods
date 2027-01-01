@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { start } from './helpers.mjs';
+import { edgekitLink } from '../dist/config.js';
 
 function standInBuild() {
   const dir = mkdtempSync(join(tmpdir(), 'edgemods-editor-'));
@@ -29,6 +30,37 @@ const getAs = (base, host, path) => new Promise((resolve, reject) => {
     let body = '';
     res.on('data', (d) => { body += d; }).on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
   }).on('error', reject).end();
+});
+
+describe('the Editor as EDGEkit\'s front door (S3)', () => {
+  test('three ways in; without EDGEMODS_EDGEKIT_LINK, Open my EDGEkit says it is coming and links nowhere', async () => {
+    const s = await start();
+    try {
+      const text = await s.text('/editor');
+      for (const way of ['The browser editor', 'Open my EDGEkit', 'My PCs']) assert.match(text, new RegExp(`<h2>${way}</h2>`));
+      assert.match(text, /Coming with EDGEkit Remote/);
+      assert.doesNotMatch(text, /edgekit-remote:/);
+      assert.doesNotMatch(text, /localhost|127\.0\.0\.1/, 'the page never asks this PC');
+      assert.match(text, /<a class="btn sm" href="https:\/\/github\.com\/Edgemodders\/EDGEkit\/releases\/latest">Get EDGEkit<\/a>/);
+    } finally { s.close(); }
+  });
+
+  test('with the link, Open my EDGEkit follows it, with Get EDGEkit beside it', async () => {
+    const s = await start({ edgekitLink: 'edgekit-remote://open' });
+    try {
+      const text = await s.text('/editor');
+      assert.match(text, /<a class="btn go" href="edgekit-remote:\/\/open">Open my EDGEkit<\/a><a class="btn sm" href="https:\/\/github\.com\/Edgemodders\/EDGEkit\/releases\/latest">Get EDGEkit<\/a>/);
+      assert.doesNotMatch(text, /Coming with EDGEkit Remote/);
+    } finally { s.close(); }
+  });
+
+  test('EDGEMODS_EDGEKIT_LINK takes only a program\'s own link', () => {
+    assert.equal(edgekitLink(' edgekit-remote://open '), 'edgekit-remote://open');
+    assert.equal(edgekitLink(''), undefined);
+    for (const bad of ['https://example.com/', 'javascript://alert(1)', 'edgekit-remote://open?x=1', 'edgekit-remote://open#a', 'edgekit-remote://"x', 'no-scheme']) {
+      assert.throws(() => edgekitLink(bad), /EDGEMODS_EDGEKIT_LINK/, bad);
+    }
+  });
 });
 
 describe('the Editor, not set up', () => {

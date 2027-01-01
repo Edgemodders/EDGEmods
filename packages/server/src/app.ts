@@ -197,6 +197,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.get('/editor', (req, res) => send(res, editorPage(ctxOf(req), editor, {
     elsewhere: req.query.note === 'address' || req.get('host') !== new URL(config.publicUrl).host,
     publicUrl: config.publicUrl,
+    edgekitLink: config.edgekitLink,
   })));
   app.get('/privacy', (req, res) => send(res, privacyPage(ctxOf(req))));
   app.get('/terms', (req, res) => send(res, termsPage(ctxOf(req))));

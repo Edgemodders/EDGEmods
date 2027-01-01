@@ -64,6 +64,11 @@ export interface Config {
    * the site is on localhost, and the Editor is off on any other address.
    */
   editorOrigins?: string;
+  /**
+   * The link /editor's Open my EDGEkit follows (docs/editor.md, S3): the one EDGEkit Remote registers on a player's
+   * PC, such as `edgekit-remote://open`. Unset until an EDGEkit release carries it; the page then says it is coming.
+   */
+  edgekitLink?: string;
   /** Steam's Web API key, to see whether a connected Steam account owns Cyberpunk 2077 (Connect Steam). */
   steamApiKey?: string;
   /** Who may use EDGEdb (src/edgedb.ts): admins (the default), signed-in, or off. */
@@ -144,11 +149,26 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     clamscan: env.EDGEMODS_CLAMSCAN || undefined,
     editorDir: env.EDGEMODS_EDITOR ? resolve(env.EDGEMODS_EDITOR) : undefined,
     editorOrigins: env.EDGEMODS_EDITOR_ORIGINS || undefined,
+    edgekitLink: edgekitLink(env.EDGEMODS_EDGEKIT_LINK),
     steamApiKey: env.EDGEMODS_STEAM_API_KEY?.trim() || undefined,
     edgedbAccess: edgedbAccess(env.EDGEMODS_EDGEDB_ACCESS),
     edgedbUsers: (env.EDGEMODS_EDGEDB_USERS ?? '').split(/[,\s]+/).map((e) => e.trim().toLowerCase()).filter(Boolean),
     edgedbUrl: (env.EDGEMODS_EDGEDB_URL?.trim() || `${(env.EDGEMODS_PUBLIC_URL ?? `http://localhost:${port}`).replace(/\/$/, '')}/edgedb`).replace(/\/$/, ''),
   };
+}
+
+/**
+ * A link of a program's own scheme (`edgekit-remote://open`): not a web or script address, and nothing a page's
+ * address could add to (no `?`, `#`, spaces or quotes). A wrong one stops the service, as other settings do.
+ */
+export function edgekitLink(value: string | undefined): string | undefined {
+  const v = value?.trim();
+  if (!v) return undefined;
+  const m = /^([a-z][a-z0-9+.-]*):\/\/[A-Za-z0-9._~\/-]*$/.exec(v);
+  if (!m || ['http', 'https', 'javascript', 'data', 'file', 'vbscript'].includes(m[1])) {
+    throw new Error(`EDGEMODS_EDGEKIT_LINK is not a program's link such as edgekit-remote://open: ${v}`);
+  }
+  return v;
 }
 
 function releaseCheckMode(value: string | undefined): Config['releaseCheck'] {
