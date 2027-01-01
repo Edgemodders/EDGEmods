@@ -2,6 +2,7 @@
 // allows only the site's own files.
 
 import { html, pathOf, type Html } from '../html.js';
+import { DEFAULT_THEME, THEMES, type Theme } from '../themes.js';
 import { dateTime } from '../words.js';
 
 /** A mod's picture as this site serves it. */
@@ -39,6 +40,8 @@ export interface PageContext {
   q?: string;
   /** For the VS Code extension: the page's own content only, with no site frame, shown in an editor tab. */
   embed?: boolean;
+  /** The colour theme the person picked (the edgemods_theme cookie); the default when left out. */
+  theme?: Theme;
 }
 
 export interface PageMeta {
@@ -97,7 +100,17 @@ export function adultFacet(ctx: PageContext): Html {
   return html`<fieldset class="facet"><legend>Adult mods</legend><p class="locked">${ctx.viewer ? (ctx.viewer.adult ? 'Shown, as your settings say.' : 'Hidden. Change it in your settings.') : 'Hidden. Sign in to choose.'}</p></fieldset>`;
 }
 
-function accountMenu(ctx: PageContext): Html {
+/**
+ * The theme picker, in the footer and the account menu: one button per theme in a small form, so it works without
+ * JavaScript (POST /theme sets the cookie and comes back here); site.js switches the page in place instead.
+ */
+export function themePicker(ctx: PageContext): Html {
+  const current = ctx.theme ?? DEFAULT_THEME;
+  return html`<form class="themepick" method="post" action="/theme"><span class="label">Theme</span>
+    <input type="hidden" name="return" value="${ctx.path}">${THEMES.map((t) => html`<button type="submit" name="theme" value="${t.id}" aria-pressed="${t.id === current ? 'true' : 'false'}">${t.name}</button>`)}</form>`;
+}
+
+function accountMenu(ctx: PageContext, themes: boolean): Html {
   const v = ctx.viewer;
   if (!v) return html`<a class="btn sm go" href="${signInHref(ctx)}">Sign in</a>`;
   return html`<details class="usermenu"><summary class="who"><span class="avatar">${v.name.slice(0, 1).toUpperCase()}</span>${v.name.split(' ')[0]}</summary>
@@ -111,6 +124,7 @@ function accountMenu(ctx: PageContext): Html {
       <a href="/me?tab=mods">My mods</a>
       <a href="/me?tab=settings">Settings</a>
       ${v.admin ? html`<a href="/admin">Admin</a>` : ''}
+      ${themes ? html`<div class="menutheme">${themePicker(ctx)}</div>` : ''}
       <form method="post" action="/auth/signout"><button type="submit">Sign out</button></form>
     </div></details>`;
 }
@@ -118,9 +132,10 @@ function accountMenu(ctx: PageContext): Html {
 /**
  * The header on every page; EDGEmod Reviews adds its own sub-bar under it (pages/reviews.ts), and so do EDGEdb's
  * pages at /edgedb/, which get this row from GET /api/v1/header (the owner, 2027-01-01). Its look is
- * public/header.css, scoped to .edgemods-header so it reads the same on their pages as on ours.
+ * public/header.css, scoped to .edgemods-header so it reads the same on their pages as on ours. Their pages wear no
+ * theme, so the account menu's theme picker is left out there (`themes: false`).
  */
-export function siteHeader(ctx: PageContext, meta: PageMeta): Html {
+export function siteHeader(ctx: PageContext, meta: PageMeta, opts: { themes?: boolean } = {}): Html {
   const nav: [string, string, PageMeta['nav']][] = [
     // Browse already sorts by recently updated.
     ['/mods', 'Browse', 'browse'],
@@ -138,7 +153,7 @@ export function siteHeader(ctx: PageContext, meta: PageMeta): Html {
   <nav aria-label="Main">${nav.map(([href, label, key]) => html`<a href="${href}"${key && key === meta.nav ? html` aria-current="page"` : ''}>${label}</a>`)}</nav>
   <form action="/mods" role="search"><label class="sr" for="topq">Search mods</label>
     <input class="search" id="topq" name="q" type="search" placeholder="Search mods" value="${ctx.q ?? ''}"></form>
-  <div class="account">${accountMenu(ctx)}</div>
+  <div class="account">${accountMenu(ctx, opts.themes !== false)}</div>
 </div></header>`;
 }
 
@@ -148,7 +163,7 @@ export function page(ctx: PageContext, meta: PageMeta, body: Html): Html {
   const siteName = meta.site === 'reviews' ? 'EDGEmod Reviews' : 'EDGEmods';
   const title = meta.title === siteName ? meta.title : `${meta.title} · ${siteName}`;
   return html`<!doctype html>
-<html lang="en">
+<html lang="en" data-theme="${ctx.theme ?? DEFAULT_THEME}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -172,6 +187,7 @@ ${siteHeader(ctx, meta)}
 ${body}
 <footer class="wrap"><span>EDGEMODS · THE EDGE MOD REGISTRY FOR CYBERPUNK 2077</span>
   <nav><a href="/publish">Add a mod</a><a href="https://edgemodders.github.io/EDGEmods/">Docs</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
+  ${themePicker(ctx)}
   <span>Mods live in their authors' repositories. Not affiliated with CD Projekt RED.</span></footer>
 </body>
 </html>`;

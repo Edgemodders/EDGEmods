@@ -12,29 +12,44 @@
 @font-face { font-family: "EDGEmods Rajdhani"; font-weight: 500; font-display: swap; src: url(/assets/fonts/rajdhani/rajdhani-latin-500-normal.woff2) format("woff2"); }
 @font-face { font-family: "EDGEmods JetBrains Mono"; font-weight: 400; font-display: swap; src: url(/assets/fonts/jetbrains-mono/jetbrains-mono-latin-400-normal.woff2) format("woff2"); }
 @font-face { font-family: "EDGEmods JetBrains Mono"; font-weight: 500; font-display: swap; src: url(/assets/fonts/jetbrains-mono/jetbrains-mono-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: "EDGEmods Rajdhani"; font-weight: 700; font-display: swap; src: url(/assets/fonts/rajdhani/rajdhani-latin-700-normal.woff2) format("woff2"); }
 
+/* The theme's colours, set on the header itself so the other site's own variables never reach it: the Yellow HUD
+   unless <html> says data-theme="hud-red" (site.css's :root blocks hold the same values; change both together).
+   EDGEdb's pages set no theme, so their header stays yellow. */
 .edgemods-header {
-  --bg: #08090d; --panel: #10131b; --panel-2: #151925; --line: #262c3d;
+  --bg: #08090d; --bg-rgb: 8, 9, 13; --panel: #10131b; --panel-2: #151925; --line: #262c3d; --field-line: var(--line);
   --fg: #e3e6ee; --dim: #8a93a8; --soft: #c3c9d8;
-  --yellow: #fcee0a; --cyan: #19f3ff; --red: #ff2a52; --green: #5dffa1;
+  --accent: #fcee0a; --accent-hover: #fff36a; --on-accent: #08090d; --accent-2: #19f3ff; --ok: #5dffa1; --danger: #ff2a52;
+  --glow: none;
   --display: "EDGEmods Chakra Petch", "Chakra Petch", "Arial Narrow", sans-serif; --body: "EDGEmods Rajdhani", "Rajdhani", "Segoe UI", sans-serif; --mono: "EDGEmods JetBrains Mono", "JetBrains Mono", "Consolas", monospace;
+}
+:root[data-theme="hud-red"] .edgemods-header {
+  --bg: #0c0608; --bg-rgb: 12, 6, 8; --panel: #17090b; --panel-2: #2d0d10; --line: rgba(255, 97, 88, .38); --field-line: #a8433d;
+  --fg: #f2e4e2; --dim: #c97670; --soft: #e2bcb8;
+  --accent: #ff6158; --accent-hover: #ff7065; --on-accent: #160708; --accent-2: #5ef6ff; --ok: #5ef6ff; --danger: #ff2a52;
+  --glow: 0 0 12px rgba(255, 97, 88, .45);
+  --display: "EDGEmods Rajdhani", "Rajdhani", "Arial Narrow", sans-serif;
+}
+:root[data-theme="hud-red"] .edgemods-subbar { --edgemods-sub: #ff9a5c; --edgemods-on-sub: #160708; --edgemods-sub-bg: #1c0a09; --edgemods-sub-line: rgba(255, 154, 92, .4); }
+.edgemods-header {
   position: sticky; top: 0; z-index: 10; display: block;
-  background: rgba(8,9,13,.94); border-bottom: 1px solid var(--line); margin-inline: -16px; padding: 8px 16px;
+  background: rgba(var(--bg-rgb), .94); border-bottom: 1px solid var(--line); margin-inline: -16px; padding: 8px 16px;
   font-family: var(--mono); font-size: 12px; font-weight: 400; line-height: 1.5; letter-spacing: .08em; text-transform: uppercase; color: var(--dim);
 }
 .edgemods-header *, .edgemods-header *::before, .edgemods-header *::after { box-sizing: border-box; }
 .edgemods-header > .wrap { max-width: 1240px; margin-inline: auto; display: flex; gap: 10px 18px; align-items: center; flex-wrap: wrap; }
 .edgemods-header .logo { display: inline-flex; align-items: center; color: var(--fg); text-decoration: none; font-family: var(--display); font-weight: 700; font-size: 20px; letter-spacing: .04em; }
-.edgemods-header .logo span { color: var(--yellow); }
-.edgemods-header .dot { display: inline-block; width: 8px; height: 8px; background: var(--green); margin-right: 8px; }
+.edgemods-header .logo span { color: var(--accent); text-shadow: var(--glow); }
+.edgemods-header .dot { display: inline-block; width: 8px; height: 8px; background: var(--ok); margin-right: 8px; }
 .edgemods-header nav { display: flex; gap: 14px; flex-wrap: wrap; min-width: 0; margin: 0; position: static; }
 .edgemods-header nav a { color: var(--dim); text-decoration: none; }
 /* EDGEdb's app.css floats a .bar's last link out of its row on wide screens (.bar nav a:last-child): not in this one. */
 .edgemods-header.bar nav a:last-child { position: static; translate: none; left: auto; top: auto; white-space: normal; }
-.edgemods-header nav a:hover, .edgemods-header nav a[aria-current="page"] { color: var(--cyan); }
+.edgemods-header nav a:hover, .edgemods-header nav a[aria-current="page"] { color: var(--accent-2); }
 .edgemods-header form { flex: 1 1 220px; display: flex; max-width: 420px; margin: 0; }
-.edgemods-header .search { width: 100%; min-width: 0; margin: 0; font-family: var(--body); font-size: 16px; line-height: normal; letter-spacing: 0; text-transform: none; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 0; padding: 6px 12px; }
-.edgemods-header .search:focus { outline: none; border-color: var(--yellow); }
+.edgemods-header .search { width: 100%; min-width: 0; margin: 0; font-family: var(--body); font-size: 16px; line-height: normal; letter-spacing: 0; text-transform: none; color: var(--fg); background: var(--panel); border: 1px solid var(--field-line); border-radius: 0; padding: 6px 12px; }
+.edgemods-header .search:focus { outline: none; border-color: var(--accent); }
 .edgemods-header .search::placeholder { color: var(--dim); }
 .edgemods-header .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .edgemods-header .account { margin-left: auto; display: flex; align-items: center; gap: 10px; position: relative; }
@@ -42,8 +57,8 @@
 .edgemods-header .usermenu > summary { list-style: none; }
 .edgemods-header .usermenu > summary::-webkit-details-marker { display: none; }
 .edgemods-header .who { display: inline-flex; align-items: center; gap: 8px; background: transparent; border: 1px solid var(--line); padding: 4px 10px 4px 4px; cursor: pointer; font-family: var(--mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--fg); }
-.edgemods-header .who:hover { border-color: var(--cyan); }
-.edgemods-header .avatar { width: 24px; height: 24px; display: inline-grid; place-items: center; background: var(--panel-2); border: 1px solid var(--line); color: var(--yellow); font-family: var(--display); font-weight: 700; font-size: 13px; }
+.edgemods-header .who:hover { border-color: var(--accent-2); }
+.edgemods-header .avatar { width: 24px; height: 24px; display: inline-grid; place-items: center; background: var(--panel-2); border: 1px solid var(--line); color: var(--accent); font-family: var(--display); font-weight: 700; font-size: 13px; }
 .edgemods-header .menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 230px; background: var(--panel); border: 1px solid var(--line); padding: 6px; display: none; z-index: 20; text-transform: none; letter-spacing: 0; }
 .edgemods-header .menu.open, .edgemods-header .usermenu[open] > .menu { display: block; }
 .edgemods-header .menu .head { padding: 8px 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; font-family: var(--body); font-size: 15px; color: var(--soft); }
@@ -51,16 +66,25 @@
 .edgemods-header .menu .head .since { display: block; margin-top: 4px; font-size: 13px; color: var(--dim); white-space: nowrap; }
 .edgemods-header .menu form { margin: 0; display: block; max-width: none; }
 .edgemods-header .menu a, .edgemods-header .menu button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 7px 10px; color: var(--fg); text-decoration: none; font-family: var(--body); font-size: 16px; line-height: 1.5; cursor: pointer; }
-.edgemods-header .menu a:hover, .edgemods-header .menu button:hover { background: var(--panel-2); color: var(--cyan); }
-.edgemods-header .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; text-decoration: none; padding: 6px 12px; border: 1px solid var(--yellow); color: #08090d; background: var(--yellow); font-weight: 500; cursor: pointer; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); }
-.edgemods-header .btn:hover { background: #fff36a; color: #08090d; }
+.edgemods-header .menu a:hover, .edgemods-header .menu button:hover { background: var(--panel-2); color: var(--accent-2); }
+.edgemods-header .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; text-decoration: none; padding: 6px 12px; border: 1px solid var(--accent); color: var(--on-accent); background: var(--accent); font-weight: 500; cursor: pointer; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); }
+.edgemods-header .btn:hover { background: var(--accent-hover); color: var(--on-accent); }
+/* The account menu's theme picker (themePicker() in layout.ts; the footer's copy is styled in site.css). */
+.edgemods-header .menu .menutheme { margin-top: 4px; padding: 8px 10px 4px; border-top: 1px solid var(--line); }
+.edgemods-header .menu form.themepick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.edgemods-header .menu .themepick .label { flex-basis: 100%; font-family: var(--mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+.edgemods-header .menu .themepick button { display: inline-block; width: auto; padding: 3px 8px; border: 1px solid var(--line); color: var(--dim); font-family: var(--mono); font-size: 11px; line-height: 1.5; letter-spacing: .08em; text-transform: uppercase; }
+.edgemods-header .menu .themepick button:hover { background: none; color: var(--accent-2); border-color: var(--accent-2); }
+.edgemods-header .menu .themepick button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); cursor: default; }
 @media (max-width: 640px) {
   .edgemods-header form { order: 5; max-width: none; flex-basis: 100%; }
 }
 
-/* EDGEdb's sub-bar (its Overview, Files, ... Console row), led by Database as EDGEmod Reviews' is by Reviews. */
-.edgemods-subbar.bar { background: var(--panel, #10131b); border-bottom: 1px solid rgba(93,255,161,.4); }
+/* EDGEdb's sub-bar (its Overview, Files, ... Console row), led by Database as EDGEmod Reviews' is by Reviews.
+   Its colours are EDGEdb's page's own (--panel, --green), unless the page wears a theme other than the default:
+   then the --edgemods-sub* values below set them. */
+.edgemods-subbar.bar { background: var(--edgemods-sub-bg, var(--panel, #10131b)); border-bottom: 1px solid var(--edgemods-sub-line, rgba(93,255,161,.4)); }
 .edgemods-subbar.bar > .wrap { max-width: 1240px; gap: 8px 18px; }
-.edgemods-subbar.bar nav a:hover, .edgemods-subbar.bar nav a[aria-current="page"], .edgemods-subbar.bar .console-link:hover { color: var(--green, #5dffa1); }
+.edgemods-subbar.bar nav a:hover, .edgemods-subbar.bar nav a[aria-current="page"], .edgemods-subbar.bar .console-link:hover { color: var(--edgemods-sub, var(--green, #5dffa1)); }
 .edgemods-subbar .mark { color: var(--fg, #e3e6ee); text-decoration: none; font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: .04em; }
-.edgemods-subbar .mark b { padding: 1px 7px; font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: .2em; color: #08090d; background: var(--green, #5dffa1); }
+.edgemods-subbar .mark b { padding: 1px 7px; font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: .2em; color: var(--edgemods-on-sub, #08090d); background: var(--edgemods-sub, var(--green, #5dffa1)); }
