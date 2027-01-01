@@ -241,7 +241,7 @@ Asked by the owner on 2027-01-01: referrals that only point to a mod hosted else
 |---|---|
 | What is stored | One card per web page: its address, title and description as the search gave them, the site's name, the taxonomy entry or entries it was found under, when it was first and last seen. No page text, no pictures. In `site.db` (`web_cards`, with FTS5 over title and description) |
 | How it fills | A scheduled job runs one Perplexity Search query per taxonomy entry (below): "Cyberpunk 2077" plus the entry's words plus "mod". Results from `nexusmods.com`, from the do-not-refer list and (with the adult setting) adult pages are dropped before they are stored, and again when shown. A card not seen for a few runs is hidden, then removed |
-| Cost | About 90 entries: weekly, about 400 searches a month, about $2 at $5 per 1,000; daily, about $14. Weekly to start |
+| Cost | About 90 subcategory entries plus one per type: weekly, about 450 searches a month, about $2 at $5 per 1,000; daily, about $16. Weekly to start |
 | What visitors search | Only the stored cards, through the site's own search box and the browse filters (a type and subcategory pick the entries' cards). No visitor search reaches Perplexity |
 | Live search | Later, as part of a paid subscription tier (with R3f), passing a visitor's own words to Perplexity. Mods stay free to download: this is a search feature, not a paywall on mods |
 | Before it shows on edgemods.ai | The owner asks Perplexity whether keeping results and searching them on our own site is allowed (its terms grant display "solely within the Customer Applications" and say nothing on keeping results). Until then it runs on a PC's site only |
@@ -268,7 +268,9 @@ Asked by the owner on 2027-01-01: referrals that only point to a mod hosted else
 | REDnode | Overlay apps (overlay, in-game app) · HUD widgets (HUD widget) · Node mods (Node mod) |
 | Other | (one query: "Cyberpunk 2077 mod") |
 
-Open for the owner: the entries themselves (add, merge, rename), and whether the subcategory becomes a field in `edgemods.json` (it would be optional, like tags) or stays a browse filter only.
+**A subcategory is optional (the owner, 2027-01-01):** "A mod doesn't need to use a sub-category, they can just tag Clothing if that's what they want and probably when there is no appropriate sub-category." A mod's type alone is enough; a mod with no subcategory shows under its type and in every filter for the type, not under any subcategory. The scheduled searches keep one query for each type on its own too ("Cyberpunk 2077 clothing mod"), so the cards that fit no subcategory are found.
+
+Open for the owner: the entries themselves (add, merge, rename), and whether a mod's subcategory lives in `edgemods.json` (an optional field beside `type`) or is read from its tags (a tag such as `shoes` puts it under Clothing › Shoes).
 
 **Stored referrals wait on this (the owner, 2027-01-01):** "If the AI category search ends up working well then we might not need the mod referral registration." RF1 and RF2 wait until From the web can be tried; they may be dropped.
 
