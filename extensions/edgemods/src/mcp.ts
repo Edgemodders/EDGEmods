@@ -11,7 +11,7 @@ import * as path from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
-import { Api, EDITOR_SCHEMES, siteOf, SORTS } from './core/index.js';
+import { Api, askBroker, EDITOR_SCHEMES, siteOf, SORTS } from './core/index.js';
 import { INSTRUCTIONS, installPlan, modInfo, modReviews, requestInstall, requestPublish, REVIEW_SORTS, searchMods, type ToolResult } from './core/tools.js';
 
 const DEFAULT_SITE = 'https://edgemods.ai';
@@ -175,6 +175,87 @@ server.registerTool(
       return { isError: true, content: [{ type: 'text' as const, text: err instanceof Error ? err.message : String(err) }] };
     }
   },
+);
+
+// ---- Publishing through an assistant (docs/design.md, "Publishing through an assistant"; the owner, 2027-01-01) ----
+// These ask the EDGEmods extension in VS Code through its broker (core/broker.ts), which works with the modder's
+// sign-in; the modder says yes in VS Code to what is prepared and sent, and again to the Publish.
+const viaVsCode = async (action: string, body: Record<string, unknown>, timeoutMs: number) => {
+  try {
+    const r = await askBroker<unknown>('edgemods', action, body, { name: 'EDGEmods', timeoutMs });
+    return { content: [{ type: 'text' as const, text: JSON.stringify(r, null, 2) }] };
+  } catch (err) {
+    return { isError: true, content: [{ type: 'text' as const, text: err instanceof Error ? err.message : String(err) }] };
+  }
+};
+const changes = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
+
+server.registerTool(
+  'mods_publish_status',
+  {
+    title: 'Publishing: what can be published',
+    description: 'Through the EDGEmods extension in VS Code, with the modder\'s sign-in: their GitHub login, every repository the EDGEmods GitHub App can reach (whether it can be added, why not, or the mod it already is on EDGEmods), and their drafts. First step before mods_publish_prepare. Needs VS Code open with the EDGEmods extension, signed in.',
+    inputSchema: {},
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  },
+  () => viaVsCode('publish/status', {}, 120_000),
+);
+
+const details = z.object({
+  id: z.string().max(64).optional().describe('The mod id on EDGEmods: small letters, digits and hyphens; the repository\'s name by default'),
+  name: z.string().max(80).optional(),
+  summary: z.string().max(200).optional().describe('One sentence for the mod\'s card'),
+  type: z.string().max(40).optional().describe('gameplay, visual, characters, clothing, weapons, vehicles, audio, ui, world, quests, rednode, utility, modding-resource or other'),
+  tags: z.array(z.string().max(30)).max(10).optional(),
+  license: z.string().max(80).optional().describe('An SPDX id (MIT, CC-BY-4.0...) or the license\'s name, as in the repository'),
+  version: z.string().max(40).optional().describe('The release\'s version, such as 1.0.0'),
+  authorName: z.string().max(80).optional(),
+  adult: z.boolean().optional(),
+  gameVersion: z.string().max(12).optional().describe('The game version it was made for, such as 2.31'),
+  links: z.record(z.string(), z.string().max(300)).optional().describe('Links by kind, as the website\'s form has them (nexus, discord, ...)'),
+});
+const file = z.object({
+  path: z.string().max(1000).optional().describe('A .zip or .7z on this PC, by its whole path (the modder sees it named before anything is sent)'),
+  asset: z.union([z.string().max(200), z.number().int()]).optional().describe('A file already in the repository\'s GitHub releases, by name or id'),
+  role: z.enum(['required', 'optional', 'choose-one']).optional(),
+  title: z.string().max(80).optional(),
+  note: z.string().max(300).optional(),
+  group: z.string().max(60).optional().describe('For choose-one files: the group they choose within'),
+});
+const requirement = z.union([
+  z.object({ mod: z.string().max(64), version: z.string().max(40), exact: z.boolean().optional() }),
+  z.object({ name: z.string().max(80), url: z.string().max(300) }),
+]);
+
+server.registerTool(
+  'mods_publish_prepare',
+  {
+    title: 'Publishing: prepare drafts',
+    description: 'Through the EDGEmods extension in VS Code, with the modder\'s sign-in: prepares an EDGEmods draft for each repository (the website\'s Add a mod steps): the details that become its edgemods.json, requirements, the card picture, its files (from this PC or from the repository\'s GitHub releases) and its page (markdown, or the README). VS Code first shows the modder every repository and every file from this PC, and nothing happens unless they say yes. Files go to a draft release only the repository\'s people can see; nothing is published or committed. Answers each draft: whether it is ready, what to fix, and the edgemods.json that Publish would commit. Use it only when the modder asked to publish these repositories.',
+    inputSchema: {
+      repos: z.array(z.object({
+        repo: z.string().max(140).describe('owner/name, from mods_publish_status'),
+        details: details.optional(),
+        requirements: z.array(requirement).max(20).optional(),
+        files: z.array(file).max(20).optional(),
+        card: z.string().max(1000).optional().describe('A PNG, JPEG or WebP on this PC, twice as wide as tall, at least 1200 x 600'),
+        page: z.object({ markdown: z.string().max(100_000).optional(), readme: z.boolean().optional() }).optional().describe('The mod\'s page: markdown written for it, or { readme: true } to use the repository\'s README'),
+      })).min(1).max(20),
+    },
+    annotations: changes,
+  },
+  (q) => viaVsCode('publish/prepare', q as unknown as Record<string, unknown>, 60 * 60_000),
+);
+
+server.registerTool(
+  'mods_publish_confirm',
+  {
+    title: 'Publishing: publish prepared drafts',
+    description: 'Through the EDGEmods extension in VS Code: asks the modder to publish the drafts mods_publish_prepare made and answered ready. VS Code lists each mod (repository, id, version, files, what is committed) and publishes only if the modder says yes. For each: EDGEmods commits edgemods.json (and its page) to the repository, makes the GitHub release, and lists the mod, marked Checking files until the check passes. Answers the mods\' addresses, or that the modder said no.',
+    inputSchema: { drafts: z.array(z.string().max(80)).min(1).max(20).describe('Draft ids from mods_publish_prepare') },
+    annotations: changes,
+  },
+  (q) => viaVsCode('publish/confirm', q, 30 * 60_000),
 );
 
 void server.connect(new StdioServerTransport());

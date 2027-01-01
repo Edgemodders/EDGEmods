@@ -17,6 +17,7 @@ import { Downloads } from './downloads.js';
 import { Installer } from './install.js';
 import { ModPanels } from './modPanel.js';
 import { Publisher } from './publish.js';
+import { startAssistants } from './assistants.js';
 
 const PROVIDER = 'edgemods';
 const DEFAULT_SITE = 'https://edgemods.ai';
@@ -50,6 +51,8 @@ export function activate(context: vscode.ExtensionContext): EdgemodsApi {
   });
   const browse = new BrowseView(context.extensionUri, { ...host, openMod: (id) => panels.open(id) }, context.globalState);
   const publisher = new Publisher(context, host);
+  // Publishing through an assistant: the MCP server asks through the broker, the modder says yes here (assistants.ts).
+  void startAssistants(context, host);
   context.subscriptions.push(
     accounts.onDidChangeAccount(() => {
       panels.refreshAll();

@@ -200,6 +200,21 @@ Connecting GitHub stays on the website (its sign-in needs the browser); the exte
 
 Tested: `extensions/edgemods/test/publish.test.mjs` (remotes, `source/raw`, the folder's archives, the client's calls, `mods_publish`'s link) and `test/mcp.test.mjs`; by script on 2026-12-26, the extension's client against the server's real code with the stand-ins (the card, a 300 KB zip and a page picture as multipart from files on disk, Publish's commit and release, a second start refused), and the Publish tab drawn in headless Chrome with that draft (12 checks: the sections, Publish off until ready, the folder's zip offered, the website's field names, a draft's text never HTML). VS Code itself, Publish to GitHub and a real GitHub are [hand test 11](testing.html#11-publish-a-mod-from-vs-code), after the GitHub App (MD13).
 
+## Publishing through an assistant (the owner, 2027-01-01; built the same day)
+
+The owner: "the EDGEmods extension MCP server needs to be able to publish mods so that I can point an assistant at my repos and it will publish them to EDGEmods under my sign in and add the metadata json to each repo". So an assistant fills in the website's Add a mod steps for each repository and asks for the Publish. Their yes stays in VS Code, as the project's rule has it: publishing under someone's account needs their clear yes at the time.
+
+| Point | Built |
+|---|---|
+| The sign-in | The MCP server runs outside VS Code and never holds a token. It asks the extension through the **broker** (`core/broker.ts`, copied from EDGEdb's DB5): a local HTTP server on 127.0.0.1, a token new at each start, in `%APPDATA%\Edgemodders\edgemods\broker.json`. The extension does each step with its own sign-in (`src/assistants.ts`) |
+| The tools | `mods_publish_status` (GitHub login, the repositories the App reaches, drafts); `mods_publish_prepare` (per repository: details, requirements, card, files from this PC or from its GitHub releases, the page as markdown or the README; answers each draft's readiness, what to fix, and the `edgemods.json` Publish would commit); `mods_publish_confirm` (publishes ready drafts). `mods_publish`, the hand-over to the Publish tab, stays |
+| Two yeses | **Prepare**: a modal naming every repository and every file from this PC, before anything is sent (files go to a draft release only the repository's people see). **Publish**: a modal naming each mod, its version, files, and what is committed (`edgemods.json`, `edgemods/page.md`) and released. A no is told to the assistant; nothing else happens |
+| Files from this PC | Only `.zip`/`.7z` for the release and PNG/JPEG/WebP for the card, by whole path, existing; checked before the question, so it lists only what would be sent and nothing else can leave the PC |
+| Drafts | Publish names only drafts an assistant prepared in this VS Code window; a draft with errors is answered with them, not asked about |
+| Needs | The GitHub App (MD13) and GitHub connected on the website, as the Publish tab does: the status tool says so with the links |
+
+Tested: `extensions/edgemods/test/assistpublish.test.mjs` (the fields over a draft's own, the files' checks, both questions' words, the three tools through a stand-in broker, and "open VS Code" without one). The questions in VS Code and a real publish are hand test 13, after MD13.
+
 ## A mod's repository
 
 **Decided:**

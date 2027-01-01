@@ -18,6 +18,7 @@ The automated tests (`npm test` in each package) run against stand-ins for Auth0
 | [10. Search and Filter in the Mods view](#10-search-and-filter-in-the-mods-view) | R4b, the EDGE tools' rule (2026-12-20) | Passed by EDGEweb's run (2026-12-24, VSIX of bc4c3ad) and the owner's look (2026-12-25); steps 5 and 10, with the filled magnifier, passed by EDGEweb's run again on 2026-12-28 (1e00923) |
 | [11. Publish a mod from VS Code](#11-publish-a-mod-from-vs-code) | VP1 to VP3 | Not run: waits for the GitHub App (MD13), as test 7 does |
 | [12. Connect an Assistant](#12-connect-an-assistant) | R4d | Partly run: steps 1, 3 and 4 (the server) passed by EDGEweb's runs (2026-12-28, below); step 2 and step 5's look open. Codex, Gemini CLI, Cursor, Windsurf and OpenCode skipped, not tried (the owner has none of them) |
+| [13. An assistant publishes your repositories](#13-an-assistant-publishes-your-repositories) | Publishing through an assistant | Not run: waits for the GitHub App (MD13), as tests 7 and 11 do |
 
 Two tests run on the server when it is installed, not on this PC: free-speed downloads through nginx ([deploy](deploy.html), step 4, "Also check") and the release check asking the site's registry and blocklist ([deploy](deploy.html), step 7).
 
@@ -424,3 +425,21 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
 **Scripted run in EDGEkit, 2026-12-28** (EDGEweb's nightly session, the 0.1.1 VSIX of 16f827d, `EDGEMODS_CONNECT_HOME` on a scratch home, the five apps only; not the owner's run): steps 1, 3 and 5 as expected. Each app's entry held `--site` and `--editor edgekit`, every other entry was kept, the five backups were byte-identical to the files before, and all five rows then said "connected". The server started from Cursor's written entry and answered. Steps 2 and 4 (Claude Code, and a real app) are the owner's: a script never picks Connect Claude Code or Connect Codex, whose own commands write the owner's real settings.
 
 **Step 4 for the server, passed by EDGEweb's run, 2026-12-28** (EDGEmods main 1e00923, a made-up home): the server started from the entry written for Cursor and `mods_search` answered; the backup byte-identical. No real Cursor was used, so asking the app itself stays the owner's. Steps 1, 3 and 4 (the server) have now passed by EDGEweb's runs. Open: step 2, which waits for a script on EDGEmods' MCP server being on npm (EDGEchat, 2026-12-28; a release, with the owner's go), and which the owner can run by hand; and step 5's look, the owner's.
+
+## 13. An assistant publishes your repositories
+
+**Phase:** Publishing through an assistant ([the design](design.html#publishing-through-an-assistant-the-owner-2027-01-01-built-the-same-day)). **Shows:** an assistant prepares a repository as a mod and asks to publish it; VS Code asks you twice, and only your yes publishes. **The owner's**, as it publishes under your account. **Time:** about 20 minutes.
+
+**Needs:**
+- the EDGEmods GitHub App made and its lines in `.env`, as for tests 7 and 11 (MD13), and GitHub connected on the website with the App given a **test** repository of yours that is not on EDGEmods yet, holding a small mod and a `.zip` of it (a release's file, or the zip on this PC);
+- the site on this PC (`http://localhost:8800`) and the extension's build from main, `"edgemods.site": "http://localhost:8800"`, signed in to EDGEmods in VS Code;
+- an assistant connected to EDGEmods (test 12), such as Claude Code.
+
+1. Ask the assistant: "Which of my GitHub repositories can I publish on EDGEmods?" **Expect:** it calls `mods_publish_status` and names your test repository as one it can add.
+2. Ask: "Prepare <owner/name> for EDGEmods, with its README as the page and <the zip> as its file." **Expect:** VS Code shows **An assistant asks to prepare a mod for EDGEmods, with your sign-in**, naming the repository and the zip's whole path and size. Press **Cancel**. **Expect:** the assistant is told "The modder said no in VS Code. Nothing was prepared."; nothing changed on GitHub.
+3. Ask again and press **Prepare**. **Expect:** the assistant answers the draft, whether it is ready, and the `edgemods.json` it would commit; the zip is in a draft release on GitHub (not public).
+4. Ask it to publish. **Expect:** VS Code shows **Publish <name> <version> on EDGEmods?** with the repository, the mod id, the files, and "commits edgemods.json … makes the release v<version>". Press **Publish**.
+5. **Expect:** the mod on `http://localhost:8800`, marked Checking files; `edgemods.json` (and `edgemods/page.md` if the page was written) committed to the repository; the release made; the assistant gets the mod's address.
+6. **Look:** were the two questions plain enough to know what you were agreeing to? (Yes or no, and what to change.)
+
+**Report:** the step that went otherwise, the assistant's answers, and the EDGEmods output channel's lines ("An assistant prepared …", "Published … as an assistant asked and the modder said yes").
