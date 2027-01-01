@@ -47,7 +47,7 @@ export interface PageMeta {
   /** An image for link previews (Discord, Reddit): a path on this site. */
   image?: string;
   /** Which navigation link is the current page. */
-  nav?: 'browse' | 'new' | 'publish' | 'reviews' | 'deck' | 'editor';
+  nav?: 'browse' | 'new' | 'publish' | 'reviews' | 'deck' | 'editor' | 'database';
   /** EDGEmod Reviews, the review site within the site: its name in the title. */
   site?: 'reviews';
   /** Leave out of search engines. */
@@ -115,8 +115,12 @@ function accountMenu(ctx: PageContext): Html {
     </div></details>`;
 }
 
-/** The header on every page; EDGEmod Reviews adds its own sub-bar under it (pages/reviews.ts). */
-function header(ctx: PageContext, meta: PageMeta): Html {
+/**
+ * The header on every page; EDGEmod Reviews adds its own sub-bar under it (pages/reviews.ts), and so do EDGEdb's
+ * pages at /edgedb/, which get this row from GET /api/v1/header (the owner, 2027-01-01). Its look is
+ * public/header.css, scoped to .edgemods-header so it reads the same on their pages as on ours.
+ */
+export function siteHeader(ctx: PageContext, meta: PageMeta): Html {
   const nav: [string, string, PageMeta['nav']][] = [
     // Browse already sorts by recently updated.
     ['/mods', 'Browse', 'browse'],
@@ -127,9 +131,9 @@ function header(ctx: PageContext, meta: PageMeta): Html {
     ['/publish', 'Add a mod', 'publish'],
   ];
   // EDGEdb, the game files database, at /edgedb/ (EDGEdb's pages, behind the sign-in): in the main row for those it is
-  // open to (admins and its allow list), moved there from the account menu (the owner, 2027-01-01).
-  if (ctx.viewer?.edgedb) nav.push([ctx.viewer.edgedb, 'Database', undefined]);
-  return html`<header class="bar"><div class="wrap">
+  // open to (EDGEMODS_EDGEDB_ACCESS), moved there from the account menu (the owner, 2027-01-01).
+  if (ctx.viewer?.edgedb) nav.push([ctx.viewer.edgedb, 'Database', 'database']);
+  return html`<header class="bar edgemods-header"><div class="wrap">
   <a class="logo" href="/"><span class="dot"></span>EDGE<span>mods</span></a>
   <nav aria-label="Main">${nav.map(([href, label, key]) => html`<a href="${href}"${key && key === meta.nav ? html` aria-current="page"` : ''}>${label}</a>`)}</nav>
   <form action="/mods" role="search"><label class="sr" for="topq">Search mods</label>
@@ -159,11 +163,12 @@ ${meta.image ? html`<meta property="og:image" content="${ctx.publicUrl}${meta.im
 <link rel="icon" type="image/png" href="/assets/icon.png">
 ${(meta.styles ?? []).map((s) => html`<link rel="stylesheet" href="${s}?v=${ctx.assetVersion}">`)}
 <link rel="stylesheet" href="/assets/site.css?v=${ctx.assetVersion}">
+<link rel="stylesheet" href="/assets/header.css?v=${ctx.assetVersion}">
 ${(meta.scripts ?? []).map((s) => html`<script src="${s}?v=${ctx.assetVersion}" defer></script>`)}
 <script src="/assets/site.js?v=${ctx.assetVersion}" defer></script>
 </head>
 <body>
-${header(ctx, meta)}
+${siteHeader(ctx, meta)}
 ${body}
 <footer class="wrap"><span>EDGEMODS · THE EDGE MOD REGISTRY FOR CYBERPUNK 2077</span>
   <nav><a href="/publish">Add a mod</a><a href="https://edgemodders.github.io/EDGEmods/">Docs</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>

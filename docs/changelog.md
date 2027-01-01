@@ -16,7 +16,7 @@ How to keep it (the convention in every Edgemodders repo, 2026-10-19):
 
 - Publishing from VS Code: the website's Add a mod steps are open to the EDGEmods extension too, so a modder can publish a mod from VS Code the same way as on the website.
 - EDGEdb, the game-file database, uses your EDGEmods sign-in: on the website at /edgedb/ once it is set up, and from VS Code through the EDGEmods extension. Admins only while it is being built.
-- EDGEdb has its own allow list, so people besides the admins can use it without EDGEmods admin rights, and everyone who may open it finds **EDGEdb** in their account menu.
+- EDGEdb has its own allow list, so people besides the admins can use it without EDGEmods admin rights.
 - Connect Steam, on your Account page: sign in on Steam's own page, and EDGEmods shows whether Cyberpunk 2077 is in your Steam library (Steam shows it only when your game details are public). Nothing needs it yet. Disconnect Steam deletes what EDGEmods kept.
 
 - Browser Deck, at /deck and in the main menu: a mod manager in the browser, for players who want nothing to install. In Chrome or Edge on a computer, pick your game folder once, add mods (or press Add to Browser Deck on a mod's page), turn them on and press Deploy; the browser puts their files in the game, and Undo deploy takes them out again. A mod's .dll files, which Chrome will not write, come as a zip to unzip by hand. A first version, for feedback.
@@ -54,7 +54,8 @@ How to keep it (the convention in every Edgemodders repo, 2026-10-19):
 
 ### Changed
 
-- Database, the game files database (EDGEdb), is in the main menu for the people it is open to, instead of the account menu.
+- Database, the game files database (EDGEdb), is in the main menu for the people it is open to, instead of the account menu. Since 2027-01-01 that is everyone signed in.
+- Database is part of the main site, as Reviews is: its pages have the site's own header (with your account menu), and a Database bar under it for the database's own pages.
 - EDGEmod Reviews is part of the main site: the main menu stays, a Reviews bar sits under it (Latest reviews, Top rated, How scores work, My reviews), and every review page has the browse page's filters on the left. Latest reviews (once Recently reviewed) is now at /reviews and can be sorted by score; Top rated has the filters too.
 - The menu's Publish is now Add a mod.
 - A mod's page has two buttons: Mod manager, which opens your mod manager (EDGEdeck, or another that supports EDGEmods links) to install it with its requirements, and Manual download.

@@ -29,7 +29,7 @@ import { EdgedbPasses, passOf } from './edgedb.js';
 import { deckPage } from './pages/deck.js';
 import { editorRoutes, editorState } from './editor.js';
 import { editorPage } from './pages/editor.js';
-import { message, type PageContext, type Viewer } from './pages/layout.js';
+import { message, siteHeader, type PageContext, type Viewer } from './pages/layout.js';
 import { MOD_TABS, modPage, type ModTab } from './pages/mod.js';
 import { publishRoutes } from './publish-routes.js';
 import type { Publishing } from './publish.js';
@@ -98,6 +98,7 @@ export function createApp(deps: AppDeps): express.Express {
   let publishing: Publishing | undefined;
   const assetVersion = createHash('sha256')
     .update(readFileSync(join(PUBLIC, 'site.css')))
+    .update(readFileSync(join(PUBLIC, 'header.css')))
     .update(readFileSync(join(PUBLIC, 'site.js')))
     .update(readFileSync(join(PUBLIC, 'publish.js')))
     .update(readFileSync(join(PUBLIC, 'edgekit-web.js')))
@@ -917,6 +918,18 @@ export function createApp(deps: AppDeps): express.Express {
       return;
     }
     res.json({ ...edgedbPasses.issue(user.id, new Date()), url: config.edgedbUrl });
+  });
+
+  // The site's header row as HTML, for EDGEdb's pages at /edgedb/ (the owner, 2027-01-01: they are pages of this
+  // site, with its own header): their script puts it in place of the copy they carry, so the account menu is the
+  // signed-in person's. Database is marked as the page. By the cookie only; a token gets nothing.
+  app.get('/api/v1/header', (req, res) => {
+    res.set({ 'Cache-Control': 'private, no-store', Vary: 'Cookie' });
+    if (accounts.viaToken(req) || req.query.at !== 'database') {
+      res.status(404).json({ error: 'not-found' });
+      return;
+    }
+    res.type('html').send(siteHeader(ctxOf(req), { title: 'Database', nav: 'database' }).value);
   });
 
   app.get('/api/v1/me', (req, res) => {

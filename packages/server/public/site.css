@@ -34,29 +34,12 @@ button { font: inherit; color: inherit; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 
-/* status bar */
-.bar { position: sticky; top: 0; z-index: 10; background: rgba(8,9,13,.94); border-bottom: 1px solid var(--line); margin-inline: -16px; padding: 8px 16px; font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
-.bar .wrap { display: flex; gap: 10px 18px; align-items: center; flex-wrap: wrap; }
-.logo { display: inline-flex; align-items: center; color: var(--fg); text-decoration: none; font-family: var(--display); font-weight: 700; font-size: 20px; letter-spacing: .04em; }
-.logo span { color: var(--yellow); }
+/* The header row (status bar) and its account menu: header.css, shared with EDGEdb's pages. */
 .dot { display: inline-block; width: 8px; height: 8px; background: var(--green); margin-right: 8px; }
-.bar nav { display: flex; gap: 14px; flex-wrap: wrap; min-width: 0; }
-.bar nav a { color: var(--dim); text-decoration: none; }
-.bar nav a:hover, .bar nav a[aria-current="page"] { color: var(--cyan); }
-.bar form { flex: 1 1 220px; display: flex; max-width: 420px; }
 .search { width: 100%; min-width: 0; font-family: var(--body); font-size: 16px; letter-spacing: 0; text-transform: none; color: var(--fg); background: var(--panel); border: 1px solid var(--line); padding: 6px 12px; }
 .search:focus { outline: none; border-color: var(--yellow); }
 .search::placeholder { color: var(--dim); }
-.account { margin-left: auto; display: flex; align-items: center; gap: 10px; position: relative; }
-.account .who { display: inline-flex; align-items: center; gap: 8px; background: transparent; border: 1px solid var(--line); padding: 4px 10px 4px 4px; cursor: pointer; font-family: var(--mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--fg); }
-.account .who:hover { border-color: var(--cyan); }
 .avatar { width: 24px; height: 24px; display: inline-grid; place-items: center; background: var(--panel-2); border: 1px solid var(--line); color: var(--yellow); font-family: var(--display); font-weight: 700; font-size: 13px; }
-.menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 230px; background: var(--panel); border: 1px solid var(--line); padding: 6px; display: none; z-index: 20; text-transform: none; letter-spacing: 0; }
-.menu.open { display: block; }
-.menu .head { padding: 8px 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; font-family: var(--body); font-size: 15px; color: var(--soft); }
-.menu .head b { display: block; color: var(--fg); font-family: var(--display); font-size: 16px; letter-spacing: .03em; }
-.menu a, .menu button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 7px 10px; color: var(--fg); text-decoration: none; font-family: var(--body); font-size: 16px; cursor: pointer; }
-.menu a:hover, .menu button:hover { background: var(--panel-2); color: var(--cyan); }
 
 /* buttons, tags, panels */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-family: var(--mono); font-size: 13px; letter-spacing: .12em; text-transform: uppercase; text-decoration: none; padding: 11px 20px; border: 1px solid var(--line); color: var(--fg); background: var(--panel); cursor: pointer; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); }
@@ -314,7 +297,6 @@ footer nav { display: flex; gap: 16px; flex-wrap: wrap; }
   .hero { padding-inline: 0; }
   .hero::before, .hero::after { display: none; }
   .lede { font-size: 19px; }
-  .bar form { order: 5; max-width: none; flex-basis: 100%; }
   select.sort { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
@@ -362,12 +344,7 @@ a.req:hover { border-color: var(--cyan); }
 .steps p { margin: 0; color: var(--soft); }
 .modhead .byline { margin-top: 12px; }
 .modmeta.first { margin-top: 0; }
-/* R3c: accounts. The account menu is a <details>, so it opens without JavaScript. */
-.usermenu { position: relative; }
-.usermenu > summary { list-style: none; }
-.usermenu > summary::-webkit-details-marker { display: none; }
-.usermenu[open] > .menu { display: block; }
-.menu form { margin: 0; }
+/* R3c: accounts. The account menu (a <details>, so it opens without JavaScript) is in header.css. */
 .likeform { display: inline-flex; margin: 0; }
 .card .foot .likeform { margin-left: auto; position: relative; z-index: 1; }
 a.like { text-decoration: none; }
@@ -407,7 +384,6 @@ a.like { text-decoration: none; }
 }
 .hero::before { top: 14px; left: 14px; }
 .hero::after { bottom: 14px; right: 14px; }
-.menu .head .since { display: block; margin-top: 4px; font-size: 13px; color: var(--dim); white-space: nowrap; }
 .welcome { max-width: 640px; margin-top: 18px; }
 .welcome .search { max-width: 320px; }
 .problem { color: var(--red); margin: 10px 0 0; }

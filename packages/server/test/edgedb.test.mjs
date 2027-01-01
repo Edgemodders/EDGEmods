@@ -178,6 +178,33 @@ describe("EDGEdb's own allow list", () => {
     assert.doesNotMatch(await pageFor(PLAYER, 'github'), />Database<\/a>/);
     assert.doesNotMatch(await t.text('/'), />Database<\/a>/, 'not for visitors');
   });
+
+  test("EDGEdb's pages get the header row as the signed-in person sees it, Database marked, never cached", async () => {
+    const { cookie } = await signIn(t, tenant, LISTED, { method: 'email' });
+    const res = await t.get('/api/v1/header?at=database', { headers: { cookie } });
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-type'), /^text\/html/);
+    assert.match(res.headers.get('cache-control'), /private, no-store/);
+    const h = await res.text();
+    assert.match(h, /^<header class="bar edgemods-header"><div class="wrap">/, 'the row only, no page around it');
+    assert.match(h, /<a class="logo" href="\/"><span class="dot"><\/span>EDGE<span>mods<\/span><\/a>/);
+    assert.match(h, /<a href="https:\/\/edgemods\.test\/edgedb\/" aria-current="page">Database<\/a>/);
+    assert.match(h, /<details class="usermenu"><summary class="who"><span class="avatar">D<\/span>Dbkeeper<\/summary>/, 'their own account menu');
+    const visitor = await (await t.get('/api/v1/header?at=database')).text();
+    assert.match(visitor, />Sign in<\/a>/);
+    assert.doesNotMatch(visitor, />Database<\/a>/);
+    assert.equal((await t.get('/api/v1/header', { headers: { cookie } })).status, 404, 'only for the pages it is made for');
+    assert.equal((await t.get('/api/v1/header?at=database', { headers: bearer(tenant.access(LISTED.sub)) })).status, 404, 'not for a token');
+  });
+
+  test("every page links header.css, and the site's own header carries the class it styles", async () => {
+    const h = await t.text('/');
+    assert.match(h, /<link rel="stylesheet" href="\/assets\/header\.css\?v=[^"]+">/);
+    assert.match(h, /<header class="bar edgemods-header">/);
+    const css = await t.get('/assets/header.css');
+    assert.equal(css.status, 200);
+    assert.doesNotMatch(await css.text(), /^\s*\.(bar|logo|menu|account)\b/m, 'every rule scoped to .edgemods-header (or EDGEdb\'s sub-bar)');
+  });
 });
 
 describe('EDGEdb open to everyone signed in, or off', () => {
