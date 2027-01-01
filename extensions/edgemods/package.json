@@ -151,6 +151,16 @@
           "command": "edgemods.account",
           "when": "view == edgemods.browse",
           "group": "navigation@6"
+        },
+        {
+          "command": "edgemods.mcpSetup",
+          "when": "view == edgemods.browse",
+          "group": "z_assistant@1"
+        },
+        {
+          "command": "edgemods.mcpSetup",
+          "when": "view == edgemods.project",
+          "group": "z_assistant@1"
         }
       ],
       "commandPalette": [
@@ -285,7 +295,8 @@
       {
         "command": "edgemods.mcpSetup",
         "title": "Connect an Assistant (MCP)...",
-        "category": "EDGEmods"
+        "category": "EDGEmods",
+        "icon": "$(plug)"
       },
       {
         "command": "edgemods.publish",
