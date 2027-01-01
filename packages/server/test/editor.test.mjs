@@ -36,9 +36,9 @@ describe('the Editor, not set up', () => {
   before(async () => { s = await start(); });
   after(() => s.close());
 
-  test('/editor says so, and is not in the menu for now (the owner, 2027-01-01)', async () => {
+  test('/editor says so, and is in the menu', async () => {
     const text = await s.text('/editor');
-    assert.doesNotMatch(/<nav aria-label="Main">([\s\S]*?)<\/nav>/.exec(text)?.[1] ?? '', /Editor/);
+    assert.match(text, /<a href="\/editor" aria-current="page">Editor<\/a>/);
     assert.match(text, /EDGEkit in the <span>browser<\/span>/);
     assert.match(text, /not set up on this server yet\.<\/p>/);
     assert.doesNotMatch(text, /EDGEMODS_EDITOR/, 'the reason is for admins only');

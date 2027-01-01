@@ -127,7 +127,7 @@ export function siteHeader(ctx: PageContext, meta: PageMeta): Html {
     ['/mods?sort=new', 'New', 'new'],
     ['/reviews', 'Reviews', 'reviews'],
     ['/deck', 'Browser Deck', 'deck'],
-    // The Editor (/editor) is left out of the menu for now (the owner, 2027-01-01); its page stays.
+    ['/editor', 'Editor', 'editor'],
     ['/publish', 'Add a mod', 'publish'],
   ];
   // EDGEdb, the game files database, at /edgedb/ (EDGEdb's pages, behind the sign-in): in the main row for those it is
