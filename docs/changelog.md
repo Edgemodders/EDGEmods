@@ -71,6 +71,7 @@ How to keep it (the convention in every Edgemodders repo, 2026-10-19):
 
 ### Fixed
 
+- The Database sub-bar on EDGEdb's pages looks like the Reviews sub-bar: the same font, size, spacing and gaps (it used EDGEdb's own copies of the fonts and its link spacing).
 - Browser Deck's list of frameworks in the game is right: it no longer says Cyber Engine Tweaks is there when only a mod's own CET folder is, and it finds RED4ext, ArchiveXL, TweakXL and Codeware by files Chrome lets it see (it hides their `.dll` files), saying "can't tell" where only a framework's folder is there.
 - Browser Deck takes in a change made in another browser when you bring its window to the front, not only when its tab comes back into view.
 - The Editor page says how to open a mod's folder in the browser: Add Folder to Workspace, since Open Folder works only in EDGEkit on your PC.
