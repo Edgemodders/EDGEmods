@@ -222,6 +222,19 @@ Asked by the owner on 2027-01-01: referrals that only point to a mod hosted else
 | Who makes them | Admins, and people an admin allows. An assistant through new tools (`mods_refer_check`: is it referred already, is its author or site on the do-not-refer list; `mods_refer`: make referrals), with a VS Code question naming every referral before any is made, as publishing has |
 | Keeping them true | A referral whose page is gone or moved is marked and hidden after a few failed checks; the hourly index checks a few each run (GitHub through its API; other pages by a plain request for the address, nothing more) |
 
+#### From the web: live search cards (Proposed, the owner's idea, 2027-01-01)
+
+"We search Google and dynamically build the mod card results and there is no mod page." An option beside stored referrals, for the owner to decide.
+
+| Point | Proposed |
+|---|---|
+| What it is | Below the website's own results, a **From the web** row of cards built for that search: the result's title, its description as the search engine gave it, the site's name. A click goes straight to the author's page; nothing is stored, there is no page on EDGEmods, no score and no Install |
+| How results are got | Only through a paid search API: scraping Google's result pages is against Google's terms. Google's own Programmable Search (its availability to new customers is **unverified**; check before choosing), or another provider's web search API. The key lives on the server, as other secrets do |
+| Filters | The query is narrowed to Cyberpunk 2077 mods; `nexusmods.com` and the do-not-refer list are taken out as the cards are built; adult results follow the visitor's setting where the provider offers safe search |
+| Cost and speed | Each search costs money (a few dollars per thousand at typical prices, **unverified**) and adds a little delay, so the row loads after the page, and the same query is cached for a day. Signed-in visitors only, or a daily cap, to keep the bill known |
+| How it meets stored referrals | A card can be turned into a stored referral by an admin or an assistant with one click, which then gets a page like any referral |
+| For the owner | Whether to build it; which search API; the daily cap |
+
 ### 2. Hosted mods: uploaded to EDGEmods, kept in S3
 
 A mod with no GitHub repository: the modder uploads its zips to edgemods.ai, which keeps them in S3. Downloads are a short-lived S3 address made on the fly; free accounts go through the rate-limited endpoint, subscribers straight to S3.
