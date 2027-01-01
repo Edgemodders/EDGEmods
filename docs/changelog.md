@@ -54,6 +54,7 @@ How to keep it (the convention in every Edgemodders repo, 2026-10-19):
 
 ### Changed
 
+- Database, the game files database (EDGEdb), is in the main menu for the people it is open to, instead of the account menu.
 - EDGEmod Reviews is part of the main site: the main menu stays, a Reviews bar sits under it (Latest reviews, Top rated, How scores work, My reviews), and every review page has the browse page's filters on the left. Latest reviews (once Recently reviewed) is now at /reviews and can be sorted by score; Top rated has the filters too.
 - The menu's Publish is now Add a mod.
 - A mod's page has two buttons: Mod manager, which opens your mod manager (EDGEdeck, or another that supports EDGEmods links) to install it with its requirements, and Manual download.

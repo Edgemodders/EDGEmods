@@ -110,7 +110,6 @@ function accountMenu(ctx: PageContext): Html {
       <a href="/me?tab=reviews">My reviews</a>
       <a href="/me?tab=mods">My mods</a>
       <a href="/me?tab=settings">Settings</a>
-      ${v.edgedb ? html`<a href="${v.edgedb}">EDGEdb</a>` : ''}
       ${v.admin ? html`<a href="/admin">Admin</a>` : ''}
       <form method="post" action="/auth/signout"><button type="submit">Sign out</button></form>
     </div></details>`;
@@ -127,9 +126,12 @@ function header(ctx: PageContext, meta: PageMeta): Html {
     ['/editor', 'Editor', 'editor'],
     ['/publish', 'Add a mod', 'publish'],
   ];
+  // EDGEdb, the game files database, at /edgedb/ (EDGEdb's pages, behind the sign-in): in the main row for those it is
+  // open to (admins and its allow list), moved there from the account menu (the owner, 2027-01-01).
+  if (ctx.viewer?.edgedb) nav.push([ctx.viewer.edgedb, 'Database', undefined]);
   return html`<header class="bar"><div class="wrap">
   <a class="logo" href="/"><span class="dot"></span>EDGE<span>mods</span></a>
-  <nav aria-label="Main">${nav.map(([href, label, key]) => html`<a href="${href}"${key === meta.nav ? html` aria-current="page"` : ''}>${label}</a>`)}</nav>
+  <nav aria-label="Main">${nav.map(([href, label, key]) => html`<a href="${href}"${key && key === meta.nav ? html` aria-current="page"` : ''}>${label}</a>`)}</nav>
   <form action="/mods" role="search"><label class="sr" for="topq">Search mods</label>
     <input class="search" id="topq" name="q" type="search" placeholder="Search mods" value="${ctx.q ?? ''}"></form>
   <div class="account">${accountMenu(ctx)}</div>

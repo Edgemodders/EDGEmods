@@ -166,12 +166,17 @@ describe("EDGEdb's own allow list", () => {
     assert.equal(res.status, 403);
   });
 
-  test("the menu has an EDGEdb link for an admin and for someone on the list, and nobody else's", async () => {
-    const menu = async (who, method) => (await t.get('/me', { headers: { cookie: (await signIn(t, tenant, who, { method })).cookie } })).text();
-    assert.match(await menu(LISTED, 'email'), /<a href="https:\/\/edgemods\.test\/edgedb\/">EDGEdb<\/a>/);
-    assert.match(await menu(ADMIN, 'google'), /<a href="https:\/\/edgemods\.test\/edgedb\/">EDGEdb<\/a>/);
-    assert.doesNotMatch(await menu(PLAYER, 'github'), />EDGEdb<\/a>/);
-    assert.doesNotMatch(await t.text('/'), />EDGEdb<\/a>/, 'not for visitors');
+  test("the main row has a Database link for an admin and for someone on the list, and nobody else's; the menu has none", async () => {
+    const pageFor = async (who, method) => (await t.get('/me', { headers: { cookie: (await signIn(t, tenant, who, { method })).cookie } })).text();
+    const mainRow = (h) => /<nav aria-label="Main">([\s\S]*?)<\/nav>/.exec(h)?.[1] ?? '';
+    const menu = (h) => /<div class="menu">([\s\S]*?)<\/div><\/details>/.exec(h)?.[1] ?? '';
+    for (const [who, method] of [[LISTED, 'email'], [ADMIN, 'google']]) {
+      const h = await pageFor(who, method);
+      assert.match(mainRow(h), /<a href="https:\/\/edgemods\.test\/edgedb\/">Database<\/a>/, who.nickname);
+      assert.doesNotMatch(menu(h), /edgedb/i, `${who.nickname}: moved out of the account menu (the owner, 2027-01-01)`);
+    }
+    assert.doesNotMatch(await pageFor(PLAYER, 'github'), />Database<\/a>/);
+    assert.doesNotMatch(await t.text('/'), />Database<\/a>/, 'not for visitors');
   });
 });
 
