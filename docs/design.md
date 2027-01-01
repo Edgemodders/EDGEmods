@@ -274,6 +274,10 @@ Asked by the owner on 2027-01-01: referrals that only point to a mod hosted else
 
 Open for the owner: the entries themselves (add, merge, rename).
 
+**For a later look: a short Claude call (the owner, 2027-01-01, "something to keep in the notes for a later look"):** not built; exact tag matching and each subcategory's list of like words come first. Two places a cheap model could help, each with the owner's go first:
+- Web cards found by a type's own search have no tags: one call per new card, in the scheduled job (never per visitor), could place it under a subcategory from its title and description. Look once stored cards exist, at how many sit under a type with no subcategory.
+- At publish time, a suggestion of subcategory tags from the mod's name and summary, pre-selected for the modder to confirm or change, never set by itself (AI stays optional).
+
 **Stored referrals wait on this (the owner, 2027-01-01):** "If the AI category search ends up working well then we might not need the mod referral registration." RF1 and RF2 wait until From the web can be tried; they may be dropped.
 
 **Category searches by meaning (the owner, 2027-01-01):** the AI search services are worth paying for if a browse filter can become a plain-words query ("Clothing" becomes "Cyberpunk 2077 clothing mods") that the service narrows on its side. The site's type filter maps to such a query, one per type, with the visitor's words added.
