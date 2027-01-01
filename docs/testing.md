@@ -113,6 +113,8 @@ Step 2 deploys into the game folder through EDGEdeck; EDGEdeck's undo takes it o
 
 **Report:** the step that went otherwise, the message, and the **EDGEmods** output channel's last lines.
 
+**Run:** step 1 by the owner on 2027-01-01 (the test mod added to EDGEdeck through an EDGEmods download at 15:05; the game was running, so no deploy then). Step 2: EDGEweb's deploy put the mod in the game at 18:14 (`init.lua` in `bin\x64\plugins\cyber_engine_tweaks\mods\edgemods-test-mod`), but Cyber Engine Tweaks itself is not in the game (the library has five versions of it, all off), so the line cannot appear: step 2 waits on Cyber Engine Tweaks being turned on in EDGEdeck and deployed. Found: EDGEdeck was handed the mod with `"requires": []`, as `installMods` takes only EDGEmods mods as requirements; a link requirement (Cyber Engine Tweaks, from Nexus) reaches EDGEdeck nowhere, so its deploy does not warn. EDGEmods says it in the install question and after the install; a way to pass it to EDGEdeck is a request to EDGEdeck, for the owner to agree. Steps 3 and 4 are the owner's.
+
 ## 4. An assistant installs the test mod
 
 **Phases:** R4d, and RV5 (steps 5 and 6). **Shows:** an assistant finds a mod, explains what it needs, reads its reviews and hands the install to VS Code, through the EDGEmods MCP server. **Time:** about 10 minutes. **Cost:** a few Claude Code messages.
