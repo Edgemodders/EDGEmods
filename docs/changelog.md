@@ -14,6 +14,8 @@ How to keep it (the convention in every Edgemodders repo, 2026-10-19):
 
 ### New
 
+- From the web, stored (not shown on the site yet): the taxonomy of mod types and their subcategories (Clothing › Shoes, Vehicles › Cars, ...), a store for cards from a weekly web search per subcategory, and the command that fills it (`edgemods-webcards.mjs`, with a dry run that lists the searches and their cost). Nexus Mods is never kept. It goes on edgemods.ai only after Perplexity's answer.
+
 - Themes: pick Yellow HUD (the usual look) or Red HUD (REDnode's in-game overlay look) at the bottom of any page, or in your account menu. Your browser remembers it; no account needed, and it works without JavaScript.
 - Upkeep without a release: a mod's name, summary, type, tags, links and card now come from its repository's latest commit, like its page, so fixing them needs no new version. Versions, files, requirements and license still change only with a release.
 - Edit the page also edits the mod's name, summary, type, tags, links, adult flag and card, saved with the page in one commit; pictures the page no longer shows are taken out of the repository.

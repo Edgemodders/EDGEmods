@@ -241,11 +241,18 @@ Asked by the owner on 2027-01-01: referrals that only point to a mod hosted else
 |---|---|
 | What is stored | One card per web page: its address, title and description as the search gave them, the site's name, the taxonomy entry or entries it was found under, when it was first and last seen. No page text, no pictures. In `site.db` (`web_cards`, with FTS5 over title and description) |
 | How it fills | A scheduled job runs one Perplexity Search query per taxonomy entry (below): "Cyberpunk 2077" plus the entry's words plus "mod". Results from `nexusmods.com`, from the do-not-refer list and (with the adult setting) adult pages are dropped before they are stored, and again when shown. A card not seen for a few runs is hidden, then removed |
-| Cost | About 90 subcategory entries plus one per type: weekly, about 450 searches a month, about $2 at $5 per 1,000; daily, about $16. Weekly to start |
+| Cost | 66 subcategories plus one search per type: 80 searches a run, about $0.40; weekly, about 350 a month, under $2; daily, about $12. Weekly to start |
 | What visitors search | Only the stored cards, through the site's own search box and the browse filters (a type and subcategory pick the entries' cards). No visitor search reaches Perplexity |
 | Live search | Later, as part of a paid subscription tier (with R3f), passing a visitor's own words to Perplexity. Mods stay free to download: this is a search feature, not a paywall on mods |
 | Before it shows on edgemods.ai | The owner asks Perplexity whether keeping results and searching them on our own site is allowed (its terms grant display "solely within the Customer Applications" and say nothing on keeping results). Until then it runs on a PC's site only |
 | Exa | Out: its Terms of Service, 4.2(a), forbid copying, storing, displaying or publishing anything obtained through it without written permission, beyond a browser's temporary cache |
+
+**WC1 built 2027-01-01** (the owner: "We can move forward with storing them"; EDGEweb's night run): the store and the job, no page yet.
+- **The taxonomy** as one file, `packages/format/src/taxonomy.ts` (`TAXONOMY`, `subcategoriesOf(type, tags)`, `searchQueries()`), with `test/taxonomy.test.mjs`: every type, tags the format accepts, a mod's subcategories from its tags.
+- **The store:** `packages/server/src/webcards.ts`, site.db migration 15 (`web_cards`, `web_card_entries`, `web_cards_fts`), `WebCards.record()` (kept, left out with why, missed runs: hidden after 3, removed after 6) and `search()` (words, entries, a type taking its subcategories).
+- **The client:** `searchWeb()`, Perplexity's `POST https://api.perplexity.ai/search` (read from its API reference that day: `query`, `max_results` up to 20, `search_domain_filter` with `-nexusmods.com`; no safe-search setting, so the site's own adult words leave such pages out).
+- **The job:** `packages/server/bin/edgemods-webcards.mjs fill [--dry-run] [--entry] [--max]` and `list`; `EDGEMODS_PERPLEXITY_KEY`, `EDGEMODS_WEB_BLOCKED` (the do-not-refer list). `fill --dry-run` lists the 80 queries and the cost, sending nothing.
+- **Tested** against a stand-in for Perplexity (`test/webcards.test.mjs`); no live call made. Next, WC2: the cards on the website's search and browse pages behind `EDGEMODS_WEB_CARDS` (off on edgemods.ai until Perplexity's answer), and the do-not-refer list in Admin. The key and the first live run are the owner's.
 
 #### The taxonomy (Proposed, the owner, 2027-01-01)
 
