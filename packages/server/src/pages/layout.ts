@@ -139,7 +139,8 @@ export function siteHeader(ctx: PageContext, meta: PageMeta, opts: { themes?: bo
   const nav: [string, string, PageMeta['nav']][] = [
     // Browse already sorts by recently updated.
     ['/mods', 'Browse', 'browse'],
-    ['/mods?sort=new', 'New', 'new'],
+    // Newest mods first; "Recent" since 2027-01-02 (the owner), once "New".
+    ['/mods?sort=new', 'Recent', 'new'],
     ['/reviews', 'Reviews', 'reviews'],
     // News (the owner, 2027-01-02): the stories page.
     ['/news', 'News', 'news'],
