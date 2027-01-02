@@ -66,15 +66,21 @@ describe('themes', () => {
     assert.equal(cross.headers.getSetCookie().length, 0);
   });
 
-  test('the account menu has the picker too, but not the header EDGEdb\'s pages fetch', async () => {
+  test('the account menu has the picker too, and so does the header EDGEdb\'s pages fetch, back to their page', async () => {
     const { cookie } = await signIn(t, tenant, GITHUB);
     const page = await (await t.get('/mods', { headers: { cookie: `${cookie}; edgemods_theme=hud-red` } })).text();
     const menu = page.slice(page.indexOf('<details class="usermenu">'), page.indexOf('</details>'));
     assert.match(menu, /<div class="menutheme"><form class="themepick"[^>]*>.*value="hud-red" aria-pressed="true"/s);
     assert.equal(themeOn(page), 'hud-red');
-    const header = await t.get('/api/v1/header?at=database', { headers: { cookie: `${cookie}; edgemods_theme=hud-red` } });
+    const header = await t.get('/api/v1/header?at=database&return=%2Fedgedb%2Fgraph%3Fcatalog%3Dstock251', { headers: { cookie: `${cookie}; edgemods_theme=hud-red` } });
     assert.equal(header.status, 200);
-    assert.doesNotMatch(await header.text(), /themepick/);
+    const row = await header.text();
+    assert.match(row, /<form class="themepick"[^>]*>.*name="return" value="\/edgedb\/graph\?catalog=stock251".*value="hud-red" aria-pressed="true"/s);
+    // Only an EDGEdb page of this site; anything else goes back to EDGEdb's top.
+    for (const bad of ['https%3A%2F%2Fevil.test%2Fedgedb%2F', '%2F%2Fevil.test%2Fedgedb%2F', '%2Fmods', '']) {
+      const other = await (await t.get(`/api/v1/header?at=database&return=${bad}`, { headers: { cookie } })).text();
+      assert.match(other, /name="return" value="\/edgedb\/"/, bad);
+    }
   });
 
   test('the stylesheets follow data-theme: site.css and header.css default to yellow and carry the red theme', async () => {

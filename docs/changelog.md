@@ -65,6 +65,7 @@ How to keep it (the convention in every Edgemodders repo, 2026-10-19):
 ### Changed
 
 - The header row's New (the newest mods first) is now called Recent.
+- The Database pages (EDGEdb) follow your theme: in the Red HUD, their pages and charts are red too, with a chart palette of their own. The account menu there has the theme picker.
 - Database, the game files database (EDGEdb), is in the main menu for the people it is open to, instead of the account menu. Since 2027-01-01 that is everyone signed in.
 - Database is part of the main site, as Reviews is: its pages have the site's own header (with your account menu), and a Database bar under it for the database's own pages.
 - EDGEmod Reviews is part of the main site: the main menu stays, a Reviews bar sits under it (Latest reviews, Top rated, How scores work, My reviews), and every review page has the browse page's filters on the left. Latest reviews (once Recently reviewed) is now at /reviews and can be sorted by score; Top rated has the filters too.

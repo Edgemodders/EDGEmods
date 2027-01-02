@@ -16,7 +16,7 @@
 
 /* The theme's colours, set on the header itself so the other site's own variables never reach it: the Yellow HUD
    unless <html> says data-theme="hud-red" (site.css's :root blocks hold the same values; change both together).
-   EDGEdb's pages set no theme, so their header stays yellow. */
+   EDGEdb's pages follow the theme too: their Red HUD twins carry data-theme="hud-red" (the owner, 2027-01-02). */
 .edgemods-header {
   --bg: #08090d; --bg-rgb: 8, 9, 13; --panel: #10131b; --panel-2: #151925; --line: #262c3d; --field-line: var(--line);
   --fg: #e3e6ee; --dim: #8a93a8; --soft: #c3c9d8;

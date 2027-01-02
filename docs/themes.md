@@ -15,7 +15,7 @@ The website has two colour themes. **Yellow HUD** is the default, the EDGE house
 | The themes | `src/themes.ts` | The list, the default, the cookie. |
 | The colours | `public/site.css` (`:root` and `:root[data-theme="hud-red"]`) and `public/header.css` | Every rule uses a role name (`--accent`, `--danger`, `--sub`), never a hue. Each theme sets the roles. |
 
-EDGEdb's pages load `header.css` alone and set no theme. The header sets its own colours on `.edgemods-header`, so it stays yellow there. The header that `GET /api/v1/header` sends has no theme picker. EDGEdb's sub-bar keeps EDGEdb's own `--panel` and `--green` unless its page sets `data-theme="hud-red"`.
+**EDGEdb's pages follow the theme too (the owner, 2027-01-02).** They share the cookie, as they share the address. EDGEdb's `tools/sync-web.mjs` writes a twin of each page, stylesheet and script for the Red HUD (`<name>.hud-red.<ext>`): made with a red chart palette (`red` in EDGEdb's `api/palette.json`) and its page colours (the Yellow HUD's own colours as the Red HUD's roles above), each page marked `data-theme="hud-red"` and linking the twins. EDGEdb's API sends a page's twin, and its graph answers in the red palette, when the cookie says `hud-red`. The header row sets its own colours on `.edgemods-header`, from `data-theme`, so it follows. The header that `GET /api/v1/header` sends has the theme picker in the account menu, returning to the EDGEdb page (`return=`, only `/edgedb/...`); EDGEdb's `edgemods-header.js` sends the choice and loads the page again, keeping the explorer's `#/...`.
 
 The VS Code extension's mod tabs (`embed`) have no `<html>` of the site's, so they stay yellow.
 

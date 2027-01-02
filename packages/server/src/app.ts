@@ -1127,7 +1127,12 @@ export function createApp(deps: AppDeps): express.Express {
       res.status(404).json({ error: 'not-found' });
       return;
     }
-    res.type('html').send(siteHeader(ctxOf(req), { title: 'Database', nav: 'database' }, { themes: false }).value);
+    // With the theme picker (the owner, 2027-01-02: EDGEdb's pages follow the theme), which returns to the EDGEdb page
+    // that asked (its script reloads the page instead, keeping the explorer's #/...).
+    const ctx = ctxOf(req);
+    const back = typeof req.query.return === 'string' ? req.query.return : '';
+    const page = /^\/edgedb\/[^\s]*$/.test(back) && safeReturn(back) === back ? back : '/edgedb/';
+    res.type('html').send(siteHeader({ ...ctx, path: page }, { title: 'Database', nav: 'database' }).value);
   });
 
   app.get('/api/v1/me', (req, res) => {
