@@ -50,7 +50,7 @@ export interface PageMeta {
   /** An image for link previews (Discord, Reddit): a path on this site. */
   image?: string;
   /** Which navigation link is the current page. */
-  nav?: 'browse' | 'new' | 'publish' | 'reviews' | 'deck' | 'editor' | 'database';
+  nav?: 'browse' | 'new' | 'publish' | 'reviews' | 'news' | 'deck' | 'editor' | 'database';
   /** EDGEmod Reviews, the review site within the site: its name in the title. */
   site?: 'reviews';
   /** Leave out of search engines. */
@@ -141,6 +141,8 @@ export function siteHeader(ctx: PageContext, meta: PageMeta, opts: { themes?: bo
     ['/mods', 'Browse', 'browse'],
     ['/mods?sort=new', 'New', 'new'],
     ['/reviews', 'Reviews', 'reviews'],
+    // News (the owner, 2027-01-02): the stories page.
+    ['/news', 'News', 'news'],
     ['/deck', 'Browser Deck', 'deck'],
     ['/editor', 'Editor', 'editor'],
     ['/publish', 'Add a mod', 'publish'],

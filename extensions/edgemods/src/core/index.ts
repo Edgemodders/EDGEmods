@@ -13,7 +13,7 @@ export { addLine, connect, entryFor, entryText, findAssistants, pluginWith, remo
 export { EDGEDB_SCOPE, PASS_MARGIN_MS, PassKeeper, type EdgedbPass } from './edgedb.js';
 export { pageLink, type PageLink } from './pagelinks.js';
 export { findArchives, githubRepoOf, ignoresRaw, PublishClient, publishRemote, type DraftFile, type DraftRequirement, type DraftView, type PublishRepo, type PublishStatus, type ReleaseFile } from './publish.js';
-export { bytes, htmlText, installPlan, INSTRUCTIONS, modInfo, modReviews, requestInstall, requestPublish, searchMods, type ToolResult } from './tools.js';
+export { bytes, htmlText, installPlan, INSTRUCTIONS, modInfo, modReviews, modsNews, modsTrending, requestInstall, requestPublish, searchMods, type ToolResult } from './tools.js';
 export { EDITOR_SCHEMES, Session, SIGN_IN_WAIT_MS, type Account, type SecretStore } from './session.js';
 export { askBroker, BrokerError, brokerFile, startBroker, type BrokerAnswer, type BrokerHandler, type BrokerInfo } from './broker.js';
 export { checkRepos, detailsFields, draftSummary, editFields, editQuestion, filesFields, localFiles, pictureFiles, placePictures, prepareQuestion, publishQuestion, requirementsFields, type AssistDetails, type AssistFile, type AssistRepo, type EditView, type LocalFile, type PageEdit } from './assistpublish.js';

@@ -9,8 +9,10 @@ import { BURST, HIDDEN_WORDS, isReviewReportReason, REVIEW_REPORT_REASONS, type 
 import { REPORT_REASONS, type AdminUser, type BlockEntry, type Report } from '../site-store.js';
 import { ago } from '../words.js';
 import { page, type PageContext } from './layout.js';
+import { adminNewsTab } from './news.js';
+import type { NewsItem } from '../news.js';
 
-export const ADMIN_TABS = ['overview', 'mods', 'users', 'reviews', 'reports', 'blocklist', 'log'] as const;
+export const ADMIN_TABS = ['overview', 'mods', 'users', 'reviews', 'reports', 'news', 'blocklist', 'log'] as const;
 export type AdminTab = (typeof ADMIN_TABS)[number];
 
 /** The notes an action leaves; fixed sentences, so nothing from the address is shown. */
@@ -32,6 +34,7 @@ export const ADMIN_NOTES = {
   'review-hidden': 'The review is hidden: it left the score, and its place says why. Its open reports are closed.',
   'review-shown': 'The review shows again and counts in the score.',
   'review-closed': 'The report is closed. The review stays as it was.',
+  'story-deleted': 'The story is deleted.',
   unknown: 'That did not match anything. Reload the page and try again.',
 } as const;
 export type AdminNote = keyof typeof ADMIN_NOTES;
@@ -58,6 +61,8 @@ export interface AdminData {
   names: Map<string, string>;
   blocklist: BlockEntry[];
   audit: { at: string; who: string; action: string; detail: string }[];
+  /** Every news story, drafts first (Admin › News). */
+  news: NewsItem[];
 }
 
 const sec = (id: string, title: string, body: Html): Html =>
@@ -66,7 +71,7 @@ const sec = (id: string, title: string, body: Html): Html =>
 export function adminPage(ctx: PageContext, d: AdminData): Html {
   const open = d.reports.filter((r) => r.status === 'open').length + d.reviewReports.filter((r) => r.status === 'open').length;
   const tabs: [AdminTab, string][] = [
-    ['overview', 'Overview'], ['mods', 'Mods'], ['users', 'Users'], ['reviews', 'Reviews'], ['reports', `Reports (${open})`], ['blocklist', `Blocklist (${d.blocklist.length})`], ['log', 'Log'],
+    ['overview', 'Overview'], ['mods', 'Mods'], ['users', 'Users'], ['reviews', 'Reviews'], ['reports', `Reports (${open})`], ['news', 'News'], ['blocklist', `Blocklist (${d.blocklist.length})`], ['log', 'Log'],
   ];
   const panel = (key: AdminTab, body: Html): Html => html`<div class="tabpanel" id="tab-${key}" role="tabpanel" data-panel="${key}"${key === d.tab ? '' : html` hidden`}>${body}</div>`;
   return page(ctx, { title: 'Admin', noindex: true }, html`<main class="wrap">
@@ -78,6 +83,7 @@ export function adminPage(ctx: PageContext, d: AdminData): Html {
     ${panel('users', usersTab(d))}
     ${panel('reviews', reviewsTab(d))}
     ${panel('reports', reportsTab(d))}
+    ${panel('news', adminNewsTab(d.news))}
     ${panel('blocklist', blocklistTab(d))}
     ${panel('log', logTable(d.audit))}
   </main>`);

@@ -486,3 +486,23 @@ Use the site at the address in the App's callback URLs (`http://localhost:8800` 
 **Report:** the step that went otherwise, with the EDGEmods output channel's lines (they name the zip and its size).
 
 **Run:** steps 1 to 3 passed by EDGEweb's script on 2027-01-01 on 3c74d7c (a scratch profile with REDcode and a new project, T15Proj: "Looks like: clothing" after the pack, `packed/` joined the left-out list). Step 4 half: REDcode's Project view came up with nothing picked, because `revealInProject` answers false for the `.cpmodproj`; Open in REDcode reveals the project's `source/archive` folder since (then `resources`, then `raw`). The run also found that Pack on a project with nothing to pack said nothing in the window (only REDcode's log did); the view and Publish now say "Nothing was packed" with why. Step 4 passed on its rerun the same day on 870cef4 (REDcode's Project view with the Archive folder picked). Steps 1 to 4 passed by script; steps 5 to 12 are the owner's.
+
+## 16. News and Trending
+
+**Phase:** News and Trending ([the design](design.html#news-and-trending-the-owner-2027-01-02-built-the-same-day)). **Shows:** an admin writes a story, publishes it, and it shows on the News page, on its own page and on the home page beside Trending. **The owner's**, as an admin on edgemods.ai. **Time:** about 10 minutes.
+
+**Needs:** signed in on edgemods.ai as an admin; a picture for the story (PNG, JPEG or WebP, about 1280 × 640). A published story is seen by everyone who reaches the site.
+
+1. **Admin › News**, then **New story**. Give a title, a summary and a few lines of markdown (a `##` heading, **bold**, a link), **Save as a draft**. **Expect:** "The story is saved as a draft", and its address once published.
+2. **look at it now**. **Expect:** the story, marked "A draft: only admins see it".
+3. Open the same address in a private window (signed out). **Expect:** not found.
+4. Back in the editor: **Upload** the picture. **Expect:** "The picture is saved" and the picture shown.
+5. **Publish**. **Expect:** "The story is published".
+6. **News** in the header row. **Expect:** the story's card with its picture, date, title and summary; **Read the story** opens its page.
+7. The home page. **Expect:** after Recently updated, **03 News** with the story's date and title, and **04 Trending** with the mods most downloaded in the last 7 days (or "No downloads in the last 7 days yet"); Recently reviewed is **05**.
+8. Change the summary and **Save**. **Expect:** the new words on the card; the story's address is the same.
+9. **Look:** do the two home columns read well side by side, and on a phone one under the other? (Yes or no, and what to change.)
+
+**After:** **Back to a draft** or **Delete** (tick the box) if it was a test story.
+
+**Report:** the step that went otherwise, and a screenshot.

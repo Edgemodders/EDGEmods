@@ -711,3 +711,44 @@ td small.why { display: block; max-width: 420px; margin-top: 4px; color: var(--s
 :root[data-theme="hud-red"] .pub-issues:not(.adv) li::before { color: var(--danger); }
 :root[data-theme="hud-red"] .panel.warn { border-left: 4px solid var(--danger); }
 :root[data-theme="hud-red"] .pub-field input:invalid:not(:placeholder-shown):not(:focus) { border-style: dashed; border-color: var(--danger); }
+
+/* News and Trending (the owner, 2027-01-02): the home page's two columns, the News page's cards, a story's page and
+   Admin's story editor. */
+.split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 32px; }
+@media (max-width: 800px) { .split { grid-template-columns: 1fr; } }
+.split .dim.small { margin: -8px 0 10px; font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+.newslist, .trending { list-style: none; margin: 0; padding: 0; }
+.newslist li, .trending li { display: flex; align-items: baseline; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.newslist li:last-child, .trending li:last-child { border-bottom: 0; }
+.newslist time { flex: 0 0 auto; font-family: var(--mono); font-size: 12px; letter-spacing: .06em; color: var(--dim); min-width: 92px; }
+.newslist a, .trending a { color: var(--fg); text-decoration: none; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.newslist a:hover, .trending a:hover { color: var(--accent-2); }
+.trending { counter-reset: trend; }
+.trending li { counter-increment: trend; }
+.trending li::before { content: counter(trend, decimal-leading-zero); flex: 0 0 auto; font-family: var(--mono); font-size: 12px; color: var(--accent); min-width: 22px; }
+.trending .dim { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.trending .n { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 13px; color: var(--soft); white-space: nowrap; }
+.trending .n svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; }
+.newslist + .empty, .split .empty { padding: 18px 0; text-align: left; }
+.newscards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); margin-top: 18px; }
+.newscard { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); min-width: 0; }
+.newscard .img { display: block; aspect-ratio: 2 / 1; overflow: hidden; border-bottom: 1px solid var(--line); background: var(--panel-2); }
+.newscard .img img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.newscard .body { display: flex; flex-direction: column; gap: 8px; padding: 16px 18px 18px; flex: 1; }
+.newscard time { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.newscard h2 { margin: 0; font-size: 22px; line-height: 1.15; }
+.newscard h2 a { color: var(--fg); text-decoration: none; } .newscard h2 a:hover { color: var(--accent-2); }
+.newscard p { margin: 0; color: var(--soft); }
+.newscard .more { margin-top: auto; padding-top: 6px; font-family: var(--mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; text-decoration: none; }
+.story .pagehead h1 { font-size: clamp(34px, 6vw, 60px); line-height: 1.02; text-transform: none; }
+.story .pagehead .lede { margin-top: 14px; }
+.storypic { margin: 18px 0 24px; border: 1px solid var(--line); background: var(--panel-2); }
+.storypic img { display: block; width: 100%; max-height: 520px; object-fit: cover; }
+.story .readme { max-width: 78ch; padding-bottom: 16px; }
+.newsedit .stack { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.newsedit .stack input.search, .newsedit .stack textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 17px; color: var(--fg); background: var(--bg); border: 1px solid var(--field-line); padding: 8px 10px; resize: vertical; }
+.newsedit .stack textarea.mono { font-family: var(--mono); font-size: 14px; line-height: 1.5; }
+.newsedit .stack input.search:focus, .newsedit .stack textarea:focus { outline: none; border-color: var(--accent); }
+.newsedit .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; }
+.newsedit .panel.acts { margin-top: 16px; justify-content: space-between; }
+.storythumb { max-width: 320px; border: 1px solid var(--line); }

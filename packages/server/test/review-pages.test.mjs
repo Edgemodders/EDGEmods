@@ -296,7 +296,7 @@ describe('EDGEmod Reviews pages (RV2)', () => {
     assert.match((await page('/reviews?view=top&score=good')).text, /No rated mods match\. Try fewer filters\./);
 
     const home = await page('/');
-    assert.match(home.text, /<span class="id">03<\/span>Recently reviewed<\/h2>/);
+    assert.match(home.text, /<span class="id">05<\/span>Recently reviewed<\/h2>/, 'after 03 News and 04 Trending (2027-01-02)');
     assert.match(home.text, /<a class="rv-mod" href="\/reviews\/street-cred">Street Cred<\/a>/, 'the newest review on top');
   });
 });

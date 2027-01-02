@@ -27,6 +27,9 @@ import type { ImageCache } from './images.js';
 import { ACCOUNT_TABS, accountPage, deletedPage, NOTES, signInPage, welcomePage, type AccountTab, type Note } from './pages/account.js';
 import { browsePage, defaultSort, homePage } from './pages/browse.js';
 import { Decks, parseDeck } from './decks.js';
+import { News, NEWS_LIMITS, parseStory, type NewsItem } from './news.js';
+import { NEWS_NOTES, newsPage, storyEditPage, storyPage, type NewsNote } from './pages/news.js';
+import { readUpload, UploadError } from './multipart.js';
 import { SteamLinks, steamOwnership, steamSignInUrl, verifySteamAnswer } from './steam.js';
 import { EdgedbPasses, passOf } from './edgedb.js';
 import { deckPage } from './pages/deck.js';
@@ -93,6 +96,7 @@ export function createApp(deps: AppDeps): express.Express {
   const usernames = new Usernames(site, (key) => catalog.modderId(key));
   const reviews = new Reviews(site.db, catalog);
   const decks = new Decks(site.db);
+  const news = new News(site.db, config.dataDir);
   const steam = new SteamLinks(site.db);
   const steamFetch = deps.steamFetch ?? fetch;
   const registry = new Registry(site.db);
@@ -190,7 +194,7 @@ export function createApp(deps: AppDeps): express.Express {
   });
 
   // ---- pages ----
-  app.get('/', (req, res) => send(res, homePage(ctxOf(req), catalog, reviews.recent({ size: 3 }, Boolean(viewerOf(req)?.adult)).reviews)));
+  app.get('/', (req, res) => send(res, homePage(ctxOf(req), catalog, reviews.recent({ size: 3 }, Boolean(viewerOf(req)?.adult)).reviews, news.published(5))));
 
   app.get('/mods', (req, res) => {
     const query = parseQuery(req, Boolean(viewerOf(req)?.adult));
@@ -684,7 +688,145 @@ export function createApp(deps: AppDeps): express.Express {
       names: new Map([...modIds].map((id) => [id, catalog.indexed(id)?.name ?? id])),
       blocklist: site.blocklist(),
       audit: site.auditLog(),
+      news: news.all(),
     }));
+  });
+
+  // ---- News (the owner, 2027-01-02): the News page, a story's page, its picture, and Admin's story editor ----
+  const NEWS_PAGE = 12;
+  app.get('/news', (req, res) => {
+    const total = news.countPublished();
+    const pages = Math.max(1, Math.ceil(total / NEWS_PAGE));
+    const n = Math.min(Math.max(Number.parseInt(String(req.query.page ?? '1'), 10) || 1, 1), pages);
+    send(res, newsPage(ctxOf(req), news.published(NEWS_PAGE, (n - 1) * NEWS_PAGE), { page: n, pages }));
+  });
+  /** A story by its address: published for everyone, a draft for admins only (else not found). */
+  const storyFor = (req: Request): NewsItem | undefined => {
+    const item = news.bySlug(String(req.params.slug));
+    if (!item) return undefined;
+    if (item.status === 'published') return item;
+    const viewer = accounts.userOf(req);
+    return viewer && accounts.isAdmin(viewer) ? item : undefined;
+  };
+  app.get('/news/:slug', (req, res) => {
+    const item = storyFor(req);
+    if (!item) return send(res, notFound(ctxOf(req)), 404);
+    if (item.status !== 'published') noStore(res);
+    const viewer = accounts.userOf(req);
+    send(res, storyPage(ctxOf(req), item, { admin: Boolean(viewer && accounts.isAdmin(viewer)) }));
+  });
+  app.get('/news/:slug/picture', (req, res) => {
+    const item = storyFor(req);
+    const pic = item && news.picture(item);
+    if (!pic) {
+      res.status(404).end();
+      return;
+    }
+    res.set({ 'Content-Type': pic.type, 'Cache-Control': item.status === 'published' ? 'public, max-age=86400' : 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+    res.send(pic.bytes);
+  });
+
+  const storyForm = express.urlencoded({ extended: false, limit: '96kb', parameterLimit: 10 });
+  const newsNoteOf = (req: Request): NewsNote | undefined => (Object.keys(NEWS_NOTES).includes(String(req.query.note)) ? (req.query.note as NewsNote) : undefined);
+  app.get('/admin/news/new', (req, res) => {
+    if (!adminOf(req, res)) return;
+    noStore(res);
+    send(res, storyEditPage(ctxOf(req), undefined, {}));
+  });
+  app.get('/admin/news/:id', (req, res) => {
+    if (!adminOf(req, res)) return;
+    noStore(res);
+    const item = news.byId(Number(req.params.id));
+    if (!item) return backToAdmin(res, 'news', 'unknown');
+    send(res, storyEditPage(ctxOf(req), item, { note: newsNoteOf(req) }));
+  });
+  app.post('/admin/news', storyForm, (req, res) => {
+    if (refuse(req, res)) return;
+    const user = adminOf(req, res);
+    if (!user) return;
+    const values = { title: field(req, 'title'), summary: field(req, 'summary'), body: field(req, 'body') };
+    const story = parseStory(values);
+    if (typeof story === 'string') return send(res, storyEditPage(ctxOf(req), undefined, { problem: story, values }), 400);
+    const item = news.create(story, { id: user.id, name: user.username ?? user.name });
+    site.log(who(user), 'Wrote a news story', `${item.id}: ${item.title}`);
+    res.redirect(303, `/admin/news/${item.id}?note=created`);
+  });
+  app.post('/admin/news/:id', storyForm, (req, res) => {
+    if (refuse(req, res)) return;
+    const user = adminOf(req, res);
+    if (!user) return;
+    const item = news.byId(Number(req.params.id));
+    if (!item) return backToAdmin(res, 'news', 'unknown');
+    const back = (note: NewsNote): void => res.redirect(303, `/admin/news/${item.id}?note=${note}`);
+    switch (field(req, 'action')) {
+      case 'save': {
+        const values = { title: field(req, 'title'), summary: field(req, 'summary'), body: field(req, 'body') };
+        const story = parseStory(values);
+        if (typeof story === 'string') return send(res, storyEditPage(ctxOf(req), item, { problem: story, values }), 400);
+        news.update(item.id, story);
+        site.log(who(user), 'Changed a news story', `${item.id}: ${story.title}`);
+        return back('saved');
+      }
+      case 'publish':
+        news.setStatus(item.id, 'published');
+        site.log(who(user), 'Published a news story', `${item.id}: ${item.title}`);
+        return back('published');
+      case 'unpublish':
+        news.setStatus(item.id, 'draft');
+        site.log(who(user), 'Took a news story back to a draft', `${item.id}: ${item.title}`);
+        return back('unpublished');
+      case 'picture-remove':
+        news.removePicture(item.id);
+        site.log(who(user), 'Took a news story\'s picture away', String(item.id));
+        return back('picture-removed');
+      case 'delete':
+        if (field(req, 'sure') !== 'yes') return back('saved');
+        news.remove(item.id);
+        site.log(who(user), 'Deleted a news story', `${item.id}: ${item.title}`);
+        return backToAdmin(res, 'news', 'story-deleted');
+      default:
+        return backToAdmin(res, 'news', 'unknown');
+    }
+  });
+  app.post('/admin/news/:id/picture', async (req, res) => {
+    if (refuse(req, res)) return;
+    const user = adminOf(req, res);
+    if (!user) return;
+    const item = news.byId(Number(req.params.id));
+    if (!item) return backToAdmin(res, 'news', 'unknown');
+    let problem: string | undefined;
+    try {
+      const up = await readUpload(req, { field: 'picture', max: NEWS_LIMITS.picture + 1, to: 'memory' });
+      problem = news.setPicture(item.id, up.bytes!);
+    } catch (err) {
+      problem = err instanceof UploadError ? err.message : 'The picture did not arrive. Try again.';
+    }
+    if (problem) return send(res, storyEditPage(ctxOf(req), item, { problem }), 400);
+    site.log(who(user), 'Gave a news story a picture', String(item.id));
+    res.redirect(303, `/admin/news/${item.id}?note=picture`);
+  });
+
+  // The news and Trending for assistants and the extension: published stories only, and what anyone sees.
+  const storyJson = (n: NewsItem, full: boolean) => ({
+    slug: n.slug, title: n.title, summary: n.summary, publishedAt: n.publishedAt, url: `${config.publicUrl}/news/${encodeURIComponent(n.slug)}`,
+    ...(full ? { text: n.body } : {}),
+  });
+  app.get('/api/v1/news', (req, res) => {
+    const limit = Math.min(Math.max(Number.parseInt(String(req.query.limit ?? '10'), 10) || 10, 1), 50);
+    res.json({ news: news.published(limit).map((n) => storyJson(n, false)) });
+  });
+  app.get('/api/v1/news/:slug', (req, res) => {
+    const item = news.bySlug(String(req.params.slug));
+    if (!item || item.status !== 'published') {
+      res.status(404).json({ error: 'not-found' });
+      return;
+    }
+    res.json(storyJson(item, true));
+  });
+  app.get('/api/v1/trending', (req, res) => {
+    const viewer = viewerOf(req);
+    const limit = Math.min(Math.max(Number.parseInt(String(req.query.limit ?? '10'), 10) || 10, 1), 50);
+    res.json({ days: 7, mods: catalog.trending(limit, Boolean(viewer?.adult)).map((c) => ({ id: c.id, name: c.name, type: c.type, summary: c.summary, downloadsThisWeek: c.recent, downloads: c.downloads })) });
   });
 
   /** Who an admin is in the log: their username, or their user id. */

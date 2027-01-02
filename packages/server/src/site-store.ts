@@ -12,6 +12,7 @@ import { REGISTRY_MIGRATION } from './registry.js';
 import { recomputeScore, REVIEW_REPORTS_MIGRATION, REVIEWS_MIGRATION } from './reviews.js';
 import { EDGEDB_PASSES_MIGRATION } from './edgedb.js';
 import { WEB_CARDS_MIGRATION } from './webcards.js';
+import { NEWS_MIGRATION } from './news.js';
 import { STEAM_LINKS_MIGRATION } from './steam.js';
 
 /** Each step brings the database from the version before it; PRAGMA user_version records how far it is. */
@@ -165,6 +166,8 @@ const MIGRATIONS = [
   EDGEDB_PASSES_MIGRATION,
   // From the web, stored: cards from the scheduled searches (src/webcards.ts).
   WEB_CARDS_MIGRATION,
+  // News: stories admins write (src/news.ts).
+  NEWS_MIGRATION,
 ];
 
 export const REPORT_REASONS = {

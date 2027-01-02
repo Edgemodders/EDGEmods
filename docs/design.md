@@ -361,6 +361,22 @@ A mod with no GitHub repository: the modder uploads its zips to edgemods.ai, whi
 | The bucket, its region, the per-file and per-modder limits | `edgemods-files` beside the server's region; 2 GB a file; the per-modder space limit still to set when HS1 is built |
 | The order | PV1 first, then RF1 (now waiting on From the web), then HS1 and HS2 with R3f |
 
+## News and Trending (the owner, 2027-01-02; built the same day)
+
+The owner: a new section below Recently updated on the home page, with two columns, "03 News" and "04 Trending". News: up to 5 links to stories; a News link in the header row opens the News page, a card for each story, each linking to the story's own page. Trending: up to 10 mods with the most downloads over the past 7 days.
+
+| Point | Built |
+|---|---|
+| Who writes news | EDGEmods' admins, in **Admin › News** (the session's pick, as the owner named no source): title, summary (the card's and the home column's words, up to 300 characters), the story in markdown (up to 40,000 characters), one picture (PNG, JPEG or WebP up to 5 MB, checked by its bytes). A story is a draft until published; back to a draft or deleted (with a box to tick) at any time; every action in the log |
+| Where it shows | The home page's **03 News** (the 5 newest, date and title); `/news`, a card each (picture, date, title, summary, Read the story), 12 a page; `/news/<slug>`, the story (its address made from the first title and kept through edits). A draft's page is for admins only, marked as a draft; others get not found |
+| Safety | The story's text goes through the indexer's `renderMarkdown`, as strangers' pages do: no scripts, no pictures from other sites, headings a level down under the page's title. Everything else through the escaping template |
+| Trending | **04 Trending**: the 10 mods with the most downloads in the last 7 days (a download counts once per person, file and day, as every count on the site), only mods that show, under the same rule (`shownSql`) and the adult setting |
+| Recently reviewed | Becomes **05** |
+| For assistants and the extension | `GET /api/v1/news`, `/api/v1/news/<slug>`, `/api/v1/trending`; MCP tools `mods_news` (the list, or one story's text fenced as data) and `mods_trending` |
+| Code | `packages/server/src/news.ts` (site.db migration 16, `news`; pictures in `<data>/news/`), `src/pages/news.ts`, `Catalog.trending()`, the routes in `app.ts`, `public/site.css`; tests `test/news.test.mjs`; the extension's `src/core/tools.ts` and `src/mcp.ts` |
+
+Later, if wanted: the extension's side panel showing Trending and the news; an RSS feed of the news.
+
 ## Upkeep without a release (the owner, 2027-01-01; built the same day)
 
 The owner: "A new commit to edit the edgemods.json file should not count as a new release because a modder needs to manage the release of the mod itself and version separate from minor commits to readmes and metadata files … people don't really think that way in their heads." So a release is the modder's own act (a `v<version>` tag with its files), and commits between releases are upkeep that shows at once.

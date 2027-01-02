@@ -7,6 +7,8 @@ import { BANDS, type Review } from '../reviews.js';
 import { ago, bytes, date, daysSince, plural, typeLabel } from '../words.js';
 import { adultFacet, facetBox, ICON, imageUrl, likeButton, page, type PageContext } from './layout.js';
 import { cardScore, reviewItem } from './reviews.js';
+import { newsColumn } from './news.js';
+import type { NewsItem } from '../news.js';
 
 export { imageUrl };
 
@@ -36,8 +38,19 @@ export function card(ctx: PageContext, c: Card, now = Date.now()): Html {
     </div></article>`;
 }
 
-/** The home page; `reviews` are the newest few, for the Recently reviewed rail. */
-export function homePage(ctx: PageContext, catalog: Catalog, reviews: Review[] = []): Html {
+/** The home page's Trending column: the mods most downloaded in the last 7 days. */
+function trendingColumn(items: (Card & { recent: number })[]): Html {
+  return items.length
+    ? html`<ol class="trending">${items.map((c) => html`<li><a href="/mods/${c.id}">${c.name}</a><span class="dim">${typeLabel(c.type)}</span>
+        <span class="n" title="Downloads in the last 7 days">${ICON.down}${c.recent.toLocaleString('en')}</span></li>`)}</ol>`
+    : html`<p class="empty">No downloads in the last 7 days yet.</p>`;
+}
+
+/**
+ * The home page; `reviews` are the newest few, for the Recently reviewed rail; `news` the newest stories, for the
+ * News column beside Trending (the owner, 2027-01-02).
+ */
+export function homePage(ctx: PageContext, catalog: Catalog, reviews: Review[] = [], news: NewsItem[] = []): Html {
   const adult = Boolean(ctx.viewer?.adult);
   const info = catalog.info(adult);
   const types = catalog.typeCounts(adult);
@@ -62,8 +75,13 @@ export function homePage(ctx: PageContext, catalog: Catalog, reviews: Review[] =
         : html`<p class="empty">No mods yet. Be the first: <a href="/publish">publish a mod</a>.</p>`}
       ${rail('New mods', '01', 'new')}
       ${rail('Recently updated', '02', 'updated')}
+      <section class="split">
+        <div><div class="sechead"><h2><span class="id">03</span>News</h2><a href="/news">All news →</a></div><div class="rule"></div>${newsColumn(news)}</div>
+        <div><div class="sechead"><h2><span class="id">04</span>Trending</h2><a href="/mods?sort=downloads">Most downloaded →</a></div><div class="rule"></div>
+          <p class="dim small">Most downloaded in the last 7 days</p>${trendingColumn(catalog.trending(10, adult))}</div>
+      </section>
       ${reviews.length
-        ? html`<section><div class="sechead"><h2><span class="id">03</span>Recently reviewed</h2><a href="/reviews">See all →</a></div><div class="rule"></div>
+        ? html`<section><div class="sechead"><h2><span class="id">05</span>Recently reviewed</h2><a href="/reviews">See all →</a></div><div class="rule"></div>
             <div class="rv-list">${reviews.map((r) => reviewItem(r, { withMod: true }))}</div></section>`
         : ''}
     </main>`);

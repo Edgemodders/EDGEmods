@@ -485,6 +485,19 @@ export class Catalog {
     return this.search({ q: '', type: [], tag: [], needs: [], nocode: false, sort, page: 1, adult }).cards.slice(0, limit);
   }
 
+  /**
+   * Trending (the owner, 2027-01-02): the mods with the most downloads in the last `days` days, most first, at most
+   * `limit`; a mod nobody downloaded in that time is not listed. A download counts once per person, file and day, as
+   * every count on the site does. Only mods that show, under the same rule as everywhere (shownSql).
+   */
+  trending(limit: number, adult: boolean, days = 7, now = new Date()): (Card & { recent: number })[] {
+    const since = new Date(now.getTime() - days * 86_400_000).toISOString();
+    const rows = this.db.prepare(`${this.shownSql()} SELECT s.*, t.n AS recent FROM shown s
+      JOIN (SELECT mod_id, count(*) AS n FROM site.downloads WHERE at >= ? GROUP BY mod_id) t ON t.mod_id = s.id
+      ${adult ? '' : 'WHERE s.adult_now = 0'} ORDER BY t.n DESC, s.downloads DESC, s.name LIMIT ?`).all(since, Math.min(Math.max(limit, 1), 50)) as Row[];
+    return rows.map((r) => ({ ...toCard(r), recent: r.recent as number }));
+  }
+
   typeCounts(adult: boolean): Facet[] {
     return this.search({ q: '', type: [], tag: [], needs: [], nocode: false, sort: 'updated', page: 1, adult }).facets.type;
   }

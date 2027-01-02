@@ -14,6 +14,9 @@ How to keep it (the convention in every Edgemodders repo, 2026-10-19):
 
 ### New
 
+- News: a **News** page (in the header row) with a card for each story, each story on its own page, and the five newest on the home page. EDGEmods' admins write them in **Admin › News**, as drafts until published, with a picture.
+- **Trending** on the home page: the ten mods downloaded most in the last 7 days, beside the news. Recently reviewed moves down to 05.
+
 - From the web, stored (not shown on the site yet): the taxonomy of mod types and their subcategories (Clothing › Shoes, Vehicles › Cars, ...), a store for cards from a weekly web search per subcategory, and the command that fills it (`edgemods-webcards.mjs`, with a dry run that lists the searches and their cost). Nexus Mods is never kept. It goes on edgemods.ai only after Perplexity's answer.
 
 - Themes: pick Yellow HUD (the usual look) or Red HUD (REDnode's in-game overlay look) at the bottom of any page, or in your account menu. Your browser remembers it; no account needed, and it works without JavaScript.
