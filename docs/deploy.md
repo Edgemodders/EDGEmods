@@ -183,6 +183,8 @@ It writes `/etc/litestream-edgemods.yml` and the `litestream-edgemods` unit. Bef
 
 **Check:** the script ends with `Done` and lists files in the bucket. Then try the restore it prints, once, now.
 
+**Files beside site.db:** Litestream backs up site.db only. News stories' pictures (since 2027-01-02) are files in `<data>/news/` (`/var/lib/edgemods/news`), named `<story id>.<png|jpeg|webp>`; site.db holds the stories and which picture each has. A lost picture leaves its story without one, and an admin uploads it again. The proposal for the live server is a daily `aws s3 sync /var/lib/edgemods/news s3://edgemodders/news/` (no `--delete`, so the versioned bucket keeps removed pictures). It is a backup change, so it waits for the owner's yes; the server session has it on the owner's pre-launch list.
+
 ## 6. New indexes from GitHub
 
 The site reads a mod at once when it is published on the website; everything else comes from the hourly rebuild. `.github/workflows/index.yml` builds a fresh `index.db` on GitHub's runner, every hour and when started by hand, from the website's registry (asked at `https://edgemods.ai/api/v1/registry/lookup`, signed with `EDGEMODS_CHECKS_SECRET`). It sends the index to `https://edgemods.ai/api/v1/admin/index`, signed with `EDGEMODS_INDEX_SECRET`. The site checks the index opens, is the right format, and has at least half the mods that show now. Then it swaps it in. Otherwise it keeps the old one and logs why.
